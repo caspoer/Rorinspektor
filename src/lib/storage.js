@@ -18,6 +18,10 @@ export function getApiKey() {
   return getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
 }
 
+export function getFrameInterval() {
+  return parseInt(getSettings().frameInterval) || 3
+}
+
 export function getJobs() {
   try {
     return JSON.parse(localStorage.getItem(JOBS_KEY) || '[]')

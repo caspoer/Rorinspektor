@@ -1,27 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
+import BottomNav from '../components/BottomNav.jsx'
 import { getJobs, deleteJob } from '../lib/storage.js'
-import { OBSERVATIONS, SEVERITY } from '../constants/observations.js'
-
-const S = {
-  page: { minHeight: '100vh', background: '#0A0E1A', color: '#E2E8F0', fontFamily: "'IBM Plex Mono','Courier New',monospace" },
-  inner: { maxWidth: 680, margin: '0 auto', padding: '24px 16px 100px' },
-  card: {
-    background: '#0D1220', border: '1px solid #1E2A3A', borderRadius: 12,
-    padding: '16px 18px', marginBottom: 10, cursor: 'pointer',
-    transition: 'border-color 0.2s',
-  },
-  badge: { fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 4 },
-  fab: {
-    position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)',
-    width: 'calc(100% - 32px)', maxWidth: 648,
-    background: 'linear-gradient(135deg, #1D4ED8, #3B82F6)',
-    color: '#fff', border: 'none', borderRadius: 14, padding: '18px 24px',
-    fontSize: 15, fontWeight: 700, letterSpacing: '0.1em', cursor: 'pointer',
-    fontFamily: 'inherit', boxShadow: '0 4px 24px #1D4ED840',
-  },
-}
+import { SEVERITY } from '../constants/observations.js'
+import { T } from '../theme.js'
 
 export default function Home() {
   const navigate = useNavigate()
@@ -48,19 +31,20 @@ export default function Home() {
   const sevColor = (grad) => SEVERITY.find(s => s.grad === grad)?.farge || '#94A3B8'
 
   return (
-    <div style={S.page}>
+    <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
       <Header />
-      <div style={S.inner}>
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#F1F5F9', marginBottom: 4 }}>Inspeksjoner</div>
-          <div style={{ fontSize: 11, color: '#475569' }}>{jobs.length} jobber lagret lokalt</div>
+      <div style={{ maxWidth: 680, margin: '0 auto', padding: '20px 16px 100px' }}>
+
+        <div style={{ marginBottom: 20 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Inspeksjoner</h1>
+          <p style={{ fontSize: 13, color: T.textMuted }}>{jobs.length} jobber lagret lokalt</p>
         </div>
 
         {jobs.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '64px 0' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>🎥</div>
-            <div style={{ fontSize: 14, color: '#475569', marginBottom: 8 }}>Ingen inspeksjoner ennå</div>
-            <div style={{ fontSize: 11, color: '#334155' }}>Trykk på knappen nedenfor for å starte</div>
+            <div style={{ fontSize: 56, marginBottom: 16 }}>🎥</div>
+            <div style={{ fontSize: 16, color: T.textBody, marginBottom: 6, fontWeight: 600 }}>Ingen inspeksjoner ennå</div>
+            <div style={{ fontSize: 13, color: T.textMuted }}>Trykk på knappen nedenfor for å starte</div>
           </div>
         ) : (
           jobs.map(job => {
@@ -70,46 +54,48 @@ export default function Home() {
             return (
               <div
                 key={job.id}
-                style={{ ...S.card, borderColor: ferdig ? '#064E3B' : '#1E2A3A' }}
                 onClick={() => goToJob(job)}
-                onMouseEnter={e => e.currentTarget.style.borderColor = '#3B82F6'}
-                onMouseLeave={e => e.currentTarget.style.borderColor = ferdig ? '#064E3B' : '#1E2A3A'}
+                style={{
+                  background: T.card, border: `1px solid ${ferdig ? T.successBorder : T.border}`,
+                  borderLeft: `4px solid ${ferdig ? T.success : T.accent}`,
+                  borderRadius: 12, padding: '16px 18px', marginBottom: 10, cursor: 'pointer',
+                  boxShadow: T.shadow, transition: 'box-shadow 0.2s, transform 0.1s',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.boxShadow = T.shadowMd; e.currentTarget.style.transform = 'translateY(-1px)' }}
+                onMouseLeave={e => { e.currentTarget.style.boxShadow = T.shadow; e.currentTarget.style.transform = 'none' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: '#F1F5F9', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {job.addr || '—'}
                     </div>
-                    <div style={{ fontSize: 10, color: '#475569' }}>
+                    <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font }}>
                       {job.ledId} · {job.rortype} Ø{job.dim}mm · {job.lengde}m
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginLeft: 12 }}>
                     <span style={{
-                      ...S.badge,
-                      background: ferdig ? '#064E3B' : '#1E3A5F',
-                      color: ferdig ? '#10B981' : '#60A5FA',
+                      fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', padding: '4px 10px', borderRadius: 20,
+                      background: ferdig ? T.successLight : T.accentLight,
+                      color: ferdig ? T.success : T.accent,
+                      border: `1px solid ${ferdig ? T.successBorder : T.accentBorder}`,
                     }}>
                       {ferdig ? 'FULLFØRT' : 'AKTIV'}
                     </span>
                     <button
                       onClick={e => handleDelete(e, job.id)}
-                      style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', fontSize: 14, padding: '2px 6px' }}
+                      style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 16, padding: '2px 6px', borderRadius: 4 }}
                     >✕</button>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-                  <div style={{ fontSize: 10, color: '#475569' }}>
-                    📅 {job.dato}
-                  </div>
-                  <div style={{ fontSize: 10, color: '#475569' }}>
-                    👤 {job.operatør}
-                  </div>
+                <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, color: T.textMuted }}>📅 {job.dato}</span>
+                  <span style={{ fontSize: 12, color: T.textMuted }}>👤 {job.operatør}</span>
                   {confirmed.length > 0 && (
-                    <div style={{ fontSize: 10, fontWeight: 700, color: sevColor(maxGrad) }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: sevColor(maxGrad) }}>
                       ⚠ {confirmed.length} avvik · maks grad {maxGrad}
-                    </div>
+                    </span>
                   )}
                 </div>
               </div>
@@ -118,9 +104,20 @@ export default function Home() {
         )}
       </div>
 
-      <button style={S.fab} onClick={() => navigate('/new')}>
+      <button
+        onClick={() => navigate('/new')}
+        style={{
+          position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
+          width: 'calc(100% - 32px)', maxWidth: 648,
+          background: 'linear-gradient(135deg, #1D4ED8, #2563EB)',
+          color: '#fff', border: 'none', borderRadius: 14, padding: '18px 24px',
+          fontSize: 16, fontWeight: 700, cursor: 'pointer',
+          fontFamily: T.fontSans, boxShadow: '0 4px 20px rgba(37,99,235,0.35)',
+        }}
+      >
         + Ny inspeksjon
       </button>
+      <BottomNav />
     </div>
   )
 }

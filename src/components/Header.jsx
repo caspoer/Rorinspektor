@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import Settings from './Settings.jsx'
+import { useNavigate } from 'react-router-dom'
 
 const S = {
   wrap: {
@@ -27,12 +25,8 @@ const S = {
 
 export default function Header({ back }) {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [showSettings, setShowSettings] = useState(false)
 
   return (
-    <>
-    {showSettings && <Settings onClose={() => setShowSettings(false)} />}
     <div style={S.wrap}>
       <button
         onClick={() => navigate('/')}
@@ -45,37 +39,11 @@ export default function Header({ back }) {
         </div>
       </button>
 
-      <div style={{ display: 'flex', gap: 8 }}>
-        {back && (
-          <button onClick={() => navigate(-1)} style={{ ...S.btn, borderColor: '#1E2A3A', color: '#64748B' }}>
-            ← Tilbake
-          </button>
-        )}
-        {location.pathname !== '/dataset' && (
-          <button
-            onClick={() => navigate('/dataset')}
-            style={{ ...S.btn, borderColor: '#3B1F6A', color: '#8B5CF6' }}
-          >
-            🧠 DATASETT
-          </button>
-        )}
-        {location.pathname !== '/' && (
-          <button
-            onClick={() => navigate('/')}
-            style={{ ...S.btn, borderColor: '#1E3A5F', color: '#60A5FA' }}
-          >
-            🏠 HJEM
-          </button>
-        )}
-        <button
-          onClick={() => setShowSettings(true)}
-          style={{ ...S.btn, borderColor: '#1E2A3A', color: '#475569', fontSize: 14 }}
-          title="Innstillinger"
-        >
-          ⚙
+      {back && (
+        <button onClick={() => navigate(-1)} style={{ ...S.btn, borderColor: '#1E2A3A', color: '#64748B' }}>
+          ← Tilbake
         </button>
-      </div>
+      )}
     </div>
-    </>
   )
 }

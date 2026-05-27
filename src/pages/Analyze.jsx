@@ -1,27 +1,30 @@
 import { useState, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
+import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/anthropic.js'
+import { getFrameInterval, getApiKey } from '../lib/storage.js'
+import { T } from '../theme.js'
 
 export default function Analyze() {
   const { id } = useParams()
   const navigate = useNavigate()
   const job = getJob(id)
-  const fileRef = useRef()
+  const galleryRef = useRef()
+  const cameraRef = useRef()
 
   const [videoFile, setVideoFile] = useState(null)
   const [videoUrl, setVideoUrl] = useState(null)
-  const [phase, setPhase] = useState('idle') // idle | extracting | analyzing | done
+  const [phase, setPhase] = useState('idle')
   const [frameProgress, setFrameProgress] = useState({ cur: 0, total: 0 })
   const [batchProgress, setBatchProgress] = useState({ cur: 0, total: 0 })
   const [error, setError] = useState(null)
-  const [dragging, setDragging] = useState(false)
 
-  if (!job) return <div style={{ padding: 40, color: '#EF4444' }}>Jobb ikke funnet</div>
+  if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
-  const hasApiKey = !!(import.meta.env.VITE_ANTHROPIC_API_KEY || (() => { try { return JSON.parse(localStorage.getItem('ri_settings') || '{}').apiKey } catch { return '' } })())
+  const hasApiKey = !!getApiKey()
 
   const handleFile = (file) => {
     if (!file) return
@@ -33,123 +36,128 @@ export default function Analyze() {
   const startAnalysis = async () => {
     if (!videoFile) return
     setError(null)
-
     try {
       setPhase('extracting')
-      setFrameProgress({ cur: 0, total: 0 })
-      const frames = await extractFrames(videoFile, 3, job.hastighet, (cur, total) => {
+      const interval = getFrameInterval()
+      const frames = await extractFrames(videoFile, interval, job.hastighet, (cur, total) => {
         setFrameProgress({ cur, total })
       })
-
       if (frames.length === 0) {
-        setError('Kunne ikke trekke ut frames fra videoen. Prøv et annet format (MP4, MOV).')
+        setError('Ingen frames funnet. Prøv et annet videoformat (MP4, MOV).')
         setPhase('idle')
         return
       }
-
       setPhase('analyzing')
       setBatchProgress({ cur: 0, total: Math.ceil(frames.length / 5) })
       const findings = await analyzeFrames(frames, job, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-
-      // Save findings to sessionStorage for Review page
       sessionStorage.setItem(`findings_${id}`, JSON.stringify(findings))
       setPhase('done')
-      setTimeout(() => navigate(`/review/${id}`), 600)
-
+      setTimeout(() => navigate(`/review/${id}`), 500)
     } catch (err) {
       setError(err.message)
       setPhase('idle')
     }
   }
 
-  const progress = phase === 'extracting'
-    ? frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0
-    : batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0
+  const pct = phase === 'extracting'
+    ? (frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0)
+    : (batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0)
 
   const phaseLabel = phase === 'extracting'
     ? `Trekker ut frames... ${frameProgress.cur}/${frameProgress.total}`
     : phase === 'analyzing'
-    ? `Analyserer med Claude AI... batch ${batchProgress.cur}/${batchProgress.total}`
-    : phase === 'done'
-    ? '✓ Analyse fullført!'
-    : ''
+    ? `Analyserer med Claude AI... ${batchProgress.cur}/${batchProgress.total} batches`
+    : phase === 'done' ? '✓ Analyse fullført!' : ''
+
+  const btnStyle = (color) => ({
+    flex: 1, padding: '20px 12px', border: `2px solid ${color}20`, borderRadius: 14,
+    background: `${color}08`, color: color, cursor: 'pointer',
+    fontFamily: T.fontSans, fontSize: 14, fontWeight: 700,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+    transition: 'all 0.15s',
+  })
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0E1A', color: '#E2E8F0', fontFamily: "'IBM Plex Mono','Courier New',monospace" }}>
+    <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
       <Header back />
-      <div style={{ maxWidth: 560, margin: '0 auto', padding: '24px 16px' }}>
+      <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 16px 100px' }}>
 
         {/* Job summary */}
-        <div style={{ background: '#0D1220', border: '1px solid #1E2A3A', borderRadius: 10, padding: '12px 16px', marginBottom: 24 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#F1F5F9', marginBottom: 4 }}>{job.addr}</div>
-          <div style={{ fontSize: 10, color: '#475569' }}>
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '14px 16px', marginBottom: 24, boxShadow: T.shadow }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>{job.addr}</div>
+          <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font }}>
             {job.ledId} · {job.rortype} Ø{job.dim}mm · {job.lengde}m · {job.dato}
           </div>
         </div>
 
         {!hasApiKey && (
-          <div style={{ background: '#1C1008', border: '1px solid #F59E0B40', borderRadius: 8, padding: '12px 16px', marginBottom: 20, fontSize: 11, color: '#F59E0B' }}>
-            ⚠ API-nøkkel mangler. Trykk ⚙ øverst til høyre og legg inn Anthropic API-nøkkel.
+          <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span style={{ fontSize: 18 }}>⚠️</span>
+            <span>API-nøkkel mangler. Trykk <strong>⚙ Innstillinger</strong> i menyen og legg inn Anthropic API-nøkkel.</span>
           </div>
         )}
 
         <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#F1F5F9', marginBottom: 4 }}>Last opp CCTV-video</div>
-          <div style={{ fontSize: 11, color: '#475569' }}>MP4, MOV, AVI — Claude analyserer automatisk</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Last opp CCTV-video</h2>
+          <p style={{ fontSize: 13, color: T.textMuted }}>Claude analyserer automatisk hvert {getFrameInterval()}. sekund</p>
         </div>
 
-        {/* Drop zone */}
-        <div
-          onClick={() => fileRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); setDragging(true) }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); handleFile(e.dataTransfer.files[0]) }}
-          style={{
-            border: `2px dashed ${dragging ? '#3B82F6' : videoFile ? '#10B981' : '#1E2A3A'}`,
-            borderRadius: 12, padding: '40px 20px', textAlign: 'center', cursor: 'pointer',
-            background: dragging ? '#0D1A2E' : videoFile ? '#0A1A12' : '#0D1220',
-            transition: 'all 0.2s', marginBottom: 20,
-          }}
-        >
-          <input ref={fileRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
-          {videoFile ? (
-            <>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>🎥</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#10B981', marginBottom: 4 }}>{videoFile.name}</div>
-              <div style={{ fontSize: 10, color: '#475569' }}>{(videoFile.size / 1024 / 1024).toFixed(1)} MB · Klikk for å bytte</div>
-            </>
-          ) : (
-            <>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>📁</div>
-              <div style={{ fontSize: 13, color: '#64748B', marginBottom: 4 }}>Dra og slipp video her</div>
-              <div style={{ fontSize: 10, color: '#334155' }}>eller klikk for å velge fil</div>
-            </>
-          )}
-        </div>
+        {/* Two big tablet-friendly buttons */}
+        {!videoFile && (
+          <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
+            <input ref={galleryRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
+            <input ref={cameraRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
 
-        {/* Video preview */}
+            <button style={btnStyle(T.accent)} onClick={() => galleryRef.current?.click()}
+              onMouseEnter={e => { e.currentTarget.style.background = T.accentLight; e.currentTarget.style.borderColor = T.accent }}
+              onMouseLeave={e => { e.currentTarget.style.background = `${T.accent}08`; e.currentTarget.style.borderColor = `${T.accent}20` }}>
+              <span style={{ fontSize: 36 }}>📁</span>
+              <span>Velg fra galleri</span>
+            </button>
+
+            <button style={btnStyle('#7C3AED')} onClick={() => cameraRef.current?.click()}
+              onMouseEnter={e => { e.currentTarget.style.background = '#F5F3FF'; e.currentTarget.style.borderColor = '#7C3AED' }}
+              onMouseLeave={e => { e.currentTarget.style.background = '#7C3AED08'; e.currentTarget.style.borderColor = '#7C3AED20' }}>
+              <span style={{ fontSize: 36 }}>🎥</span>
+              <span>Ta opp video</span>
+            </button>
+          </div>
+        )}
+
+        {/* Selected file info */}
+        {videoFile && (
+          <div style={{ background: T.successLight, border: `1px solid ${T.successBorder}`, borderRadius: 12, padding: '14px 16px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.success }}>✓ {videoFile.name}</div>
+              <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>{(videoFile.size / 1024 / 1024).toFixed(1)} MB</div>
+            </div>
+            <button onClick={() => { setVideoFile(null); setVideoUrl(null) }}
+              style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 18 }}>✕</button>
+          </div>
+        )}
+
         {videoUrl && (
-          <video src={videoUrl} controls style={{ width: '100%', borderRadius: 10, marginBottom: 20, maxHeight: 220 }} />
+          <video src={videoUrl} controls style={{ width: '100%', borderRadius: 12, marginBottom: 16, maxHeight: 240, background: '#000' }} />
         )}
 
         {/* Progress */}
         {phase !== 'idle' && (
-          <div style={{ background: '#0D1220', border: '1px solid #1E2A3A', borderRadius: 10, padding: '16px', marginBottom: 20 }}>
-            <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 10 }}>{phaseLabel}</div>
-            <div style={{ background: '#111827', borderRadius: 6, height: 8, overflow: 'hidden' }}>
+          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '16px', marginBottom: 16, boxShadow: T.shadow }}>
+            <div style={{ fontSize: 13, color: T.textBody, marginBottom: 10, fontWeight: 500 }}>{phaseLabel}</div>
+            <div style={{ background: T.bg, borderRadius: 6, height: 8, overflow: 'hidden' }}>
               <div style={{
                 height: '100%', borderRadius: 6, transition: 'width 0.3s',
-                background: phase === 'done' ? '#10B981' : 'linear-gradient(90deg, #1D4ED8, #3B82F6)',
-                width: `${phase === 'done' ? 100 : progress}%`,
+                background: phase === 'done' ? T.success : 'linear-gradient(90deg, #1D4ED8, #2563EB)',
+                width: `${phase === 'done' ? 100 : pct}%`,
               }} />
             </div>
           </div>
         )}
 
         {error && (
-          <div style={{ background: '#1F1015', border: '1px solid #EF444440', borderRadius: 8, padding: '12px 16px', marginBottom: 16, fontSize: 11, color: '#EF4444' }}>
+          <div style={{ background: T.dangerLight, border: `1px solid ${T.dangerBorder}`, borderRadius: 10, padding: '12px 16px', marginBottom: 16, fontSize: 13, color: T.danger }}>
             {error}
           </div>
         )}
@@ -159,21 +167,18 @@ export default function Analyze() {
           disabled={!videoFile || phase !== 'idle'}
           style={{
             width: '100%', padding: '18px',
-            background: (!videoFile || phase !== 'idle') ? '#1E2A3A' : 'linear-gradient(135deg, #1D4ED8, #3B82F6)',
-            color: (!videoFile || phase !== 'idle') ? '#475569' : '#fff',
-            border: 'none', borderRadius: 12,
-            fontSize: 15, fontWeight: 700, letterSpacing: '0.1em',
+            background: (!videoFile || phase !== 'idle') ? T.border : 'linear-gradient(135deg, #1D4ED8, #2563EB)',
+            color: (!videoFile || phase !== 'idle') ? T.textMuted : '#fff',
+            border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 700,
             cursor: (!videoFile || phase !== 'idle') ? 'not-allowed' : 'pointer',
-            fontFamily: 'inherit', transition: 'all 0.2s',
+            fontFamily: T.fontSans, transition: 'all 0.2s',
+            boxShadow: (!videoFile || phase !== 'idle') ? 'none' : '0 4px 16px rgba(37,99,235,0.3)',
           }}
         >
           {phase === 'idle' ? '🔍 Start AI-analyse' : phase === 'done' ? '✓ Ferdig' : '⏳ Analyserer...'}
         </button>
-
-        <div style={{ marginTop: 16, fontSize: 10, color: '#334155', textAlign: 'center' }}>
-          Claude AI trekker ut frames hvert 3. sekund og identifiserer avvik iht. EN 13508-2
-        </div>
       </div>
+      <BottomNav />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import Analyze from './pages/Analyze.jsx'
 import Review from './pages/Review.jsx'
 import Report from './pages/Report.jsx'
 import Dataset from './pages/Dataset.jsx'
+import Settings from './pages/Settings.jsx'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/review/:id" element={<Review />} />
       <Route path="/report/:id" element={<Report />} />
       <Route path="/dataset" element={<Dataset />} />
+      <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<div style={{ padding: 40, color: '#EF4444', fontFamily: 'monospace' }}>404 – Side ikke funnet</div>} />
     </Routes>
   )
