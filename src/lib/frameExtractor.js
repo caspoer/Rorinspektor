@@ -1,0 +1,59 @@
+export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(videoFile)
+    const video = document.createElement('video')
+    video.muted = true
+    video.preload = 'metadata'
+
+    video.addEventListener('loadedmetadata', () => {
+      const duration = video.duration
+      const times = []
+      for (let t = 0; t < duration; t += intervalSeconds) {
+        times.push(t)
+      }
+      if (times.length === 0) {
+        URL.revokeObjectURL(url)
+        resolve([])
+        return
+      }
+
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      const frames = []
+      let idx = 0
+
+      const captureNext = () => {
+        if (idx >= times.length) {
+          URL.revokeObjectURL(url)
+          resolve(frames)
+          return
+        }
+        video.currentTime = times[idx]
+      }
+
+      video.addEventListener('seeked', () => {
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+        ctx.drawImage(video, 0, 0)
+        const base64 = canvas.toDataURL('image/jpeg', 0.7).split(',')[1]
+        frames.push({
+          timeSeconds: times[idx],
+          distanceMeters: parseFloat((times[idx] * hastighet).toFixed(2)),
+          base64Jpeg: base64,
+        })
+        if (onProgress) onProgress(idx + 1, times.length)
+        idx++
+        captureNext()
+      })
+
+      video.addEventListener('error', () => {
+        URL.revokeObjectURL(url)
+        reject(new Error('Kunne ikke laste videofilen'))
+      })
+
+      captureNext()
+    })
+
+    video.src = url
+  })
+}
