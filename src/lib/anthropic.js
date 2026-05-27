@@ -1,11 +1,11 @@
 import { OBSERVATIONS } from '../constants/observations.js'
-
-const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY
+import { getApiKey } from './storage.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
 export async function analyzeFrames(frames, jobInfo, onProgress) {
-  if (!API_KEY) throw new Error('VITE_ANTHROPIC_API_KEY mangler i .env')
+  const API_KEY = getApiKey()
+  if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
 
   const BATCH_SIZE = 5
   const results = []
@@ -113,7 +113,8 @@ Regler:
 }
 
 export async function generateReport(job, confirmedObs) {
-  if (!API_KEY) throw new Error('VITE_ANTHROPIC_API_KEY mangler i .env')
+  const API_KEY = getApiKey()
+  if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
 
   const obsText = confirmedObs
     .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad}`)

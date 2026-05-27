@@ -21,7 +21,7 @@ export default function Analyze() {
 
   if (!job) return <div style={{ padding: 40, color: '#EF4444' }}>Jobb ikke funnet</div>
 
-  const hasApiKey = !!import.meta.env.VITE_ANTHROPIC_API_KEY
+  const hasApiKey = !!(import.meta.env.VITE_ANTHROPIC_API_KEY || (() => { try { return JSON.parse(localStorage.getItem('ri_settings') || '{}').apiKey } catch { return '' } })())
 
   const handleFile = (file) => {
     if (!file) return
@@ -91,7 +91,7 @@ export default function Analyze() {
 
         {!hasApiKey && (
           <div style={{ background: '#1C1008', border: '1px solid #F59E0B40', borderRadius: 8, padding: '12px 16px', marginBottom: 20, fontSize: 11, color: '#F59E0B' }}>
-            ⚠ Mangler VITE_ANTHROPIC_API_KEY i .env-filen. Analysen vil feile.
+            ⚠ API-nøkkel mangler. Trykk ⚙ øverst til høyre og legg inn Anthropic API-nøkkel.
           </div>
         )}
 

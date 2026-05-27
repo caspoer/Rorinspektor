@@ -1,5 +1,22 @@
 const JOBS_KEY = 'ri_jobs'
 const DATASET_KEY = 'ri_dataset'
+const SETTINGS_KEY = 'ri_settings'
+
+export function getSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function saveSettings(settings) {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+export function getApiKey() {
+  return getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
+}
 
 export function getJobs() {
   try {

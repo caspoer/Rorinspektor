@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import Settings from './Settings.jsx'
 
 const S = {
   wrap: {
@@ -26,8 +28,11 @@ const S = {
 export default function Header({ back }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const [showSettings, setShowSettings] = useState(false)
 
   return (
+    <>
+    {showSettings && <Settings onClose={() => setShowSettings(false)} />}
     <div style={S.wrap}>
       <button
         onClick={() => navigate('/')}
@@ -62,7 +67,15 @@ export default function Header({ back }) {
             🏠 HJEM
           </button>
         )}
+        <button
+          onClick={() => setShowSettings(true)}
+          style={{ ...S.btn, borderColor: '#1E2A3A', color: '#475569', fontSize: 14 }}
+          title="Innstillinger"
+        >
+          ⚙
+        </button>
       </div>
     </div>
+    </>
   )
 }
