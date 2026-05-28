@@ -30,13 +30,54 @@ function base64FromBytes(bytes) {
   return btoa(binary)
 }
 
+function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
+  // Fallback: scan file for raw concatenated JPEG frames (SOI=0xFFD8, EOI=0xFFD9)
+  const frames = []
+  let i = 0
+  while (i < bytes.length - 1) {
+    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8) {
+      let j = i + 2
+      while (j < bytes.length - 1) {
+        if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) {
+          frames.push({ start: i, end: j + 2 })
+          i = j + 2
+          break
+        }
+        j++
+      }
+      if (j >= bytes.length - 1) break
+    } else {
+      i++
+    }
+  }
+  if (frames.length === 0) throw new Error('Fant ingen JPEG-frames i filen. Filen kan være skadet eller i et format som ikke støttes.')
+  // assume 25 fps for framerate estimation when no header info
+  const fps = 25
+  const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
+  const results = []
+  for (let s = 0; s < frames.length; s += intervalFrames) {
+    const { start, end } = frames[s]
+    const b64 = base64FromBytes(bytes.subarray(start, end))
+    const timeSeconds = s / fps
+    results.push({
+      timeSeconds,
+      distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
+      base64Jpeg: b64,
+    })
+    if (onProgress) onProgress(Math.floor(s / intervalFrames) + 1, Math.ceil(frames.length / intervalFrames))
+  }
+  return results
+}
+
 export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onProgress) {
   const buffer = await file.arrayBuffer()
   const view = new DataView(buffer)
   const bytes = new Uint8Array(buffer)
 
-  // Verify RIFF header
-  if (readFourCC(view, 0) !== 'RIFF') throw new Error('Ikke en gyldig AVI-fil (mangler RIFF-header)')
+  // If not RIFF, try raw MJPEG scan (some CCTV cameras write concatenated JPEG frames)
+  if (readFourCC(view, 0) !== 'RIFF') {
+    return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
+  }
   if (readFourCC(view, 8) !== 'AVI ') throw new Error('Ikke en gyldig AVI-fil (mangler AVI-signatur)')
 
   const riffSize = readU32LE(view, 4)
@@ -114,7 +155,8 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   }
 
   if (frameOffsets.length === 0) {
-    throw new Error('Fant ingen videoframes i AVI-filen. Filen kan være skadet.')
+    // Try raw MJPEG scan as last resort
+    return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
   }
 
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
