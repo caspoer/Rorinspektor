@@ -4,7 +4,7 @@ import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
-import { analyzeFrames } from '../lib/anthropic.js'
+import { analyzeFrames } from '../lib/ai.js'
 import { getFrameInterval, getApiKey } from '../lib/storage.js'
 import { T } from '../theme.js'
 

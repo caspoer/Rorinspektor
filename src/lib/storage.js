@@ -19,6 +19,10 @@ export function getApiKey() {
   return key.trim()
 }
 
+export function getGeminiKey() {
+  return (getSettings().geminiApiKey || '').trim()
+}
+
 export function getFrameInterval() {
   return parseInt(getSettings().frameInterval) || 3
 }

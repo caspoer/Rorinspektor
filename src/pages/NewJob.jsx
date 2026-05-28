@@ -5,7 +5,7 @@ import BottomNav from '../components/BottomNav.jsx'
 import { saveJob, getSettings, getFrameInterval, getApiKey } from '../lib/storage.js'
 import { RORTYPER, DIMENSJONER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
-import { analyzeFrames } from '../lib/anthropic.js'
+import { analyzeFrames } from '../lib/ai.js'
 import { searchAddresses } from '../lib/addressApi.js'
 import { T } from '../theme.js'
 

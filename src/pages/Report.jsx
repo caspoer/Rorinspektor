@@ -6,7 +6,7 @@ import { getJob, saveJob } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY } from '../constants/observations.js'
 import { downloadGeminiTv } from '../lib/geminiTv.js'
 import { downloadPdf } from '../lib/exportPdf.js'
-import { generateReport } from '../lib/anthropic.js'
+import { generateReport } from '../lib/ai.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'

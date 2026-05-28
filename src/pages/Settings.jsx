@@ -6,7 +6,7 @@ import { T } from '../theme.js'
 
 function maskApiKey(key) {
   if (!key || key.length < 12) return key
-  return `sk-ant-...${key.slice(-4)}`
+  return `...${key.slice(-4)}`
 }
 
 const inputStyle = {
@@ -56,10 +56,28 @@ export default function Settings() {
           <p style={{ fontSize: 13, color: T.textMuted }}>Lagres lokalt på enheten</p>
         </div>
 
-        {/* API Key */}
+        {/* AI Provider */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
-          {sectionHead('API-NØKKEL')}
-          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ANTHROPIC API-NØKKEL</label>
+          {sectionHead('AI-LEVERANDØR')}
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>VELG AI-MOTOR</label>
+          <select
+            value={settings.aiProvider || 'claude'}
+            onChange={e => update('aiProvider', e.target.value)}
+            style={selectStyle}
+          >
+            <option value="claude">Claude (Anthropic) — claude-sonnet-4-5</option>
+            <option value="gemini">Gemini (Google) — gemini-2.0-flash</option>
+          </select>
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+            Begge modeller støtter bildeanalyse. Gemini 2.0 Flash er rask og gratis å starte med.
+          </div>
+          {saveBtn('aiProvider', () => saveSection(['aiProvider']))}
+        </div>
+
+        {/* API Keys */}
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
+          {sectionHead('API-NØKLER')}
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ANTHROPIC API-NØKKEL (CLAUDE)</label>
           <input
             type="password"
             value={settings.apiKey || ''}
@@ -68,9 +86,20 @@ export default function Settings() {
             style={inputStyle}
           />
           <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            Hent nøkkel på console.anthropic.com · Lagres kun lokalt på din enhet
+            console.anthropic.com
           </div>
-          {saveBtn('apiKey', () => saveSection(['apiKey']))}
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>GOOGLE GEMINI API-NØKKEL</label>
+          <input
+            type="password"
+            value={settings.geminiApiKey || ''}
+            onChange={e => update('geminiApiKey', e.target.value)}
+            placeholder={settings.geminiApiKey ? maskApiKey(settings.geminiApiKey) : 'AIza...'}
+            style={inputStyle}
+          />
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+            aistudio.google.com — gratis API-nøkkel, ingen betalingskort nødvendig
+          </div>
+          {saveBtn('apiKey', () => saveSection(['apiKey', 'geminiApiKey']))}
         </div>
 
         {/* Default job info */}
@@ -124,7 +153,7 @@ export default function Settings() {
           {[
             ['Versjon', '1.0.0', T.textPrimary],
             ['Standard', 'RIN T25:2012 · EN 13508-2', T.accent],
-            ['AI-motor', 'Claude (Anthropic)', '#7C3AED'],
+            ['AI-motor', settings.aiProvider === 'gemini' ? 'Gemini (Google)' : 'Claude (Anthropic)', '#7C3AED'],
             ['Bygget med', 'React + Capacitor', T.textMuted],
           ].map(([label, value, color], i, arr) => (
             <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: i < arr.length - 1 ? `1px solid ${T.borderLight}` : 'none' }}>
