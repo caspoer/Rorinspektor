@@ -15,7 +15,8 @@ export function saveSettings(settings) {
 }
 
 export function getApiKey() {
-  return getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
+  const key = getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
+  return key.trim()
 }
 
 export function getFrameInterval() {

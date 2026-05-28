@@ -78,6 +78,9 @@ Regler:
 
     if (!res.ok) {
       const err = await res.text()
+      if (res.status === 401) {
+        throw new Error('API-nøkkel ugyldig (401). Sjekk at nøkkelen i Innstillinger starter med sk-ant- og er aktiv på console.anthropic.com.')
+      }
       throw new Error(`Anthropic API feil: ${res.status} ${err}`)
     }
 
