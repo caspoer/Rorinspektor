@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
@@ -6,30 +6,29 @@ import { saveJob, getSettings, getFrameInterval, getApiKey } from '../lib/storag
 import { RORTYPER, DIMENSJONER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/anthropic.js'
+import { searchAddresses } from '../lib/addressApi.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
-
 const today = new Date().toISOString().split('T')[0]
 
-function Field({ label, required, error, children }) {
+function Field({ label, children }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <label style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 5 }}>
-        {label.toUpperCase()}{required && <span style={{ color: T.danger }}> *</span>}
+        {label.toUpperCase()}
       </label>
       {children}
-      {error && <div style={{ fontSize: 11, color: T.danger, marginTop: 4 }}>Påkrevd felt</div>}
     </div>
   )
 }
 
-const inputStyle = (error) => ({
+const inputStyle = {
   width: '100%', padding: '12px 14px', boxSizing: 'border-box',
-  background: T.input, border: `1.5px solid ${error ? T.danger : T.inputBorder}`,
+  background: T.input, border: `1.5px solid ${T.inputBorder}`,
   borderRadius: 8, color: T.textPrimary, fontSize: 14,
   fontFamily: T.fontSans, outline: 'none', transition: 'border-color 0.2s',
-})
+}
 
 const sectionHead = (label) => (
   <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.12em', marginBottom: 12, marginTop: 20, paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>
@@ -42,6 +41,7 @@ export default function NewJob() {
   const settings = getSettings()
   const galleryRef = useRef()
   const cameraRef = useRef()
+  const addrWrapRef = useRef()
 
   const [videoFile, setVideoFile] = useState(null)
   const [videoUrl, setVideoUrl] = useState(null)
@@ -56,14 +56,38 @@ export default function NewJob() {
     rortype: 'PVC', dim: '150', lengde: '', dato: today,
     hastighet: '0.10',
   })
-  const [errors, setErrors] = useState({})
+
+  const [addrSuggestions, setAddrSuggestions] = useState([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
 
   const hasApiKey = !!getApiKey()
 
-  const set = (k, v) => {
-    setForm(p => ({ ...p, [k]: v }))
-    setErrors(p => ({ ...p, [k]: false }))
-  }
+  const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+
+  // Address autocomplete
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (form.addr.length >= 3) {
+        const results = await searchAddresses(form.addr)
+        setAddrSuggestions(results)
+        setShowSuggestions(results.length > 0)
+      } else {
+        setAddrSuggestions([])
+        setShowSuggestions(false)
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [form.addr])
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (addrWrapRef.current && !addrWrapRef.current.contains(e.target)) {
+        setShowSuggestions(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
 
   const handleFile = (file) => {
     if (!file) return
@@ -72,35 +96,23 @@ export default function NewJob() {
     setError(null)
   }
 
-  const required = ['addr', 'kunde', 'firma', 'operatør', 'ledId', 'fraKum', 'tilKum', 'lengde', 'dato']
+  const buildJob = () => ({
+    id: `JOB-${Date.now()}`,
+    ...form,
+    hastighet: parseFloat(form.hastighet) || 0.1,
+    lengde: parseFloat(form.lengde) || 0,
+    obs: [], status: 'aktiv',
+    createdAt: new Date().toISOString(),
+  })
 
   const startAnalysis = async () => {
     if (!videoFile || phase !== 'idle') return
-
-    const errs = {}
-    for (const k of required) {
-      if (!form[k] || String(form[k]).trim() === '') errs[k] = true
-    }
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs)
-      return
-    }
-
-    const job = {
-      id: `JOB-${Date.now()}`,
-      ...form,
-      hastighet: parseFloat(form.hastighet) || 0.1,
-      lengde: parseFloat(form.lengde) || 0,
-      obs: [], status: 'aktiv',
-      createdAt: new Date().toISOString(),
-    }
+    const job = buildJob()
     saveJob(job)
-
     setError(null)
     try {
       setPhase('extracting')
-      const interval = getFrameInterval()
-      const frames = await extractFrames(videoFile, interval, job.hastighet, (cur, total) => {
+      const frames = await extractFrames(videoFile, getFrameInterval(), job.hastighet, (cur, total) => {
         setFrameProgress({ cur, total })
       })
       if (frames.length === 0) {
@@ -122,6 +134,12 @@ export default function NewJob() {
     }
   }
 
+  const startManual = () => {
+    const job = buildJob()
+    saveJob(job)
+    navigate(`/manual/${job.id}`)
+  }
+
   const pct = phase === 'extracting'
     ? (frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0)
     : (batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0)
@@ -132,9 +150,9 @@ export default function NewJob() {
     ? `Analyserer med Claude AI... ${batchProgress.cur}/${batchProgress.total} batches`
     : phase === 'done' ? '✓ Analyse fullført!' : ''
 
-  const inp = (k) => ({ ...inputStyle(errors[k]), value: form[k], onChange: e => set(k, e.target.value) })
+  const inp = (k) => ({ ...inputStyle, value: form[k], onChange: e => set(k, e.target.value) })
   const sel = (k, opts) => (
-    <select style={{ ...inputStyle(errors[k]), cursor: 'pointer' }} value={form[k]} onChange={e => set(k, e.target.value)}>
+    <select style={{ ...inputStyle, cursor: 'pointer' }} value={form[k]} onChange={e => set(k, e.target.value)}>
       {opts.map(o => <option key={o.kode ?? o} value={o.kode ?? o}>{o.label ?? o}</option>)}
     </select>
   )
@@ -157,10 +175,10 @@ export default function NewJob() {
 
         <div style={{ marginBottom: 20 }}>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Ny inspeksjon</h1>
-          <p style={{ fontSize: 13, color: T.textMuted }}>Last opp video, fyll inn jobbinfo og start AI-analyse</p>
+          <p style={{ fontSize: 13, color: T.textMuted }}>Last opp video eller registrer manuelt</p>
         </div>
 
-        {/* ── VIDEO UPLOAD (øverst) ── */}
+        {/* ── VIDEO UPLOAD ── */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 12 }}>LAST OPP CCTV-VIDEO</div>
 
@@ -213,11 +231,7 @@ export default function NewJob() {
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 13, color: T.textBody, marginBottom: 8, fontWeight: 500 }}>{phaseLabel}</div>
               <div style={{ background: T.bg, borderRadius: 6, height: 8, overflow: 'hidden' }}>
-                <div style={{
-                  height: '100%', borderRadius: 6, transition: 'width 0.3s',
-                  background: phase === 'done' ? T.success : 'linear-gradient(90deg,#1D4ED8,#2563EB)',
-                  width: `${phase === 'done' ? 100 : pct}%`,
-                }} />
+                <div style={{ height: '100%', borderRadius: 6, transition: 'width 0.3s', background: phase === 'done' ? T.success : 'linear-gradient(90deg,#1D4ED8,#2563EB)', width: `${phase === 'done' ? 100 : pct}%` }} />
               </div>
             </div>
           )}
@@ -232,24 +246,48 @@ export default function NewJob() {
         {/* ── JOBBINFORMASJON ── */}
         <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.12em', marginBottom: 10 }}>JOBBINFORMASJON (RIN T25:2012)</div>
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
-          <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 4, marginTop: 0 }}>Obligatoriske felt iht. RIN T25:2012 er merket *</p>
+          <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 4, marginTop: 0 }}>Kan fylles inn nå eller etterpå i rapporten</p>
 
           {sectionHead('OPPDRAG')}
-          <Field label="Adresse" required error={errors.addr}><input {...inp('addr')} placeholder="Gateveien 1, 0000 By" autoFocus /></Field>
-          <Field label="Kunde" required error={errors.kunde}><input {...inp('kunde')} placeholder="Firma AS" /></Field>
-          <Field label="Firma (utfører)" required error={errors.firma}><input {...inp('firma')} placeholder="Rørentreprenør AS" /></Field>
-          <Field label="Operatør" required error={errors.operatør}><input {...inp('operatør')} placeholder="Navn Navnesen" /></Field>
-          <Field label="Dato" required error={errors.dato}><input type="date" {...inp('dato')} /></Field>
+
+          {/* Address with autocomplete */}
+          <Field label="Adresse">
+            <div ref={addrWrapRef} style={{ position: 'relative' }}>
+              <input
+                {...inp('addr')}
+                placeholder="Gateveien 1, 0000 By"
+                autoComplete="off"
+                onFocus={() => addrSuggestions.length > 0 && setShowSuggestions(true)}
+              />
+              {showSuggestions && (
+                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: T.card, border: `1.5px solid ${T.accentBorder}`, borderRadius: 8, boxShadow: T.shadowMd, zIndex: 100, overflow: 'hidden', marginTop: 2 }}>
+                  {addrSuggestions.map((s, i) => (
+                    <button key={i} onMouseDown={() => { set('addr', s); setShowSuggestions(false) }}
+                      style={{ display: 'block', width: '100%', padding: '11px 14px', textAlign: 'left', background: 'none', border: 'none', borderBottom: i < addrSuggestions.length - 1 ? `1px solid ${T.borderLight}` : 'none', color: T.textBody, fontSize: 13, cursor: 'pointer', fontFamily: T.fontSans }}
+                      onMouseEnter={e => e.currentTarget.style.background = T.accentLight}
+                      onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+                      📍 {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Field>
+
+          <Field label="Kunde"><input {...inp('kunde')} placeholder="Firma AS" /></Field>
+          <Field label="Firma (utfører)"><input {...inp('firma')} placeholder="Rørentreprenør AS" /></Field>
+          <Field label="Operatør"><input {...inp('operatør')} placeholder="Navn Navnesen" /></Field>
+          <Field label="Dato"><input type="date" {...inp('dato')} /></Field>
 
           {sectionHead('LEDNINGSINFO')}
-          <Field label="Lednings-ID" required error={errors.ledId}><input {...inp('ledId')} placeholder="LED-001" /></Field>
+          <Field label="Lednings-ID"><input {...inp('ledId')} placeholder="LED-001" /></Field>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label="Fra-kum" required error={errors.fraKum}><input {...inp('fraKum')} placeholder="KUM-A" /></Field>
-            <Field label="Til-kum" required error={errors.tilKum}><input {...inp('tilKum')} placeholder="KUM-B" /></Field>
+            <Field label="Fra-kum"><input {...inp('fraKum')} placeholder="KUM-A" /></Field>
+            <Field label="Til-kum"><input {...inp('tilKum')} placeholder="KUM-B" /></Field>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Field label="Retning">{sel('retning', [{ kode: 'FRA', label: 'FRA' }, { kode: 'TIL', label: 'TIL' }])}</Field>
-            <Field label="Lengde (m)" required error={errors.lengde}><input type="number" {...inp('lengde')} placeholder="50" min="0" /></Field>
+            <Field label="Lengde (m)"><input type="number" {...inp('lengde')} placeholder="50" min="0" /></Field>
           </div>
 
           {sectionHead('RØRDATA')}
@@ -262,17 +300,12 @@ export default function NewJob() {
           </Field>
         </div>
 
-        {Object.keys(errors).length > 0 && (
-          <div style={{ background: T.dangerLight, border: `1px solid ${T.dangerBorder}`, borderRadius: 8, padding: '12px 14px', marginBottom: 16, fontSize: 13, color: T.danger }}>
-            Fyll ut alle obligatoriske felt (merket med *)
-          </div>
-        )}
-
+        {/* ── ACTION BUTTONS ── */}
         <button
           onClick={startAnalysis}
           disabled={!canStart}
           style={{
-            width: '100%', padding: '18px', marginTop: 4,
+            width: '100%', padding: '18px', marginBottom: 10,
             background: !canStart ? T.border : 'linear-gradient(135deg,#1D4ED8,#2563EB)',
             color: !canStart ? T.textMuted : '#fff',
             border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 700,
@@ -281,7 +314,21 @@ export default function NewJob() {
             boxShadow: !canStart ? 'none' : '0 4px 16px rgba(37,99,235,0.3)',
           }}
         >
-          {!videoFile ? '📁 Velg video først' : isRunning ? '⏳ Analyserer...' : phase === 'done' ? '✓ Ferdig' : '🔍 Start AI-analyse'}
+          {!videoFile ? '📁 Velg video for AI-analyse' : isRunning ? '⏳ Analyserer...' : phase === 'done' ? '✓ Ferdig' : '🤖 Start AI-analyse'}
+        </button>
+
+        <button
+          onClick={startManual}
+          disabled={isRunning}
+          style={{
+            width: '100%', padding: '14px',
+            background: T.card, color: T.textBody,
+            border: `1.5px solid ${T.border}`, borderRadius: 12, fontSize: 14, fontWeight: 600,
+            cursor: isRunning ? 'not-allowed' : 'pointer',
+            fontFamily: T.fontSans,
+          }}
+        >
+          ✏️ Registrer avvik manuelt (uten video)
         </button>
       </div>
       <BottomNav />
