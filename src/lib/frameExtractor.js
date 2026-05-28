@@ -1,4 +1,11 @@
+import { extractFramesFromAvi } from './aviParser.js'
+
 export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
+  const name = videoFile.name.toLowerCase()
+  const type = videoFile.type.toLowerCase()
+  const isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
+  if (isAvi) return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(videoFile)
     const video = document.createElement('video')
@@ -48,10 +55,22 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
 
       video.addEventListener('error', () => {
         URL.revokeObjectURL(url)
-        reject(new Error('Kunne ikke laste videofilen'))
+        reject(new Error(
+          'Kunne ikke laste videofilen. ' +
+          'Støttede formater: MP4 (H.264), MOV, WebM, MKV, AVI (MJPEG). ' +
+          'WMV og H.265-kodet AVI støttes ikke på Android.'
+        ))
       })
 
       captureNext()
+    })
+
+    video.addEventListener('error', () => {
+      URL.revokeObjectURL(url)
+      reject(new Error(
+        'Kunne ikke laste videofilen. ' +
+        'Støttede formater: MP4 (H.264), MOV, WebM, MKV, AVI (MJPEG).'
+      ))
     })
 
     video.src = url

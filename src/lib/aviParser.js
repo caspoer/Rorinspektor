@@ -1,0 +1,142 @@
+// Pure-JS MJPEG AVI frame extractor (no dependencies)
+// Handles RIFF/AVI containers with MJPEG-encoded video streams
+
+function readFourCC(view, offset) {
+  return String.fromCharCode(
+    view.getUint8(offset), view.getUint8(offset + 1),
+    view.getUint8(offset + 2), view.getUint8(offset + 3)
+  )
+}
+
+function readU32LE(view, offset) {
+  return view.getUint32(offset, true)
+}
+
+function findChunk(view, startOffset, endOffset, fourcc) {
+  let pos = startOffset
+  while (pos + 8 <= endOffset) {
+    const cc = readFourCC(view, pos)
+    const size = readU32LE(view, pos + 4)
+    if (cc === fourcc) return { offset: pos + 8, size }
+    pos += 8 + size + (size & 1) // pad to even
+  }
+  return null
+}
+
+function base64FromBytes(bytes) {
+  let binary = ''
+  const len = bytes.length
+  for (let i = 0; i < len; i++) binary += String.fromCharCode(bytes[i])
+  return btoa(binary)
+}
+
+export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onProgress) {
+  const buffer = await file.arrayBuffer()
+  const view = new DataView(buffer)
+  const bytes = new Uint8Array(buffer)
+
+  // Verify RIFF header
+  if (readFourCC(view, 0) !== 'RIFF') throw new Error('Ikke en gyldig AVI-fil (mangler RIFF-header)')
+  if (readFourCC(view, 8) !== 'AVI ') throw new Error('Ikke en gyldig AVI-fil (mangler AVI-signatur)')
+
+  const riffSize = readU32LE(view, 4)
+  const fileEnd = Math.min(8 + riffSize, buffer.byteLength)
+
+  // Find hdrl LIST
+  let pos = 12
+  let hdrlOffset = -1, hdrlEnd = -1
+  let moviOffset = -1, moviEnd = -1
+
+  while (pos + 8 <= fileEnd) {
+    const cc = readFourCC(view, pos)
+    const size = readU32LE(view, pos + 4)
+    const chunkEnd = pos + 8 + size + (size & 1)
+
+    if (cc === 'LIST') {
+      const listType = readFourCC(view, pos + 8)
+      if (listType === 'hdrl') { hdrlOffset = pos + 12; hdrlEnd = pos + 8 + size }
+      if (listType === 'movi') { moviOffset = pos + 12; moviEnd = pos + 8 + size }
+    }
+    pos = chunkEnd
+  }
+
+  if (hdrlOffset < 0) throw new Error('AVI-filen mangler hdrl-blokk')
+  if (moviOffset < 0) throw new Error('AVI-filen mangler movi-blokk (ingen videodata)')
+
+  // Read avih — get fps and total frames
+  const avih = findChunk(view, hdrlOffset, hdrlEnd, 'avih')
+  if (!avih) throw new Error('AVI-filen mangler avih-chunk')
+  const microSecPerFrame = readU32LE(view, avih.offset)
+  const totalFrames = readU32LE(view, avih.offset + 16)
+  const fps = microSecPerFrame > 0 ? 1_000_000 / microSecPerFrame : 25
+
+  // Find first video stream (strl → strh)
+  let strlOffset = hdrlOffset
+  let codec = ''
+  while (strlOffset < hdrlEnd) {
+    const cc = readFourCC(view, strlOffset)
+    const sz = readU32LE(view, strlOffset + 4)
+    if (cc === 'LIST' && readFourCC(view, strlOffset + 8) === 'strl') {
+      const strhResult = findChunk(view, strlOffset + 12, strlOffset + 8 + sz, 'strh')
+      if (strhResult) {
+        const fccType = readFourCC(view, strhResult.offset)
+        if (fccType === 'vids') {
+          codec = readFourCC(view, strhResult.offset + 4).trim().toUpperCase()
+          break
+        }
+      }
+    }
+    strlOffset += 8 + sz + (sz & 1)
+  }
+
+  if (codec !== 'MJPG' && codec !== 'MJPEG' && codec !== '') {
+    throw new Error(
+      `AVI-filen bruker codec "${codec}" som ikke støttes i nettleseren. ` +
+      'Konverter filen til MP4 (H.264) med f.eks. VLC eller Handbrake og prøv igjen.'
+    )
+  }
+
+  // Collect all 00dc (video) frames from movi
+  const frameOffsets = []
+  let scanPos = moviOffset
+  while (scanPos + 8 <= moviEnd) {
+    const cc = readFourCC(view, scanPos)
+    const sz = readU32LE(view, scanPos + 4)
+    // 00dc = first stream video, also handle 00__/idx chunks inside sub-lists
+    if ((cc === '00dc' || cc === '00db') && sz > 0) {
+      frameOffsets.push({ offset: scanPos + 8, size: sz })
+    } else if (cc === 'LIST') {
+      // recurse into rec LIST
+      scanPos += 12
+      continue
+    }
+    scanPos += 8 + sz + (sz & 1)
+  }
+
+  if (frameOffsets.length === 0) {
+    throw new Error('Fant ingen videoframes i AVI-filen. Filen kan være skadet.')
+  }
+
+  const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
+  const selectedIndices = []
+  for (let i = 0; i < frameOffsets.length; i += intervalFrames) {
+    selectedIndices.push(i)
+  }
+
+  const results = []
+  for (let s = 0; s < selectedIndices.length; s++) {
+    const idx = selectedIndices[s]
+    const { offset, size } = frameOffsets[idx]
+    const frameBytes = bytes.subarray(offset, offset + size)
+    const b64 = base64FromBytes(frameBytes)
+    const timeSeconds = idx / fps
+    results.push({
+      timeSeconds,
+      distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
+      base64Jpeg: b64,
+    })
+    if (onProgress) onProgress(s + 1, selectedIndices.length)
+  }
+
+  return results
+}
