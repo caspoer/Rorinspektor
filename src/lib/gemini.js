@@ -92,9 +92,17 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
 
     if (!res.ok) {
       const err = await res.text()
+      if (res.status === 429) {
+        throw new Error(
+          'Gemini gratis-kvote brukt opp for i dag (429). ' +
+          'Alternativer: (1) Bytt til Claude i Innstillinger, ' +
+          '(2) Vent til kvoten nullstilles, ' +
+          '(3) Oppgrader til betalt Gemini-plan på aistudio.google.com.'
+        )
+      }
       if (res.status === 400) throw new Error('Gemini API feil (400). Sjekk at API-nøkkelen er gyldig og at Gemini API er aktivert i Google AI Studio.')
       if (res.status === 401 || res.status === 403) throw new Error('Gemini API-nøkkel ugyldig. Sjekk nøkkelen i Innstillinger.')
-      throw new Error(`Gemini API feil: ${res.status} ${err}`)
+      throw new Error(`Gemini API feil: ${res.status}`)
     }
 
     const data = await res.json()
@@ -149,6 +157,10 @@ Faglig og kortfattet. Ingen intro som "Her er rapporten".`
     }
   )
 
+  if (!res.ok) {
+    if (res.status === 429) throw new Error('Gemini gratis-kvote brukt opp. Bytt til Claude i Innstillinger eller prøv igjen i morgen.')
+    throw new Error(`Gemini API feil: ${res.status}`)
+  }
   const data = await res.json()
   return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Rapport ikke tilgjengelig.'
 }
