@@ -1,122 +1,187 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJobs, deleteJob } from '../lib/storage.js'
-import { SEVERITY } from '../constants/observations.js'
+import { getJobs, deleteJob, saveJob } from '../lib/storage.js'
 import { T } from '../theme.js'
+
+const BLUE = '#1565C0'
+const BLUE_DARK = '#0D47A1'
+
+function formatDate(dateStr) {
+  if (!dateStr) return ''
+  try {
+    const d = new Date(dateStr)
+    return d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' })
+  } catch { return dateStr }
+}
+
+function StatusBadge({ status }) {
+  const cfg = {
+    sendt:    { bg: '#1B5E20', color: '#fff', label: 'SENDT' },
+    fullfort: { bg: '#2E7D32', color: '#fff', label: 'FULLFØRT' },
+    aktiv:    { bg: '#E3F2FD', color: '#1565C0', label: 'PÅBEGYNT' },
+  }[status] || { bg: '#E0E0E0', color: '#555', label: status?.toUpperCase() || 'AKTIV' }
+  return (
+    <span style={{
+      background: cfg.bg, color: cfg.color,
+      fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+      padding: '5px 12px', borderRadius: 4,
+      display: 'inline-block', minWidth: 70, textAlign: 'center',
+    }}>{cfg.label}</span>
+  )
+}
+
+function ThreeDotMenu({ job, onDelete, onMarkSent }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef()
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        onClick={e => { e.stopPropagation(); setOpen(v => !v) }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: '#757575', padding: '4px 8px', lineHeight: 1 }}
+      >⋮</button>
+      {open && (
+        <div style={{
+          position: 'absolute', right: 0, top: '100%', zIndex: 200,
+          background: '#fff', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
+          minWidth: 180, overflow: 'hidden',
+        }}>
+          {[
+            job.status !== 'sendt' && { label: '✓ Merk som sendt', action: () => { onMarkSent(); setOpen(false) } },
+            { label: '🗑 Slett oppdrag', action: () => { onDelete(); setOpen(false) }, danger: true },
+          ].filter(Boolean).map(item => (
+            <button key={item.label} onClick={item.action}
+              style={{ display: 'block', width: '100%', padding: '13px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, color: item.danger ? '#C62828' : '#212121', fontFamily: T.fontSans }}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function Home() {
   const navigate = useNavigate()
   const [jobs, setJobs] = useState([])
+  const [tab, setTab] = useState('aktiv')
 
-  useEffect(() => { setJobs(getJobs()) }, [])
+  const reload = () => setJobs(getJobs())
+  useEffect(() => { reload() }, [])
 
-  const handleDelete = (e, id) => {
-    e.stopPropagation()
-    if (confirm('Slett denne inspeksjonen?')) {
-      deleteJob(id)
-      setJobs(getJobs())
-    }
+  const handleDelete = (id) => {
+    if (confirm('Slett dette oppdraget?')) { deleteJob(id); reload() }
+  }
+  const handleMarkSent = (job) => {
+    saveJob({ ...job, status: 'sendt' }); reload()
   }
 
-  const goToJob = (job) => {
-    if (job.status === 'ferdig' || (job.obs && job.obs.length > 0)) {
-      navigate(`/report/${job.id}`)
-    } else {
-      navigate(`/analyze/${job.id}`)
-    }
-  }
-
-  const sevColor = (grad) => SEVERITY.find(s => s.grad === grad)?.farge || '#94A3B8'
+  const filtered = jobs.filter(j =>
+    tab === 'aktiv' ? (j.status === 'aktiv') : (j.status === 'fullfort' || j.status === 'sendt')
+  )
 
   return (
-    <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
-      <Header />
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '20px 16px 100px' }}>
+    <div style={{ minHeight: '100vh', background: '#F5F5F5', fontFamily: T.fontSans }}>
 
-        <div style={{ marginBottom: 20 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Inspeksjoner</h1>
-          <p style={{ fontSize: 13, color: T.textMuted }}>{jobs.length} jobber lagret lokalt</p>
+      {/* Blue header */}
+      <div style={{ background: `linear-gradient(135deg, ${BLUE}, ${BLUE_DARK})`, color: '#fff', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 16px 0', gap: 12 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 20, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>👤</div>
+          <h1 style={{ fontSize: 24, fontWeight: 700, flex: 1, margin: 0 }}>Oppdrag</h1>
+          <button onClick={reload} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.85)', fontSize: 20, cursor: 'pointer', padding: 4 }}>↻</button>
         </div>
+        {/* Tabs */}
+        <div style={{ display: 'flex', padding: '0 16px', marginTop: 10, gap: 4 }}>
+          {[['aktiv', 'PÅBEGYNT'], ['fullfort', 'FULLFØRT']].map(([key, label]) => (
+            <button key={key} onClick={() => setTab(key)}
+              style={{
+                background: 'none', border: 'none', color: tab === key ? '#fff' : 'rgba(255,255,255,0.6)',
+                fontSize: 13, fontWeight: 700, letterSpacing: '0.06em', padding: '10px 16px',
+                cursor: 'pointer', fontFamily: T.fontSans,
+                borderBottom: tab === key ? '3px solid #FFCA28' : '3px solid transparent',
+                transition: 'all 0.15s',
+              }}>{label}</button>
+          ))}
+        </div>
+      </div>
 
-        {jobs.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '64px 0' }}>
-            <div style={{ fontSize: 56, marginBottom: 16 }}>🎥</div>
-            <div style={{ fontSize: 16, color: T.textBody, marginBottom: 6, fontWeight: 600 }}>Ingen inspeksjoner ennå</div>
-            <div style={{ fontSize: 13, color: T.textMuted }}>Trykk på knappen nedenfor for å starte</div>
+      {/* Column headers */}
+      {filtered.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px 90px 36px', gap: 8, padding: '8px 16px', background: '#FAFAFA', borderBottom: '1px solid #E0E0E0' }}>
+          {['ADRESSE', 'DATO', 'ID', 'STATUS', ''].map((h, i) => (
+            <span key={i} style={{ fontSize: 10, fontWeight: 700, color: '#9E9E9E', letterSpacing: '0.08em' }}>{h}</span>
+          ))}
+        </div>
+      )}
+
+      {/* Job rows */}
+      <div style={{ paddingBottom: 100 }}>
+        {filtered.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '80px 32px' }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: '#424242', marginBottom: 8 }}>
+              {tab === 'aktiv' ? 'Ingen påbegynte oppdrag' : 'Ingen fullførte oppdrag'}
+            </div>
+            <div style={{ fontSize: 13, color: '#757575' }}>
+              {tab === 'aktiv' ? 'Trykk + for å starte et nytt oppdrag' : 'Fullfør et oppdrag for å se det her'}
+            </div>
           </div>
         ) : (
-          jobs.map(job => {
-            const confirmed = (job.obs || []).filter(o => o.status === 'confirmed')
-            const maxGrad = confirmed.length > 0 ? Math.max(...confirmed.map(o => o.grad)) : 0
-            const ferdig = job.status === 'ferdig'
+          filtered.map((job, i) => {
+            const city = job.addr?.split(',').slice(-1)[0]?.trim() || ''
+            const street = job.addr?.split(',')[0] || '—'
             return (
               <div
                 key={job.id}
-                onClick={() => goToJob(job)}
+                onClick={() => navigate(`/job/${job.id}`)}
                 style={{
-                  background: T.card, border: `1px solid ${ferdig ? T.successBorder : T.border}`,
-                  borderLeft: `4px solid ${ferdig ? T.success : T.accent}`,
-                  borderRadius: 12, padding: '16px 18px', marginBottom: 10, cursor: 'pointer',
-                  boxShadow: T.shadow, transition: 'box-shadow 0.2s, transform 0.1s',
+                  display: 'grid', gridTemplateColumns: '1fr 100px 90px 90px 36px',
+                  alignItems: 'center', gap: 8,
+                  padding: '13px 16px', cursor: 'pointer',
+                  background: '#fff', borderBottom: '1px solid #F0F0F0',
+                  transition: 'background 0.1s',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.boxShadow = T.shadowMd; e.currentTarget.style.transform = 'translateY(-1px)' }}
-                onMouseLeave={e => { e.currentTarget.style.boxShadow = T.shadow; e.currentTarget.style.transform = 'none' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#F3F8FF'}
+                onMouseLeave={e => e.currentTarget.style.background = '#fff'}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {job.addr || '—'}
-                    </div>
-                    <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font }}>
-                      {job.ledId} · {job.rortype} Ø{job.dim}mm · {job.lengde}m
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: 18, flexShrink: 0 }}>🎯</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: '#212121', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{street}</div>
+                      {city && <div style={{ fontSize: 12, color: '#757575' }}>{city}</div>}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginLeft: 12 }}>
-                    <span style={{
-                      fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', padding: '4px 10px', borderRadius: 20,
-                      background: ferdig ? T.successLight : T.accentLight,
-                      color: ferdig ? T.success : T.accent,
-                      border: `1px solid ${ferdig ? T.successBorder : T.accentBorder}`,
-                    }}>
-                      {ferdig ? 'FULLFØRT' : 'AKTIV'}
-                    </span>
-                    <button
-                      onClick={e => handleDelete(e, job.id)}
-                      style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 16, padding: '2px 6px', borderRadius: 4 }}
-                    >✕</button>
-                  </div>
                 </div>
-
-                <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12, color: T.textMuted }}>📅 {job.dato}</span>
-                  <span style={{ fontSize: 12, color: T.textMuted }}>👤 {job.operatør}</span>
-                  {confirmed.length > 0 && (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: sevColor(maxGrad) }}>
-                      ⚠ {confirmed.length} avvik · maks grad {maxGrad}
-                    </span>
-                  )}
-                </div>
+                <div style={{ fontSize: 12, color: '#424242' }}>{formatDate(job.dato)}</div>
+                <div style={{ fontSize: 12, color: '#424242', fontFamily: T.font }}>#{job.oppdragNr || job.id?.slice(-4)}</div>
+                <div><StatusBadge status={job.status} /></div>
+                <ThreeDotMenu job={job} onDelete={() => handleDelete(job.id)} onMarkSent={() => handleMarkSent(job)} />
               </div>
             )
           })
         )}
       </div>
 
+      {/* Orange FAB */}
       <button
         onClick={() => navigate('/new')}
         style={{
-          position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-          width: 'calc(100% - 32px)', maxWidth: 648,
-          background: 'linear-gradient(135deg, #1D4ED8, #2563EB)',
-          color: '#fff', border: 'none', borderRadius: 14, padding: '18px 24px',
-          fontSize: 16, fontWeight: 700, cursor: 'pointer',
-          fontFamily: T.fontSans, boxShadow: '0 4px 20px rgba(37,99,235,0.35)',
+          position: 'fixed', bottom: 80, right: 20,
+          width: 56, height: 56, borderRadius: 28,
+          background: '#F57C00', color: '#fff', border: 'none',
+          fontSize: 28, fontWeight: 300, cursor: 'pointer',
+          boxShadow: '0 4px 12px rgba(245,124,0,0.5)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 100,
         }}
-      >
-        + Ny inspeksjon
-      </button>
+      >+</button>
+
       <BottomNav />
     </div>
   )

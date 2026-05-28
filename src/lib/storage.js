@@ -27,9 +27,53 @@ export function getFrameInterval() {
   return parseInt(getSettings().frameInterval) || 3
 }
 
+// Migrate a legacy job (no segmenter) to new oppdrag format
+function migrateJob(job) {
+  if (job.segmenter) return job
+  const seg = {
+    id: `SEG-${job.id}`,
+    navn: job.fraKum ? `${job.fraKum} → ${job.tilKum || '?'}` : 'Segment 1',
+    fraKum: job.fraKum || '',
+    tilKum: job.tilKum || '',
+    retning: job.retning || 'FRA',
+    ledId: job.ledId || '',
+    dim: job.dim || '150',
+    rortype: job.rortype || 'PVC',
+    material: job.rortype || 'PVC',
+    avrenning: '',
+    rorBruk: '',
+    forarbeid: '',
+    kameratype: '',
+    lengde: job.lengde || 0,
+    hastighet: job.hastighet || 0.1,
+    standard: 'T25:2012 og 234:2018',
+    obs: job.obs || [],
+  }
+  return {
+    id: job.id,
+    oppdragNr: job.ledId || '',
+    addr: job.addr || '',
+    kunde: job.kunde || '',
+    kontakt: '',
+    firma: job.firma || '',
+    operatør: job.operatør || '',
+    epost: '',
+    telefon: '',
+    merking: '',
+    tilStede: '',
+    vaarRef: '',
+    beskrivelse: '',
+    dato: job.dato || new Date().toISOString().split('T')[0],
+    status: job.status === 'ferdig' ? 'fullfort' : 'aktiv',
+    createdAt: job.createdAt || new Date().toISOString(),
+    segmenter: [seg],
+  }
+}
+
 export function getJobs() {
   try {
-    return JSON.parse(localStorage.getItem(JOBS_KEY) || '[]')
+    const raw = JSON.parse(localStorage.getItem(JOBS_KEY) || '[]')
+    return raw.map(migrateJob)
   } catch {
     return []
   }
@@ -40,20 +84,43 @@ export function getJob(id) {
 }
 
 export function saveJob(job) {
-  const jobs = getJobs()
-  const idx = jobs.findIndex(j => j.id === job.id)
+  const raw = (() => {
+    try { return JSON.parse(localStorage.getItem(JOBS_KEY) || '[]') } catch { return [] }
+  })()
+  const idx = raw.findIndex(j => j.id === job.id)
   const toSave = { ...job, videoBlob: undefined }
   if (idx >= 0) {
-    jobs[idx] = toSave
+    raw[idx] = toSave
   } else {
-    jobs.unshift(toSave)
+    raw.unshift(toSave)
   }
-  localStorage.setItem(JOBS_KEY, JSON.stringify(jobs))
+  localStorage.setItem(JOBS_KEY, JSON.stringify(raw))
 }
 
 export function deleteJob(id) {
-  const jobs = getJobs().filter(j => j.id !== id)
-  localStorage.setItem(JOBS_KEY, JSON.stringify(jobs))
+  const raw = (() => {
+    try { return JSON.parse(localStorage.getItem(JOBS_KEY) || '[]') } catch { return [] }
+  })()
+  localStorage.setItem(JOBS_KEY, JSON.stringify(raw.filter(j => j.id !== id)))
+}
+
+export function saveSegment(jobId, segment) {
+  const job = getJob(jobId)
+  if (!job) return
+  const segs = job.segmenter || []
+  const idx = segs.findIndex(s => s.id === segment.id)
+  if (idx >= 0) {
+    segs[idx] = segment
+  } else {
+    segs.push(segment)
+  }
+  saveJob({ ...job, segmenter: segs })
+}
+
+export function deleteSegment(jobId, segId) {
+  const job = getJob(jobId)
+  if (!job) return
+  saveJob({ ...job, segmenter: (job.segmenter || []).filter(s => s.id !== segId) })
 }
 
 export function getDataset() {

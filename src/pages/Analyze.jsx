@@ -5,13 +5,23 @@ import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
-import { getFrameInterval, getApiKey } from '../lib/storage.js'
+import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
 import { T } from '../theme.js'
 
 export default function Analyze() {
-  const { id } = useParams()
+  const { id, jobId, segId } = useParams()
   const navigate = useNavigate()
-  const job = getJob(id)
+
+  const actualJobId = jobId || id
+  const job = getJob(actualJobId)
+
+  const seg = segId
+    ? (job?.segmenter || []).find(s => s.id === segId)
+    : job
+
+  const findingsKey = segId ? `findings_${actualJobId}_${segId}` : `findings_${actualJobId}`
+  const reviewPath = segId ? `/review/${actualJobId}/${segId}` : `/review/${actualJobId}`
+
   const galleryRef = useRef()
   const cameraRef = useRef()
 
@@ -24,7 +34,8 @@ export default function Analyze() {
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
-  const hasApiKey = !!getApiKey()
+  const settings = getSettings()
+  const hasApiKey = settings.aiProvider === 'gemini' ? !!settings.geminiApiKey : !!getApiKey()
 
   const handleFile = (file) => {
     if (!file) return
@@ -39,7 +50,9 @@ export default function Analyze() {
     try {
       setPhase('extracting')
       const interval = getFrameInterval()
-      const frames = await extractFrames(videoFile, interval, job.hastighet, (cur, total) => {
+      const segOrJob = seg || job
+      const hastighet = segOrJob.hastighet || 0.1
+      const frames = await extractFrames(videoFile, interval, hastighet, (cur, total) => {
         setFrameProgress({ cur, total })
       })
       if (frames.length === 0) {
@@ -49,12 +62,12 @@ export default function Analyze() {
       }
       setPhase('analyzing')
       setBatchProgress({ cur: 0, total: Math.ceil(frames.length / 5) })
-      const findings = await analyzeFrames(frames, job, (cur, total) => {
+      const findings = await analyzeFrames(frames, segOrJob, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-      sessionStorage.setItem(`findings_${id}`, JSON.stringify(findings))
+      sessionStorage.setItem(findingsKey, JSON.stringify(findings))
       setPhase('done')
-      setTimeout(() => navigate(`/review/${id}`), 500)
+      setTimeout(() => navigate(reviewPath), 500)
     } catch (err) {
       setError(err.message)
       setPhase('idle')
@@ -65,10 +78,12 @@ export default function Analyze() {
     ? (frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0)
     : (batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0)
 
+  const aiLabel = settings.aiProvider === 'gemini' ? 'Gemini AI' : 'Claude AI'
+
   const phaseLabel = phase === 'extracting'
     ? `Trekker ut frames... ${frameProgress.cur}/${frameProgress.total}`
     : phase === 'analyzing'
-    ? `Analyserer med Claude AI... ${batchProgress.cur}/${batchProgress.total} batches`
+    ? `Analyserer med ${aiLabel}... ${batchProgress.cur}/${batchProgress.total} batches`
     : phase === 'done' ? '✓ Analyse fullført!' : ''
 
   const btnStyle = (color) => ({
@@ -79,35 +94,40 @@ export default function Analyze() {
     transition: 'all 0.15s',
   })
 
+  const segOrJob = seg || job
+
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
       <Header back />
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 16px 100px' }}>
 
-        {/* Job summary */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '14px 16px', marginBottom: 24, boxShadow: T.shadow }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>{job.addr}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>
+            {seg ? seg.navn || `${seg.fraKum} → ${seg.tilKum}` : job.addr}
+          </div>
           <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font }}>
-            {job.ledId} · {job.rortype} Ø{job.dim}mm · {job.lengde}m · {job.dato}
+            {seg
+              ? `${job.addr} · Ø${seg.dim}mm · ${seg.material} · ${seg.lengde}m`
+              : `${job.ledId} · ${job.rortype} Ø${job.dim}mm · ${job.lengde}m · ${job.dato}`
+            }
           </div>
         </div>
 
         {!hasApiKey && (
           <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ fontSize: 18 }}>⚠️</span>
-            <span>API-nøkkel mangler. Trykk <strong>⚙ Innstillinger</strong> i menyen og legg inn Anthropic API-nøkkel.</span>
+            <span>API-nøkkel mangler. Trykk <strong>⚙ Innstillinger</strong> i menyen og legg inn API-nøkkel.</span>
           </div>
         )}
 
         <div style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Last opp CCTV-video</h2>
-          <p style={{ fontSize: 13, color: T.textMuted }}>Claude analyserer automatisk hvert {getFrameInterval()}. sekund</p>
+          <p style={{ fontSize: 13, color: T.textMuted }}>{aiLabel} analyserer automatisk hvert {getFrameInterval()}. sekund</p>
         </div>
 
-        {/* Two big tablet-friendly buttons */}
         {!videoFile && (
           <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-            <input ref={galleryRef} type="file" accept="video/*" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
+            <input ref={galleryRef} type="file" accept="video/*,.avi" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
             <input ref={cameraRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
 
             <button style={btnStyle(T.accent)} onClick={() => galleryRef.current?.click()}
@@ -126,7 +146,6 @@ export default function Analyze() {
           </div>
         )}
 
-        {/* Selected file info */}
         {videoFile && (
           <div style={{ background: T.successLight, border: `1px solid ${T.successBorder}`, borderRadius: 12, padding: '14px 16px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
@@ -142,7 +161,6 @@ export default function Analyze() {
           <video src={videoUrl} controls style={{ width: '100%', borderRadius: 12, marginBottom: 16, maxHeight: 240, background: '#000' }} />
         )}
 
-        {/* Progress */}
         {phase !== 'idle' && (
           <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '16px', marginBottom: 16, boxShadow: T.shadow }}>
             <div style={{ fontSize: 13, color: T.textBody, marginBottom: 10, fontWeight: 500 }}>{phaseLabel}</div>

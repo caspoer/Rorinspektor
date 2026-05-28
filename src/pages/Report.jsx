@@ -1,15 +1,216 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob } from '../lib/storage.js'
-import { OBSERVATIONS, SEVERITY } from '../constants/observations.js'
-import { downloadGeminiTv } from '../lib/geminiTv.js'
+import { getJob, saveJob, getSettings } from '../lib/storage.js'
+import { SEVERITY } from '../constants/observations.js'
 import { downloadPdf } from '../lib/exportPdf.js'
 import { generateReport } from '../lib/ai.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
+
+const BLUE = '#1565C0'
+
+function fmtDist(m) {
+  if (m == null || m === '') return ''
+  return parseFloat(m).toFixed(2).replace('.', ',') + 'm'
+}
+
+function sevColor(grad) {
+  return SEVERITY.find(s => s.grad === grad)?.farge || '#757575'
+}
+
+// Determines row background for observation table
+function obsRowStyle(obs) {
+  // Info codes (no grade = structural defect)
+  const infoCodes = ['SI', 'IF', 'RE', 'IA-A', 'IAA', 'TK-PG', 'VAA']
+  if (infoCodes.includes(obs.kode)) return { background: '#fff', color: '#212121' }
+  if (obs.grad >= 4) return { background: '#FFEBEE', color: '#B71C1C' }
+  if (obs.grad >= 2) return { background: '#F3E5F5', color: '#4A148C' }
+  return { background: '#fff', color: '#212121' }
+}
+
+// Simple SVG pipe diagram
+function PipeDiagram({ observations, totalLength }) {
+  const HEIGHT = Math.max(120, observations.length * 22 + 40)
+  const cx = 20
+  const topY = 20
+  const botY = HEIGHT - 20
+  const lineH = botY - topY
+
+  const getY = (dist) => {
+    if (!totalLength || totalLength === 0) return topY + lineH * 0.5
+    return topY + (parseFloat(dist) / parseFloat(totalLength)) * lineH
+  }
+
+  return (
+    <svg width="44" height={HEIGHT} style={{ flexShrink: 0 }}>
+      {/* Pipe line */}
+      <line x1={cx} y1={topY} x2={cx} y2={botY} stroke="#90A4AE" strokeWidth="2" />
+      {/* Start cap */}
+      <circle cx={cx} cy={topY} r="6" fill="#90A4AE" />
+      <text x={cx + 8} y={topY + 4} fontSize="8" fill="#607D8B">SI</text>
+      {/* End cap */}
+      <circle cx={cx} cy={botY} r="4" fill="#90A4AE" />
+
+      {observations.map((obs, i) => {
+        const y = getY(obs.avstand || 0)
+        const infoCodes = ['SI', 'IF', 'RE', 'IA-A', 'IAA', 'TK-PG', 'VAA']
+        const isInfo = infoCodes.includes(obs.kode)
+        const col = isInfo ? '#1565C0' : obs.grad >= 4 ? '#C62828' : '#7B1FA2'
+        return (
+          <g key={obs.id || i}>
+            <line x1={cx - 8} y1={y} x2={cx + 8} y2={y} stroke={col} strokeWidth="1.5" />
+            <circle cx={cx} cy={y} r="3" fill={col} />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, videoUrl, onSeek }) {
+  const obs = (seg.obs || []).filter(o => o.status === 'confirmed').sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
+  const scale = seg.lengde > 0 ? `1:${Math.round(seg.lengde * 100 / 1.5)}` : ''
+
+  const cellStyle = { border: '1px solid #BDBDBD', padding: '6px 8px', fontSize: 11, verticalAlign: 'top' }
+  const headCell = { ...cellStyle, background: '#ECEFF1', fontWeight: 700, fontSize: 10, letterSpacing: '0.04em' }
+
+  return (
+    <div style={{ marginBottom: 32 }}>
+      {/* Segment title */}
+      <h2 style={{ fontSize: 22, fontWeight: 700, textAlign: 'center', color: '#212121', marginBottom: 16 }}>
+        {seg.navn || `${seg.fraKum || 'Segment'}`}
+      </h2>
+
+      {/* Info table */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 2, fontSize: 11 }}>
+        <tbody>
+          <tr>
+            {[['Dato', job.dato], ['Oppdragsgiver', job.kunde], ['Kontakt', job.kontakt], ['Operatør', job.operatør], ['Adresse', job.addr], ['Standard', seg.standard || 'T25:2012 og 234:2018']].map(([l, v]) => (
+              <td key={l} style={{ ...cellStyle, width: '16.6%' }}>
+                <div style={{ color: '#757575', fontSize: 9, marginBottom: 2 }}>{l}</div>
+                <div style={{ fontWeight: 600 }}>{v || '—'}</div>
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td colSpan={2} style={cellStyle}><span style={{ color: '#757575', fontSize: 9 }}>Fra</span><br /><strong>{seg.fraKum || '—'}</strong></td>
+            <td colSpan={2} style={cellStyle}><span style={{ color: '#757575', fontSize: 9 }}>Til</span><br /><strong>{seg.tilKum || '—'}</strong></td>
+            <td colSpan={2} style={cellStyle}><span style={{ color: '#757575', fontSize: 9 }}>Retning</span><br /><strong>{seg.retning || '—'}</strong></td>
+          </tr>
+          <tr>
+            {[['Dimensjon', seg.dim ? `${seg.dim}` : '—'], ['Material', seg.material], ['Avrenning', seg.avrenning], ['Rørtype', seg.rorBruk], ['Forarbeid', seg.forarbeid], ['Kameratype', seg.kameratype]].map(([l, v]) => (
+              <td key={l} style={{ ...cellStyle, width: '16.6%' }}>
+                <div style={{ color: '#757575', fontSize: 9, marginBottom: 2 }}>{l}</div>
+                <div style={{ fontWeight: 600 }}>{v || '—'}</div>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+
+      {/* Anmerkning */}
+      <div style={{ border: '1px solid #BDBDBD', borderTop: 'none', padding: '6px 8px', fontSize: 11, minHeight: 24, marginBottom: 8 }}>
+        <span style={{ color: '#757575', fontSize: 9 }}>Anmerkning</span>
+      </div>
+
+      {/* Observation table */}
+      {obs.length > 0 && (
+        <div style={{ display: 'flex', gap: 0, alignItems: 'flex-start', marginBottom: 8 }}>
+          {/* Scale + pipe diagram */}
+          <div style={{ flexShrink: 0, marginRight: 4 }}>
+            {scale && <div style={{ fontSize: 9, color: '#757575', textAlign: 'center', marginBottom: 4 }}>{scale}</div>}
+            <PipeDiagram observations={obs} totalLength={seg.lengde} />
+          </div>
+
+          {/* Table */}
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <thead>
+              <tr>
+                {['Posisjon', 'Kode', 'Observasjon', 'Gradering', 'Bilder'].map(h => (
+                  <th key={h} style={headCell}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {obs.map((o, i) => {
+                const { background, color } = obsRowStyle(o)
+                const isDefect = o.grad && o.grad > 0 && !['SI','IF','RE','IA-A','IAA','TK-PG','VAA'].includes(o.kode)
+                return (
+                  <tr key={o.id || i} style={{ background }}>
+                    <td style={{ ...cellStyle, color, fontWeight: isDefect ? 700 : 400, whiteSpace: 'nowrap' }}>
+                      {fmtDist(o.avstand)}
+                      {o.avstand ? ` - ${fmtDist(o.avstand)}` : ''}
+                    </td>
+                    <td style={{ ...cellStyle, color, fontWeight: 700 }}>{o.kode}</td>
+                    <td style={{ ...cellStyle, color }}>
+                      {o.navn || o.type}
+                      {o.klokke && o.klokke !== '12' ? `, Kl ${o.klokke}` : ''}
+                      {o.merknad ? ` — ${o.merknad}` : ''}
+                    </td>
+                    <td style={{ ...cellStyle, color: isDefect ? sevColor(o.grad) : color, fontWeight: 700, textAlign: 'center' }}>
+                      {isDefect ? o.grad : ''}
+                    </td>
+                    <td style={{ ...cellStyle, padding: '4px' }}>
+                      {o.frameBase64 ? (
+                        <img
+                          src={`data:image/jpeg;base64,${o.frameBase64}`}
+                          style={{ width: 48, height: 36, objectFit: 'cover', cursor: 'pointer', borderRadius: 3 }}
+                          onClick={() => onLightbox(o)}
+                        />
+                      ) : null}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Sammendrag */}
+      <div style={{ border: '1px solid #BDBDBD', padding: '6px 8px', fontSize: 11, minHeight: 24, marginBottom: 16 }}>
+        <div style={{ color: '#757575', fontSize: 9, marginBottom: 4 }}>Sammendrag</div>
+      </div>
+
+      {/* Photos */}
+      {obs.filter(o => o.frameBase64).length > 0 && (
+        <>
+          <h3 style={{ fontSize: 18, fontWeight: 700, textAlign: 'center', color: '#212121', marginBottom: 12 }}>
+            Foto fra {seg.navn || seg.fraKum}
+          </h3>
+          {obs.filter(o => o.frameBase64).map((o, i) => (
+            <div key={o.id || i} style={{ border: '1px solid #E0E0E0', borderRadius: 4, marginBottom: 12, overflow: 'hidden' }}>
+              <img
+                src={`data:image/jpeg;base64,${o.frameBase64}`}
+                style={{ width: '100%', display: 'block', cursor: 'pointer' }}
+                onClick={() => onLightbox(o)}
+              />
+              <div style={{ padding: '6px 10px', fontSize: 12, color: '#424242', borderTop: '1px solid #E0E0E0', background: '#FAFAFA' }}>
+                {o.kode} {fmtDist(o.avstand)} {o.navn}
+                {o.grad ? `, Gradering ${o.grad}` : ''}
+                {o.klokke ? `, Kl ${o.klokke}` : ''}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {/* Video links per segment */}
+      {videoUrl && obs.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          {obs.map((o, i) => (
+            <button key={o.id || i} onClick={() => onSeek(o)}
+              style={{ marginRight: 8, marginBottom: 6, padding: '5px 12px', background: '#E3F2FD', color: '#1565C0', border: '1px solid #90CAF9', borderRadius: 6, fontSize: 12, cursor: 'pointer', fontFamily: T.fontSans }}>
+              ▶ {fmtDist(o.avstand)} {o.kode}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function Report() {
   const { id } = useParams()
@@ -22,258 +223,222 @@ export default function Report() {
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [videoUrl, setVideoUrl] = useState(null)
   const videoRef = useRef()
+  const settings = getSettings()
+
+  const reload = () => setJob(getJob(id))
 
   useEffect(() => {
     if (!job) return
-    const confirmed = (job.obs || []).filter(o => o.status === 'confirmed')
-    if (confirmed.length > 0 && !reportText) {
+    const allObs = (job.segmenter || []).flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
+    if (allObs.length > 0 && !reportText) {
       setLoadingReport(true)
-      generateReport(job, confirmed)
+      generateReport(job, allObs)
         .then(setReportText)
-        .catch(() => setReportText('Rapport ikke tilgjengelig – sjekk API-nøkkel i innstillinger.'))
+        .catch(() => setReportText('Rapport ikke tilgjengelig – sjekk API-nøkkel.'))
         .finally(() => setLoadingReport(false))
     }
-  }, [job])
+  }, [job?.id])
 
-  if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
+  if (!job) return <div style={{ padding: 40, color: T.danger }}>Oppdrag ikke funnet</div>
 
-  const confirmed = (job.obs || [])
-    .filter(o => o.status === 'confirmed')
-    .sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
+  const segs = job.segmenter || []
+  const allObs = segs.flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
 
-  const maxGrad = confirmed.length > 0 ? Math.max(...confirmed.map(o => o.grad)) : 0
-  const maxSev = SEVERITY.find(s => s.grad === maxGrad)
-  const sevColor = (grad) => SEVERITY.find(s => s.grad === grad)?.farge || T.textMuted
-  const obsInfo = (type, kode) => OBSERVATIONS.find(o => o.id === type || o.kode === kode) || { ikon: '◦', farge: T.textMuted, navn: kode }
+  const handlePdf = async () => {
+    setPdfLoading(true)
+    try { await downloadPdf(job, allObs, reportText) }
+    catch (e) { alert('PDF-feil: ' + e.message) }
+    finally { setPdfLoading(false) }
+  }
 
-  const missingInfo = !job.addr || !job.ledId
-
-  const handleMarkFerdig = () => {
-    const updated = { ...job, status: 'ferdig' }
+  const handleMarkDone = () => {
+    const next = job.status === 'sendt' ? 'aktiv' : job.status === 'fullfort' ? 'sendt' : 'fullfort'
+    const updated = { ...job, status: next }
     saveJob(updated)
     setJob(updated)
   }
 
   const handleVideoFile = (file) => {
     if (!file) return
+    if (videoUrl) URL.revokeObjectURL(videoUrl)
     setVideoUrl(URL.createObjectURL(file))
-    setShowVideoModal(true)
   }
 
   const seekTo = (obs) => {
-    if (!videoRef.current || !obs.avstand) return
-    const seconds = obs.avstand / (job.hastighet || 0.1)
-    videoRef.current.currentTime = seconds
+    if (!videoRef.current) return
+    const seg = segs.find(s => (s.obs || []).some(o => o.id === obs.id))
+    const hastighet = seg?.hastighet || 0.1
+    videoRef.current.currentTime = (obs.avstand || 0) / hastighet
     videoRef.current.play()
   }
 
-  const handleExport = async (type) => {
-    if (type === 'pdf') {
-      setPdfLoading(true)
-      try { downloadPdf(job, confirmed, reportText) } finally { setPdfLoading(false) }
-    } else {
-      downloadGeminiTv(job, confirmed)
-    }
-  }
+  const statusLabel = { aktiv: 'AKTIV', fullfort: 'FULLFØRT', sendt: 'SENDT' }[job.status] || 'AKTIV'
+  const statusColor = job.status === 'sendt' ? '#1B5E20' : job.status === 'fullfort' ? '#2E7D32' : T.accent
 
   return (
-    <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
-      <Header back />
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 100px' }}>
+    <div style={{ minHeight: '100vh', background: '#F5F5F5', fontFamily: T.fontSans }}>
 
-        {/* ── KOMPAKT HEADER ── */}
-        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px 18px', marginBottom: 16, boxShadow: T.shadow }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-            <div>
-              <div style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font, marginBottom: 2 }}>RIN T25:2012 · EN 13508-2</div>
-              <h1 style={{ fontSize: 18, fontWeight: 700, color: T.textPrimary, margin: 0 }}>
-                {job.addr || <span style={{ color: T.textMuted }}>Adresse ikke angitt</span>}
-              </h1>
-            </div>
-            {job.status === 'ferdig' && (
-              <span style={{ fontSize: 10, fontWeight: 700, color: T.success, background: T.successLight, border: `1px solid ${T.successBorder}`, borderRadius: 20, padding: '4px 10px', letterSpacing: '0.08em', whiteSpace: 'nowrap', marginLeft: 8 }}>FULLFØRT</span>
-            )}
-          </div>
-          <div style={{ fontSize: 12, color: T.textMuted, lineHeight: 1.6 }}>
-            <span style={{ marginRight: 12 }}>📅 {job.dato || '—'}</span>
-            <span style={{ marginRight: 12 }}>🏢 {job.firma || '—'}</span>
-            <span>👤 {job.operatør || '—'}</span>
-          </div>
-          <div style={{ fontSize: 12, color: T.textMuted, marginTop: 4, fontFamily: T.font }}>
-            {[job.ledId, job.kunde, `${job.rortype} Ø${job.dim}mm`, job.lengde ? `${job.lengde}m` : null, job.fraKum && job.tilKum ? `${job.fraKum}→${job.tilKum}` : null].filter(Boolean).join(' · ')}
-          </div>
-        </div>
-
-        {/* ── MANGLENDE INFO ADVARSEL ── */}
-        {missingInfo && (
-          <div style={{ background: T.warningLight, border: '1px solid #FCD34D', borderRadius: 10, padding: '12px 16px', marginBottom: 16, fontSize: 13, color: T.warning, display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 18 }}>⚠️</span>
-            <div>
-              <div style={{ fontWeight: 700 }}>Mangler jobbinfo</div>
-              <div style={{ fontSize: 12, marginTop: 2 }}>Adresse og Lednings-ID mangler. Nødvendig for PDF og Gemini-TV eksport.</div>
-            </div>
-          </div>
+      {/* ── TOP HEADER (logo + company) ── */}
+      <div style={{ background: '#fff', borderBottom: '1px solid #E0E0E0', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        {settings.firmaLogo ? (
+          <img src={settings.firmaLogo} style={{ height: 44, objectFit: 'contain' }} alt="logo" />
+        ) : (
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#212121' }}>{job.firma || settings.firma || 'Firma'}</div>
         )}
+        <div style={{ flex: 1, borderLeft: '1px solid #E0E0E0', paddingLeft: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#212121' }}>OPPDRAG ID {job.vaarRef ? `#${job.vaarRef}` : `#${job.id?.slice(-6)}`}</div>
+        </div>
+        <div style={{ textAlign: 'right', fontSize: 11, color: '#616161' }}>
+          {settings.firmaNavn || job.firma || ''}<br />
+          {settings.firmaTelefon && `Tlf: ${settings.firmaTelefon}`}<br />
+          {settings.firmaWebsite}<br />
+          {settings.firmaEpost}
+        </div>
+        {/* Buttons */}
+        <div style={{ display: 'flex', gap: 8, marginLeft: 8 }}>
+          <button onClick={() => setShowVideoModal(true)}
+            style={{ width: 44, height: 44, borderRadius: 22, background: '#1565C0', color: '#fff', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            🎬
+          </button>
+          <button onClick={handlePdf} disabled={pdfLoading}
+            style={{ width: 44, height: 44, borderRadius: 22, background: '#C62828', color: '#fff', border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {pdfLoading ? '…' : 'PDF'}
+          </button>
+        </div>
+      </div>
 
-        {/* ── SAMMENDRAG ── */}
-        {confirmed.length > 0 && (
-          <div style={{ background: `${maxSev?.farge || T.accent}10`, border: `1px solid ${maxSev?.farge || T.accent}30`, borderRadius: 12, padding: '12px 16px', marginBottom: 16, display: 'flex', gap: 16, alignItems: 'center' }}>
-            <div style={{ textAlign: 'center', minWidth: 44 }}>
-              <div style={{ fontSize: 26, fontWeight: 700, color: maxSev?.farge }}>{confirmed.length}</div>
-              <div style={{ fontSize: 9, color: T.textMuted, fontFamily: T.font, letterSpacing: '0.06em' }}>AVVIK</div>
-            </div>
-            <div style={{ width: 1, height: 36, background: T.border }} />
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: maxSev?.farge }}>Maks: {maxSev?.label} ({maxGrad}/5)</div>
-              <div style={{ fontSize: 11, color: T.textMuted }}>Sortert kronologisk etter avstand</div>
-            </div>
-            <button onClick={() => navigate(`/manual/${id}`)}
-              style={{ marginLeft: 'auto', padding: '8px 14px', border: `1.5px solid ${T.border}`, borderRadius: 8, background: T.card, color: T.textBody, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: T.fontSans, whiteSpace: 'nowrap' }}>
-              ✏️ Legg til avvik
+      <div style={{ maxWidth: 760, margin: '0 auto', padding: '20px 16px 100px' }}>
+
+        {/* ── RAPPORT HEADING ── */}
+        <div style={{ background: '#fff', border: '1px solid #E0E0E0', borderRadius: 4, padding: '20px 24px', marginBottom: 20 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: '0 0 4px' }}>Rapport</h1>
+          <h2 style={{ fontSize: 20, fontWeight: 400, margin: '0 0 20px', color: '#424242' }}>Rørinspeksjon</h2>
+
+          {/* Summary table */}
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 16 }}>
+            <tbody>
+              {[
+                ['Utført', job.dato],
+                ['Lokasjon', job.addr],
+                ['Vår ref.', job.vaarRef || '—'],
+                ['Kunde', job.kunde],
+                ['Kontakt', job.kontakt],
+                ['Epost', job.epost],
+                ['Telefon', job.telefon],
+                ['Merking', job.merking],
+                ['Operatør', job.operatør],
+                ['Til stede', job.tilStede],
+              ].filter(([, v]) => v).map(([label, value]) => (
+                <tr key={label}>
+                  <td style={{ width: 100, padding: '4px 0', fontWeight: 700, color: '#212121', fontSize: 13 }}>{label}</td>
+                  <td style={{ padding: '4px 8px', color: '#424242', fontSize: 13 }}>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Status */}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 14px', borderRadius: 4, background: statusColor, color: '#fff' }}>
+              {statusLabel}
+            </span>
+            <button onClick={handleMarkDone}
+              style={{ fontSize: 12, padding: '5px 14px', background: '#ECEFF1', color: '#424242', border: 'none', borderRadius: 4, cursor: 'pointer', fontFamily: T.fontSans }}>
+              {job.status === 'sendt' ? '↩ Angre sendt' : job.status === 'fullfort' ? '✉ Merk sendt' : '✓ Merk fullført'}
+            </button>
+            <button onClick={() => navigate(`/job/${id}`)}
+              style={{ fontSize: 12, padding: '5px 14px', background: '#ECEFF1', color: '#424242', border: 'none', borderRadius: 4, cursor: 'pointer', fontFamily: T.fontSans }}>
+              ✎ Rediger
             </button>
           </div>
-        )}
 
-        {/* ── AVVIKSLISTE ── */}
-        <div style={{ marginBottom: 16 }}>
-          {confirmed.length === 0 ? (
-            <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '28px', textAlign: 'center' }}>
-              <div style={{ fontSize: 36, marginBottom: 10 }}>✅</div>
-              <div style={{ fontSize: 14, color: T.textBody, fontWeight: 600, marginBottom: 4 }}>Ingen avvik registrert</div>
-              <button onClick={() => navigate(`/manual/${id}`)}
-                style={{ marginTop: 12, padding: '10px 20px', border: `1.5px solid ${T.border}`, borderRadius: 8, background: T.card, color: T.textBody, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: T.fontSans }}>
-                ✏️ Legg til avvik manuelt
-              </button>
+          {/* Beskrivelse */}
+          {(reportText || loadingReport) && (
+            <div style={{ marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Beskrivelse</h3>
+              {loadingReport ? (
+                <div style={{ color: T.textMuted, fontSize: 13 }}>Genererer AI-vurdering…</div>
+              ) : (
+                <div style={{ fontSize: 13, color: '#424242', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{reportText}</div>
+              )}
             </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {confirmed.map((obs, i) => {
-                const info = obsInfo(obs.type, obs.kode)
-                const hasImg = !!obs.frameBase64
-                const avstand = typeof obs.avstand === 'number' ? obs.avstand.toFixed(1) : obs.avstand
-                const seekSec = obs.avstand && job.hastighet ? Math.round(obs.avstand / job.hastighet) : null
-                return (
-                  <div key={obs.id || i} style={{ background: T.card, border: `1px solid ${T.border}`, borderLeft: `4px solid ${info.farge}`, borderRadius: 12, display: 'flex', gap: 0, overflow: 'hidden', boxShadow: T.shadow }}>
-                    {/* Thumbnail */}
-                    <div
-                      onClick={() => hasImg && setLightboxObs(obs)}
-                      style={{ width: 88, minHeight: 72, flexShrink: 0, background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: hasImg ? 'pointer' : 'default', overflow: 'hidden' }}>
-                      {hasImg
-                        ? <img src={`data:image/jpeg;base64,${obs.frameBase64}`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        : <span style={{ fontSize: 28 }}>{info.ikon}</span>}
-                    </div>
-                    {/* Info */}
-                    <div style={{ padding: '10px 14px', flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: T.textPrimary }}>{avstand}m</span>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: info.farge, fontFamily: T.font }}>{obs.kode}</span>
-                        <span style={{ fontSize: 12, color: T.textBody }}>{obs.navn || info.navn}</span>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: sevColor(obs.grad), marginLeft: 'auto' }}>Grad {obs.grad}/5</span>
-                      </div>
-                      <div style={{ fontSize: 11, color: T.textMuted, marginBottom: obs.merknad ? 4 : 0 }}>
-                        kl. {obs.klokke || '—'}
-                        {seekSec !== null && videoUrl && (
-                          <button onClick={() => seekTo(obs)}
-                            style={{ marginLeft: 10, padding: '2px 8px', border: `1px solid ${T.accentBorder}`, borderRadius: 4, background: T.accentLight, color: T.accent, fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                            ▶ {seekSec}s
-                          </button>
-                        )}
-                      </div>
-                      {obs.merknad && <div style={{ fontSize: 11, color: T.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{obs.merknad}</div>}
-                    </div>
-                  </div>
-                )
-              })}
+          )}
+
+          {/* Innhold */}
+          {segs.length > 1 && (
+            <div>
+              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>Innhold:</h3>
+              {segs.map(s => (
+                <a key={s.id} href={`#seg-${s.id}`}
+                  style={{ display: 'block', color: '#1565C0', fontSize: 13, marginBottom: 4, textDecoration: 'none' }}>
+                  {s.navn || s.fraKum}
+                </a>
+              ))}
             </div>
           )}
         </div>
 
-        {/* ── AI VURDERING ── */}
-        {confirmed.length > 0 && (
-          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '14px 16px', marginBottom: 16, boxShadow: T.shadow }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 8 }}>AI-VURDERING</div>
-            <div style={{ fontSize: 13, lineHeight: 1.7, color: T.textBody, whiteSpace: 'pre-wrap' }}>
-              {loadingReport ? <span style={{ color: T.textMuted }}>Genererer vurdering...</span> : reportText || <span style={{ color: T.textMuted }}>—</span>}
-            </div>
+        {/* ── SEGMENTS ── */}
+        {segs.map(seg => (
+          <div key={seg.id} id={`seg-${seg.id}`} style={{ background: '#fff', border: '1px solid #E0E0E0', borderRadius: 4, padding: '20px 16px', marginBottom: 20 }}>
+            <SegmentReport
+              job={job} seg={seg} reportText={reportText} settings={settings}
+              onLightbox={setLightboxObs} videoRef={videoRef} videoUrl={videoUrl} onSeek={seekTo}
+            />
           </div>
-        )}
+        ))}
 
-        {/* ── HANDLINGER ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-          <button
-            onClick={() => !missingInfo && handleExport('pdf')}
-            disabled={missingInfo}
-            style={{ padding: '14px', border: 'none', borderRadius: 12, background: missingInfo ? T.border : 'linear-gradient(135deg,#065F46,#059669)', color: missingInfo ? T.textMuted : '#fff', fontSize: 14, fontWeight: 700, cursor: missingInfo ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
-            {pdfLoading ? '...' : '↓ PDF'}
-          </button>
-          <button
-            onClick={() => !missingInfo && handleExport('gemini')}
-            disabled={missingInfo}
-            style={{ padding: '14px', border: `1.5px solid ${missingInfo ? T.border : T.accentBorder}`, borderRadius: 12, background: missingInfo ? T.bg : T.accentLight, color: missingInfo ? T.textMuted : T.accent, fontSize: 14, fontWeight: 700, cursor: missingInfo ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
-            ↓ Gemini-TV
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-          <button
-            onClick={() => document.getElementById('video-file-input').click()}
-            style={{ padding: '14px', border: `1.5px solid #DDD6FE`, borderRadius: 12, background: '#F5F3FF', color: '#7C3AED', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-            🎬 Se video
-          </button>
-          <input id="video-file-input" type="file" accept={ACCEPTED_VIDEO} style={{ display: 'none' }} onChange={e => handleVideoFile(e.target.files[0])} />
-
-          {job.status !== 'ferdig' ? (
-            <button onClick={handleMarkFerdig}
-              style={{ padding: '14px', border: `1px solid ${T.border}`, borderRadius: 12, background: T.card, color: T.textMuted, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: T.fontSans }}>
-              ✓ Merk fullført
-            </button>
-          ) : (
-            <div style={{ padding: '14px', textAlign: 'center', fontSize: 13, color: T.success, fontWeight: 600 }}>✓ Fullført</div>
-          )}
-        </div>
+        {/* Add obs button */}
+        <button onClick={() => navigate(`/job/${id}`)}
+          style={{ padding: '12px 20px', background: T.card, color: T.accent, border: `1.5px solid ${T.accentBorder}`, borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans, marginBottom: 16 }}>
+          + Legg til segment / observasjoner
+        </button>
       </div>
 
       {/* ── LIGHTBOX ── */}
       {lightboxObs && (
         <div onClick={() => setLightboxObs(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.9)', zIndex: 2000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <img src={`data:image/jpeg;base64,${lightboxObs.frameBase64}`} alt=""
-            style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 10, objectFit: 'contain' }} />
-          <div style={{ color: '#fff', marginTop: 12, fontSize: 14, fontWeight: 600 }}>
-            {lightboxObs.avstand}m · {lightboxObs.kode} · {lightboxObs.navn} · Grad {lightboxObs.grad}/5
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <img src={`data:image/jpeg;base64,${lightboxObs.frameBase64}`} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          <div style={{ marginTop: 12, fontSize: 14, color: '#fff', textAlign: 'center' }}>
+            {lightboxObs.kode} · {fmtDist(lightboxObs.avstand)} · {lightboxObs.navn}
+            {lightboxObs.grad ? ` · Grad ${lightboxObs.grad}` : ''}
           </div>
-          <button onClick={() => setLightboxObs(null)}
-            style={{ marginTop: 16, padding: '10px 24px', border: 'none', borderRadius: 8, background: '#fff', color: '#000', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-            Lukk
-          </button>
+          <button onClick={() => setLightboxObs(null)} style={{ marginTop: 16, padding: '8px 24px', background: 'rgba(255,255,255,0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 8, cursor: 'pointer', fontFamily: T.fontSans }}>Lukk</button>
         </div>
       )}
 
       {/* ── VIDEO MODAL ── */}
-      {showVideoModal && videoUrl && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 2000, display: 'flex', flexDirection: 'column', padding: 16, overflowY: 'auto' }}>
-          <div style={{ background: T.card, borderRadius: 16, padding: 16, maxWidth: 680, margin: '0 auto', width: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary }}>Videoavspilling</div>
-              <button onClick={() => setShowVideoModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 22, color: T.textMuted, cursor: 'pointer' }}>✕</button>
+      {showVideoModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 14, padding: 20, width: '100%', maxWidth: 560 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>🎬 Videoavspilling</div>
+              <button onClick={() => setShowVideoModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20 }}>✕</button>
             </div>
-            <video ref={videoRef} src={videoUrl} controls style={{ width: '100%', borderRadius: 10, background: '#000', marginBottom: 14, maxHeight: 320 }} />
-            <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.08em', marginBottom: 10 }}>HOPP TIL AVVIK</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {confirmed.map((obs, i) => {
-                const info = obsInfo(obs.type, obs.kode)
-                const sec = obs.avstand && job.hastighet ? Math.round(obs.avstand / job.hastighet) : null
-                return (
-                  <button key={i} onClick={() => seekTo(obs)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: `1px solid ${T.border}`, borderRadius: 10, background: T.bg, cursor: 'pointer', fontFamily: T.fontSans, textAlign: 'left' }}>
-                    <span style={{ fontSize: 20 }}>{info.ikon}</span>
-                    <span style={{ fontSize: 13, color: T.textBody, flex: 1 }}>{obs.avstand}m · {obs.kode} · {obs.navn || info.navn}</span>
-                    {sec !== null && <span style={{ fontSize: 12, color: T.accent, fontWeight: 700, fontFamily: T.font }}>▶ {sec}s</span>}
-                  </button>
-                )
-              })}
-            </div>
+            {!videoUrl ? (
+              <>
+                <p style={{ fontSize: 13, color: T.textMuted, marginBottom: 12 }}>Velg videofilen for å spille av med tidsstempler</p>
+                <input type="file" accept={ACCEPTED_VIDEO} onChange={e => handleVideoFile(e.target.files[0])} style={{ fontSize: 13 }} />
+              </>
+            ) : (
+              <>
+                <video ref={videoRef} src={videoUrl} controls style={{ width: '100%', borderRadius: 8, marginBottom: 12, maxHeight: 300 }} />
+                <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 8 }}>Klikk ▶ for å hoppe til observasjon:</p>
+                <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                  {allObs.map((o, i) => (
+                    <button key={o.id || i} onClick={() => seekTo(o)}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: '#F5F5F5', border: 'none', borderBottom: '1px solid #E0E0E0', cursor: 'pointer', fontSize: 13, fontFamily: T.fontSans }}>
+                      ▶ {fmtDist(o.avstand)} — {o.kode} {o.navn}
+                    </button>
+                  ))}
+                </div>
+                <button onClick={() => { URL.revokeObjectURL(videoUrl); setVideoUrl(null) }}
+                  style={{ marginTop: 10, padding: '6px 16px', background: T.dangerLight, color: T.danger, border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}>
+                  Fjern video
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

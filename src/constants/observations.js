@@ -74,3 +74,22 @@ export const DIMENSJONER = [
   '225', '250', '300', '315', '350', '400', '450', '500',
   '600', '700', '800', '900', '1000',
 ]
+
+export const MATERIALER = [
+  'Plast', 'PVC', 'PP', 'HDPE', 'GRP (glassfiber)',
+  'Betong', 'Leire', 'Støpejern', 'Duktilt støpejern', 'Stål', 'Asbestsement',
+]
+
+export const AVRENNING_TYPER = ['Opphold', 'Spillvann', 'Overvann', 'Tak', 'Kombinert', 'Drenering']
+
+export const RORBUK_TYPER = ['Spillvann', 'Overvann', 'Tak terrasse', 'Kombinert', 'Drenering', 'Stikkledning']
+
+export const FORARBEID_TYPER = [
+  'Ikke rengjort', 'Høytrykkspylt', 'Mekanisk rengjort', 'Delvis rengjort', 'Spylt med hageslange',
+]
+
+export const RETNING_TYPER = ['Medstrøms', 'Motstrøms', 'FRA kum', 'TIL kum']
+
+export const KAMERA_TYPER = ['Push-kamera', 'Kamera på vogn', 'Roterende kamera', 'Zoom-kamera', 'Mini-kamera']
+
+export const TIL_STEDE_TYPER = ['Kunden', 'Ingen', 'Representant', 'Forsikringsselskap', 'Rørlegger']

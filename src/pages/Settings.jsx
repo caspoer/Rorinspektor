@@ -102,29 +102,46 @@ export default function Settings() {
           {saveBtn('apiKey', () => saveSection(['apiKey', 'geminiApiKey']))}
         </div>
 
-        {/* Default job info */}
+        {/* Firm info + logo */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
-          {sectionHead('STANDARD JOBBINFO')}
-          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            Forhåndsutfyller feltene i Ny Jobb-skjemaet
-          </div>
+          {sectionHead('FIRMAINFORMASJON')}
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>Vises i rapport-hode og forhåndsutfyller skjemaer</div>
+
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>FIRMALOGO</label>
+          {settings.firmaLogo ? (
+            <div style={{ marginBottom: 12 }}>
+              <img src={settings.firmaLogo} style={{ maxHeight: 60, maxWidth: 180, objectFit: 'contain', marginBottom: 8, display: 'block' }} alt="logo" />
+              <button onClick={() => { update('firmaLogo', ''); saveSettings({ ...getSettings(), firmaLogo: '' }) }}
+                style={{ fontSize: 12, padding: '4px 12px', background: T.dangerLight, color: T.danger, border: 'none', borderRadius: 4, cursor: 'pointer' }}>
+                Fjern logo
+              </button>
+            </div>
+          ) : (
+            <div style={{ marginBottom: 12 }}>
+              <input type="file" accept="image/*" style={{ fontSize: 13 }}
+                onChange={e => {
+                  const file = e.target.files[0]
+                  if (!file) return
+                  const reader = new FileReader()
+                  reader.onload = (ev) => update('firmaLogo', ev.target.result)
+                  reader.readAsDataURL(file)
+                }} />
+            </div>
+          )}
+
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>FIRMANAVN</label>
+          <input type="text" value={settings.firmaNavn || ''} onChange={e => update('firmaNavn', e.target.value)} placeholder="Rørentreprenør AS" style={inputStyle} />
           <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>FIRMA (UTFØRER)</label>
-          <input
-            type="text"
-            value={settings.firma || ''}
-            onChange={e => update('firma', e.target.value)}
-            placeholder="Rørentreprenør AS"
-            style={inputStyle}
-          />
+          <input type="text" value={settings.firma || ''} onChange={e => update('firma', e.target.value)} placeholder="Rørentreprenør AS" style={inputStyle} />
           <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>OPERATØR</label>
-          <input
-            type="text"
-            value={settings.operatør || ''}
-            onChange={e => update('operatør', e.target.value)}
-            placeholder="Navn Navnesen"
-            style={inputStyle}
-          />
-          {saveBtn('firma', () => saveSection(['firma', 'operatør']))}
+          <input type="text" value={settings.operatør || ''} onChange={e => update('operatør', e.target.value)} placeholder="Navn Navnesen" style={inputStyle} />
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>TELEFON</label>
+          <input type="tel" value={settings.firmaTelefon || ''} onChange={e => update('firmaTelefon', e.target.value)} placeholder="901 62 400" style={inputStyle} />
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>EPOST</label>
+          <input type="email" value={settings.firmaEpost || ''} onChange={e => update('firmaEpost', e.target.value)} placeholder="post@firma.no" style={inputStyle} />
+          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>NETTSTED</label>
+          <input type="text" value={settings.firmaWebsite || ''} onChange={e => update('firmaWebsite', e.target.value)} placeholder="https://firma.no" style={inputStyle} />
+          {saveBtn('firma', () => saveSection(['firmaLogo','firmaNavn','firma','operatør','firmaTelefon','firmaEpost','firmaWebsite']))}
         </div>
 
         {/* Analysis settings */}

@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob } from '../lib/storage.js'
+import { getJob, saveJob, saveSegment } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
 
@@ -20,9 +20,11 @@ const emptyForm = () => ({
 })
 
 export default function Manual() {
-  const { id } = useParams()
+  // Support both /manual/:jobId/:segId and legacy /manual/:id
+  const { id, jobId, segId } = useParams()
+  const actualJobId = jobId || id
   const navigate = useNavigate()
-  const [job, setJob] = useState(() => getJob(id))
+  const [job, setJob] = useState(() => getJob(actualJobId))
   const galleryRef = useRef()
   const cameraRef = useRef()
 
@@ -31,8 +33,17 @@ export default function Manual() {
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
-  const confirmed = (job.obs || []).filter(o => o.status === 'confirmed')
-    .sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
+  // Find the segment (new model) or fall back to flat obs array
+  const getSegment = () => {
+    if (!segId) return null
+    return (job.segmenter || []).find(s => s.id === segId) || null
+  }
+
+  const getConfirmed = () => {
+    const seg = getSegment()
+    if (seg) return (seg.obs || []).filter(o => o.status === 'confirmed').sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
+    return (job.obs || []).filter(o => o.status === 'confirmed').sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
+  }
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
@@ -54,17 +65,31 @@ export default function Manual() {
       avstand: parseFloat(form.avstand) || 0,
       status: 'confirmed',
     }
-    const updated = { ...job, obs: [...(job.obs || []), obs] }
-    saveJob(updated)
-    setJob(updated)
+    const seg = getSegment()
+    if (seg) {
+      const updatedSeg = { ...seg, obs: [...(seg.obs || []), obs] }
+      saveSegment(actualJobId, updatedSeg)
+      setJob(getJob(actualJobId))
+    } else {
+      const updated = { ...job, obs: [...(job.obs || []), obs] }
+      saveJob(updated)
+      setJob(updated)
+    }
     setForm(emptyForm())
     setPreviewUrl(null)
   }
 
   const deleteObs = (obsId) => {
-    const updated = { ...job, obs: (job.obs || []).filter(o => o.id !== obsId) }
-    saveJob(updated)
-    setJob(updated)
+    const seg = getSegment()
+    if (seg) {
+      const updatedSeg = { ...seg, obs: (seg.obs || []).filter(o => o.id !== obsId) }
+      saveSegment(actualJobId, updatedSeg)
+      setJob(getJob(actualJobId))
+    } else {
+      const updated = { ...job, obs: (job.obs || []).filter(o => o.id !== obsId) }
+      saveJob(updated)
+      setJob(updated)
+    }
   }
 
   const selectObs = (obsId) => {
@@ -72,9 +97,12 @@ export default function Manual() {
     if (obs) setForm(p => ({ ...p, type: obs.id, kode: obs.kode, navn: obs.navn }))
   }
 
+  const confirmed = getConfirmed()
   const sevColor = (grad) => SEVERITY.find(s => s.grad === grad)?.farge || T.textMuted
   const obsInfo = (type, kode) => OBSERVATIONS.find(o => o.id === type || o.kode === kode) || { ikon: '◦', farge: T.textMuted }
   const currentObs = OBSERVATIONS.find(o => o.id === form.type)
+  const seg = getSegment()
+  const reportPath = `/report/${actualJobId}`
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
@@ -83,7 +111,7 @@ export default function Manual() {
 
         <div style={{ marginBottom: 16 }}>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Manuell registrering</h1>
-          <p style={{ fontSize: 13, color: T.textMuted }}>{job.addr || 'Ingen adresse'} · {confirmed.length} avvik registrert</p>
+          <p style={{ fontSize: 13, color: T.textMuted }}>{seg ? (seg.navn || seg.fraKum) : (job.addr || 'Ingen adresse')} · {confirmed.length} avvik registrert</p>
         </div>
 
         {/* ── REGISTRER AVVIK ── */}
@@ -240,7 +268,7 @@ export default function Manual() {
           </>
         )}
 
-        <button onClick={() => navigate(`/report/${id}`)}
+        <button onClick={() => navigate(reportPath)}
           style={{ width: '100%', padding: '16px', border: 'none', borderRadius: 12, background: 'linear-gradient(135deg,#065F46,#059669)', color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
           → Gå til rapport
         </button>
