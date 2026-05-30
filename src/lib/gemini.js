@@ -59,6 +59,49 @@ function getGeminiKey() {
   return (getSettings().geminiApiKey || '').trim()
 }
 
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function geminiRequest(key, body, retries = 4) {
+  let delay = 15000 // start with 15s wait on first 429
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    )
+
+    if (res.ok) return res.json()
+
+    if (res.status === 429 && attempt < retries) {
+      // Rate limited — wait and retry
+      await sleep(delay)
+      delay = Math.min(delay * 2, 120000) // max 2 min
+      continue
+    }
+
+    const errText = await res.text().catch(() => '')
+    if (res.status === 429) {
+      throw new Error(
+        'Gemini daglig kvote brukt opp (429). ' +
+        'Alternativer: (1) Bytt til Claude i Innstillinger, ' +
+        '(2) Vent til kvoten nullstilles (midnatt Pacific), ' +
+        '(3) Oppgrader til betalt Gemini-plan på aistudio.google.com.'
+      )
+    }
+    if (res.status === 400) throw new Error('Gemini API feil (400). Sjekk at API-nøkkelen er gyldig og at Gemini API er aktivert.')
+    if (res.status === 401 || res.status === 403) throw new Error('Gemini API-nøkkel ugyldig. Sjekk nøkkelen i Innstillinger.')
+    throw new Error(`Gemini API feil: ${res.status}`)
+  }
+}
+
+// Delay between batches to stay within RPM limits (free tier: 15 req/min)
+const INTER_BATCH_DELAY = 4500 // ~13 req/min with 5-frame batches
+
 export async function analyzeFrames(frames, jobInfo, onProgress) {
   const key = getGeminiKey()
   if (!key) throw new Error('Gemini API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Google Gemini API-nøkkel')
@@ -79,33 +122,9 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: frame.base64Jpeg } })
       parts.push({ text: `Frame ved ${frame.timeSeconds.toFixed(1)}s / ${frame.distanceMeters}m fra start` })
     }
-    parts.push({ text: PROMPT_ANALYSE(batch.length, jobInfo.rortype, jobInfo.dim) })
+    parts.push({ text: PROMPT_ANALYSE(batch.length, jobInfo.rortype || jobInfo.material, jobInfo.dim) })
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }] }),
-      }
-    )
-
-    if (!res.ok) {
-      const err = await res.text()
-      if (res.status === 429) {
-        throw new Error(
-          'Gemini gratis-kvote brukt opp for i dag (429). ' +
-          'Alternativer: (1) Bytt til Claude i Innstillinger, ' +
-          '(2) Vent til kvoten nullstilles, ' +
-          '(3) Oppgrader til betalt Gemini-plan på aistudio.google.com.'
-        )
-      }
-      if (res.status === 400) throw new Error('Gemini API feil (400). Sjekk at API-nøkkelen er gyldig og at Gemini API er aktivert i Google AI Studio.')
-      if (res.status === 401 || res.status === 403) throw new Error('Gemini API-nøkkel ugyldig. Sjekk nøkkelen i Innstillinger.')
-      throw new Error(`Gemini API feil: ${res.status}`)
-    }
-
-    const data = await res.json()
+    const data = await geminiRequest(key, { contents: [{ parts }] })
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]'
     const clean = text.replace(/```json|```/g, '').trim()
 
@@ -114,6 +133,9 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     } catch {
       // Skip unparseable batch
     }
+
+    // Throttle between batches to avoid RPM limits
+    if (b < batches.length - 1) await sleep(INTER_BATCH_DELAY)
   }
 
   return results
@@ -148,19 +170,6 @@ Skriv:
 
 Faglig og kortfattet. Ingen intro som "Her er rapporten".`
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    }
-  )
-
-  if (!res.ok) {
-    if (res.status === 429) throw new Error('Gemini gratis-kvote brukt opp. Bytt til Claude i Innstillinger eller prøv igjen i morgen.')
-    throw new Error(`Gemini API feil: ${res.status}`)
-  }
-  const data = await res.json()
+  const data = await geminiRequest(key, { contents: [{ parts: [{ text: prompt }] }] })
   return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Rapport ikke tilgjengelig.'
 }
