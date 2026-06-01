@@ -32,7 +32,6 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     })
 
     if (!res.ok) {
-      const msg = await res.text().catch(() => '')
       throw new Error(`YOLO-server svarte ${res.status}. Sjekk at serveren kjører og URL er riktig.`)
     }
 
@@ -43,7 +42,49 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
   return results
 }
 
-// YOLO server has no text generation — caller falls back to Claude/Gemini
+export async function startTraining(datasetEntries, epochs = 50) {
+  const url = getServerUrl()
+  if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')
+
+  const entries = datasetEntries
+    .filter(e => e.image_url && e.image_url.startsWith('data:image') && e.observation_type)
+    .map(e => ({
+      image_url: e.image_url,
+      observation_type: e.observation_type,
+      kode: e.kode,
+      severity: e.severity,
+    }))
+
+  if (entries.length < 4) {
+    throw new Error(`For lite data: ${entries.length} prøver. Trenger minst 4 (helst 50+).`)
+  }
+
+  const res = await fetch(`${url}/train`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entries, epochs }),
+  })
+
+  if (!res.ok) {
+    const msg = await res.text().catch(() => '')
+    throw new Error(`Trening kunne ikke startes (${res.status}): ${msg}`)
+  }
+
+  return res.json()
+}
+
+export async function getTrainingStatus() {
+  const url = getServerUrl()
+  if (!url) return null
+  try {
+    const res = await fetch(`${url}/training-status`)
+    if (!res.ok) return null
+    return res.json()
+  } catch {
+    return null
+  }
+}
+
 export async function generateReport() {
   return null
 }

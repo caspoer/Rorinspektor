@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval } from '../lib/storage.js'
+import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSettings } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
+import { startTraining, getTrainingStatus } from '../lib/yolo.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
@@ -29,7 +30,29 @@ export default function Dataset() {
   const [showManualModal, setShowManualModal] = useState(false)
   const [manualForm, setManualForm] = useState(emptyAnnotation())
 
+  // YOLO training state
+  const [trainStatus, setTrainStatus] = useState(null)
+  const [trainMsg, setTrainMsg] = useState('')
+
   useEffect(() => { setEntries(getDataset()) }, [])
+
+  useEffect(() => {
+    if (!getSettings().yoloServerUrl) return
+    const poll = async () => setTrainStatus(await getTrainingStatus())
+    poll()
+    const id = setInterval(poll, 5000)
+    return () => clearInterval(id)
+  }, [])
+
+  const handleTrain = async () => {
+    setTrainMsg('')
+    try {
+      const result = await startTraining(entries, 50)
+      setTrainMsg(`✓ Trening startet (${result.samples_received} prøver, ${result.epochs} epoker)`)
+    } catch (err) {
+      setTrainMsg('✕ ' + err.message)
+    }
+  }
 
   const reload = () => setEntries(getDataset())
 
@@ -159,6 +182,39 @@ export default function Dataset() {
           <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Treningsdatasett</h1>
           <p style={{ fontSize: 13, color: T.textMuted }}>{entries.length} verifiserte observasjoner · For YOLO8-trening</p>
         </div>
+
+        {/* ── YOLO TRENING ── */}
+        {getSettings().yoloServerUrl && (
+          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 8 }}>YOLO TRENING (SERVER)</div>
+            <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 12, marginTop: 0 }}>
+              Send datasettet til serveren og la den trene en YOLOv8-modell automatisk i bakgrunnen.
+            </p>
+
+            {trainStatus && trainStatus.phase !== 'idle' && (
+              <div style={{ background: trainStatus.phase === 'error' ? T.dangerLight : trainStatus.phase === 'done' ? T.successLight : T.accentLight, border: `1px solid ${trainStatus.phase === 'error' ? T.dangerBorder : trainStatus.phase === 'done' ? T.successBorder : T.accentBorder}`, borderRadius: 8, padding: '10px 12px', marginBottom: 10, fontSize: 12 }}>
+                <div style={{ fontWeight: 700, marginBottom: 2 }}>
+                  {trainStatus.phase === 'preparing' && '⏳ Forbereder datasett...'}
+                  {trainStatus.phase === 'training' && `🤖 Trener (epoke ${trainStatus.epoch}/${trainStatus.total_epochs})`}
+                  {trainStatus.phase === 'done' && '✓ Trening fullført — ny modell er aktiv'}
+                  {trainStatus.phase === 'error' && `✕ Feil: ${trainStatus.error}`}
+                </div>
+                {trainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{trainStatus.samples} prøver</div>}
+              </div>
+            )}
+
+            <button onClick={handleTrain}
+              disabled={trainStatus?.running}
+              style={{ width: '100%', padding: '12px', border: 'none', borderRadius: 10,
+                background: trainStatus?.running ? T.border : 'linear-gradient(135deg,#7C3AED,#6D28D9)',
+                color: trainStatus?.running ? T.textMuted : '#fff',
+                fontSize: 14, fontWeight: 700, cursor: trainStatus?.running ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+              {trainStatus?.running ? 'Trening pågår...' : `🚀 Tren YOLO med ${entries.length} prøver`}
+            </button>
+
+            {trainMsg && <div style={{ marginTop: 8, fontSize: 12, color: trainMsg.startsWith('✓') ? T.success : T.danger }}>{trainMsg}</div>}
+          </div>
+        )}
 
         {/* ── LAST OPP TRENINGSVIDEO ── */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>

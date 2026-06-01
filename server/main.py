@@ -2,9 +2,14 @@ import os
 import io
 import math
 import base64
+import json
+import shutil
+import threading
+import time
 from typing import List, Optional
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -51,7 +56,20 @@ CLASS_MAP = {
     "vannlinje":        ("VAA", "Vannlinje/oppstuvning"),
 }
 
+CLASS_NAMES = list(CLASS_MAP.keys())
+CLASS_TO_ID = {name: i for i, name in enumerate(CLASS_NAMES)}
+
 _model = None
+_training_state = {
+    "running": False,
+    "phase": "idle",
+    "epoch": 0,
+    "total_epochs": 0,
+    "started_at": None,
+    "finished_at": None,
+    "error": None,
+    "samples": 0,
+}
 
 
 def get_model():
@@ -64,8 +82,13 @@ def get_model():
     return _model
 
 
+def reload_model():
+    global _model
+    _model = None
+    return get_model()
+
+
 def estimate_klokke(x: float, y: float) -> str:
-    """Map normalized (x,y) bounding box center to clock position."""
     dx = x - 0.5
     dy = 0.5 - y
     angle = math.degrees(math.atan2(dx, dy)) % 360
@@ -74,12 +97,9 @@ def estimate_klokke(x: float, y: float) -> str:
 
 
 def confidence_to_grad(conf: float) -> int:
-    if conf >= 0.80:
-        return 5
-    if conf >= 0.65:
-        return 4
-    if conf >= 0.50:
-        return 3
+    if conf >= 0.80: return 5
+    if conf >= 0.65: return 4
+    if conf >= 0.50: return 3
     return 2
 
 
@@ -95,9 +115,25 @@ class AnalyzeRequest(BaseModel):
     material: Optional[str] = "Plast"
 
 
+class DatasetEntry(BaseModel):
+    image_url: str          # data:image/jpeg;base64,...
+    observation_type: str   # class name e.g. "sprekk_lang"
+    kode: Optional[str] = None
+    severity: Optional[int] = 3
+
+
+class TrainRequest(BaseModel):
+    entries: List[DatasetEntry]
+    epochs: Optional[int] = 50
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": "best.pt" if os.path.exists("best.pt") else "yolov8n.pt (placeholder)"}
+    return {
+        "status": "ok",
+        "model": "best.pt" if os.path.exists("best.pt") else "yolov8n.pt (placeholder)",
+        "training": _training_state,
+    }
 
 
 @app.post("/analyze")
@@ -112,21 +148,17 @@ def analyze(req: AnalyzeRequest):
         img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
 
         results = yolo(img, verbose=False)
-
         seen = set()
         for result in results:
             for box in result.boxes:
                 cls_id = int(box.cls[0])
                 conf = float(box.conf[0])
-                if conf < 0.35:
-                    continue
+                if conf < 0.35: continue
                 cls_name = yolo.names[cls_id]
-                if cls_name in seen:
-                    continue
+                if cls_name in seen: continue
                 seen.add(cls_name)
 
                 kode, navn = CLASS_MAP.get(cls_name, (cls_name.upper()[:6], cls_name))
-
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
                 cy = ((y1 + y2) / 2) / img.height
@@ -134,20 +166,141 @@ def analyze(req: AnalyzeRequest):
 
                 findings.append({
                     "id": f"OBS-{int(frame.timeSeconds * 1000)}-{cls_id}",
-                    "kode": kode,
-                    "type": cls_name,
-                    "navn": navn,
-                    "grad": confidence_to_grad(conf),
-                    "klokke": klokke,
-                    "merknad": "",
-                    "avstand": frame.distanceMeters,
-                    "frameTime": frame.timeSeconds,
+                    "kode": kode, "type": cls_name, "navn": navn,
+                    "grad": confidence_to_grad(conf), "klokke": klokke, "merknad": "",
+                    "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
                     "frameBase64": frame.base64Jpeg,
-                    "confidence": round(conf * 100),
-                    "status": "pending",
+                    "confidence": round(conf * 100), "status": "pending",
                 })
 
     return {"findings": findings}
+
+
+def _prepare_dataset(entries, root: Path):
+    """Convert app dataset entries to YOLO directory structure."""
+    from PIL import Image
+    import random
+
+    images_train = root / "images" / "train"
+    images_val = root / "images" / "val"
+    labels_train = root / "labels" / "train"
+    labels_val = root / "labels" / "val"
+
+    for d in (images_train, images_val, labels_train, labels_val):
+        d.mkdir(parents=True, exist_ok=True)
+
+    valid = []
+    for e in entries:
+        if not e.image_url or not e.image_url.startswith("data:image"):
+            continue
+        if e.observation_type not in CLASS_TO_ID:
+            continue
+        valid.append(e)
+
+    if not valid:
+        return 0
+
+    random.shuffle(valid)
+    split = max(1, int(len(valid) * 0.8))
+    train_set = valid[:split]
+    val_set = valid[split:] if len(valid) > 1 else valid[:1]
+
+    def write_pair(entries_list, img_dir, lbl_dir):
+        for i, e in enumerate(entries_list):
+            try:
+                b64 = e.image_url.split(",", 1)[1]
+                img_bytes = base64.b64decode(b64)
+                img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+                img_path = img_dir / f"img_{i:05d}.jpg"
+                img.save(img_path, "JPEG", quality=85)
+                cls_id = CLASS_TO_ID[e.observation_type]
+                # Use whole-image bounding box since app doesn't store bbox yet
+                lbl_path = lbl_dir / f"img_{i:05d}.txt"
+                lbl_path.write_text(f"{cls_id} 0.5 0.5 0.9 0.9\n")
+            except Exception as ex:
+                print(f"[train] Skipped entry {i}: {ex}")
+
+    write_pair(train_set, images_train, labels_train)
+    write_pair(val_set, images_val, labels_val)
+
+    yaml = root / "data.yaml"
+    yaml.write_text(
+        f"path: {root.absolute()}\n"
+        f"train: images/train\n"
+        f"val: images/val\n"
+        f"nc: {len(CLASS_NAMES)}\n"
+        f"names: {json.dumps(CLASS_NAMES)}\n"
+    )
+
+    return len(valid)
+
+
+def _run_training(entries, epochs: int):
+    global _training_state
+    try:
+        _training_state.update({
+            "running": True, "phase": "preparing", "epoch": 0, "total_epochs": epochs,
+            "started_at": time.time(), "finished_at": None, "error": None,
+        })
+
+        root = Path("./training_run")
+        if root.exists(): shutil.rmtree(root)
+
+        count = _prepare_dataset(entries, root)
+        _training_state["samples"] = count
+        if count < 4:
+            raise RuntimeError(f"For lite data: {count} prøver (trenger minst 4)")
+
+        from ultralytics import YOLO
+
+        _training_state["phase"] = "training"
+
+        base = "best.pt" if os.path.exists("best.pt") else "yolov8n.pt"
+        model = YOLO(base)
+
+        def on_epoch_end(trainer):
+            _training_state["epoch"] = int(trainer.epoch) + 1
+
+        model.add_callback("on_train_epoch_end", on_epoch_end)
+
+        model.train(
+            data=str(root / "data.yaml"),
+            epochs=epochs, imgsz=640, batch=8,
+            project="./training_run", name="run",
+            exist_ok=True, verbose=False,
+        )
+
+        best_path = Path("./training_run/run/weights/best.pt")
+        if best_path.exists():
+            shutil.copy(best_path, "best.pt")
+            reload_model()
+
+        _training_state.update({"phase": "done", "running": False, "finished_at": time.time()})
+
+    except Exception as e:
+        _training_state.update({
+            "phase": "error", "running": False, "error": str(e), "finished_at": time.time(),
+        })
+
+
+@app.post("/train")
+def train(req: TrainRequest, background_tasks: BackgroundTasks):
+    if _training_state["running"]:
+        return {"status": "already_running", "state": _training_state}
+
+    epochs = max(10, min(req.epochs or 50, 200))
+    background_tasks.add_task(_run_training, req.entries, epochs)
+
+    return {
+        "status": "started",
+        "samples_received": len(req.entries),
+        "epochs": epochs,
+    }
+
+
+@app.get("/training-status")
+def training_status():
+    return _training_state
 
 
 if __name__ == "__main__":
