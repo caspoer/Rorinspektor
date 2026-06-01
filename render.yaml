@@ -1,15 +1,9 @@
 services:
   - type: web
     name: rorinspektor-yolo
-    runtime: docker
-    plan: starter
+    runtime: python
+    plan: free
     rootDir: server
-    dockerfilePath: Dockerfile
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    envVars:
-      - key: PORT
-        value: 8000
-    disk:
-      name: yolo-models
-      mountPath: /app/models
-      sizeGB: 1
