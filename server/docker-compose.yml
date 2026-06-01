@@ -1,0 +1,8 @@
+services:
+  yolo:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./best.pt:/app/best.pt:ro
+    restart: unless-stopped

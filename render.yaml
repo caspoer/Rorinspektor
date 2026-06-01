@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: rorinspektor-yolo
+    runtime: docker
+    plan: starter
+    rootDir: server
+    dockerfilePath: Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8000
+    disk:
+      name: yolo-models
+      mountPath: /app/models
+      sizeGB: 1
