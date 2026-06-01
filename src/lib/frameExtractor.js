@@ -39,7 +39,8 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
       }
 
       const MAX_W = 640
-      video.addEventListener('seeked', () => {
+
+      const drawAndCapture = () => {
         const scale = Math.min(1, MAX_W / video.videoWidth)
         canvas.width = Math.round(video.videoWidth * scale)
         canvas.height = Math.round(video.videoHeight * scale)
@@ -53,7 +54,20 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
         if (onProgress) onProgress(idx + 1, times.length)
         idx++
         captureNext()
-      })
+      }
+
+      // Wait until the seeked frame is actually decoded before drawing.
+      // Without this, drawImage often produces a black canvas on Android WebView.
+      const waitForDecodedFrame = (cb) => {
+        if (typeof video.requestVideoFrameCallback === 'function') {
+          video.requestVideoFrameCallback(() => cb())
+        } else {
+          // Fallback: two RAFs gives the decoder time to push the new frame
+          requestAnimationFrame(() => requestAnimationFrame(cb))
+        }
+      }
+
+      video.addEventListener('seeked', () => waitForDecodedFrame(drawAndCapture))
 
       video.addEventListener('error', () => {
         URL.revokeObjectURL(url)
