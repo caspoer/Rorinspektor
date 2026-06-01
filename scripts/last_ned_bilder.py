@@ -7,6 +7,7 @@ Kjør:
   python3 scripts/last_ned_bilder.py
 """
 import json, time, urllib.request, urllib.error, urllib.parse, threading
+import http.cookiejar
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -18,51 +19,39 @@ UTMAPPE  = Path.home() / "Downloads" / "zapit_bilder"   # ← endres om ønskeli
 WORKERS  = 10   # parallelle nedlastinger
 # ─────────────────────────────────────────────────────────────────────────────
 
-lock = threading.Lock()
-_cookies: dict = {}
+lock   = threading.Lock()
+jar    = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+
+def _req(url, data=None, headers=None):
+    h = {"User-Agent": "Mozilla/5.0", **(headers or {})}
+    return opener.open(urllib.request.Request(url, data=data, headers=h), timeout=20)
 
 
 def login():
-    req = urllib.request.Request(BASE, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req) as r:
+    with _req(BASE) as r:
         html = r.read().decode()
-        for h in r.headers.get_all("set-cookie") or []:
-            if "XSRF-TOKEN" in h:
-                _cookies["XSRF-TOKEN"] = h.split("XSRF-TOKEN=")[1].split(";")[0]
-            if "zapit_admin_session" in h:
-                _cookies["zapit_admin_session"] = h.split("zapit_admin_session=")[1].split(";")[0]
 
     csrf = html.split('name="_token" value="')[1].split('"')[0]
     data = urllib.parse.urlencode({"_token": csrf, "email": EMAIL, "password": PASSORD}).encode()
 
-    req = urllib.request.Request(BASE, data=data, headers={
+    with _req(BASE, data=data, headers={
         "Content-Type": "application/x-www-form-urlencoded",
-        "Cookie": "; ".join(f"{k}={v}" for k, v in _cookies.items()),
         "Referer": BASE,
-    })
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-    with opener.open(req) as r:
-        for h in r.headers.get_all("set-cookie") or []:
-            if "XSRF-TOKEN" in h:
-                _cookies["XSRF-TOKEN"] = h.split("XSRF-TOKEN=")[1].split(";")[0]
-            if "zapit_admin_session" in h:
-                _cookies["zapit_admin_session"] = h.split("zapit_admin_session=")[1].split(";")[0]
+    }) as r:
+        r.read()
+
     print("✓ Innlogget")
 
 
-def cookies():
-    return "; ".join(f"{k}={v}" for k, v in _cookies.items())
-
-
 def hent_json(sti):
-    req = urllib.request.Request(f"{BASE}{sti}", headers={
-        "Accept": "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-        "Cookie": cookies(),
-    })
     for i in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with _req(f"{BASE}{sti}", headers={
+                "Accept": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            }) as r:
                 return json.loads(r.read().decode())
         except Exception:
             if i < 2:
@@ -73,10 +62,9 @@ def hent_json(sti):
 def last_ned_bilde(url, dest):
     if dest.exists():
         return True
-    req = urllib.request.Request(url, headers={"Cookie": cookies()})
     for i in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with _req(url) as r:
                 dest.write_bytes(r.read())
             return True
         except Exception:
