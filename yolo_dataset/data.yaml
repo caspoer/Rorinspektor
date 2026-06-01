@@ -1,5 +1,8 @@
 path: /home/user/Rorinspektor/yolo_dataset
 train: images/train
-val: images/val
+val:   images/val
 nc: 30
 names: ["sprekk_lang", "sprekk_tverr", "rorbrudd", "hull", "avskalling", "gjengroing", "rotinntrenging", "deformasjon", "deformasjon_v", "deformasjon_h", "svanke", "feilstilling", "korrugering", "korrosjon", "overflateskade", "avleiring", "avleiring_fast", "cement_utstikk", "hinder_fast", "hinder_avleiret", "fremmedlegeme", "skjot_forsk", "apen_skjot", "mangelfull_skjot", "skjot_infiltr", "stikkledning", "stikkl_forsk", "stikkl_skadet", "innfiltrasjon", "vannlinje"]
+
+# Aktive klasser i dette datasettet:
+# ["sprekk_lang", "rorbrudd", "rotinntrenging", "deformasjon", "feilstilling", "korrosjon", "overflateskade", "avleiring", "avleiring_fast", "hinder_fast", "skjot_infiltr", "stikkledning", "innfiltrasjon", "vannlinje"]
