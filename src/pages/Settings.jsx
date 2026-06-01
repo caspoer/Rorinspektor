@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getSettings, saveSettings } from '../lib/storage.js'
+import { getSettings, saveSettings, exportAllData, importAllData, getStorageUsageKb } from '../lib/storage.js'
 import { T } from '../theme.js'
 
 function maskApiKey(key) {
@@ -21,6 +21,10 @@ const selectStyle = { ...inputStyle, cursor: 'pointer' }
 export default function Settings() {
   const [settings, setSettings] = useState(() => getSettings())
   const [saved, setSaved] = useState({})
+  const [backupMsg, setBackupMsg] = useState('')
+  const [modelMsg, setModelMsg] = useState('')
+  const importRef = useRef()
+  const modelRef = useRef()
 
   const update = (key, value) => setSettings(prev => ({ ...prev, [key]: value }))
 
@@ -65,7 +69,7 @@ export default function Settings() {
             onChange={e => update('aiProvider', e.target.value)}
             style={selectStyle}
           >
-            <option value="claude">Claude (Anthropic) — claude-sonnet-4-5</option>
+            <option value="claude">Claude (Anthropic) — claude-sonnet-4-6</option>
             <option value="gemini">Gemini (Google) — gemini-2.0-flash</option>
             <option value="yolo">YOLOv8 (egen server)</option>
           </select>
@@ -181,6 +185,105 @@ export default function Settings() {
           </div>
           {saveBtn('frameInterval', () => saveSection(['frameInterval']))}
         </div>
+
+        {/* Backup / Restore */}
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
+          {sectionHead('SIKKERHETSKOPIERING')}
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+            All data (oppdrag, datasett, innstillinger) lagres kun lokalt i nettleseren.
+            Lokallagring bruker nå <strong>{getStorageUsageKb()} KB</strong>.
+            Eksporter jevnlig for å unngå tap ved sletting av nettleserdata.
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <button
+              onClick={() => { exportAllData(); setBackupMsg('✓ Backup lastet ned') ; setTimeout(() => setBackupMsg(''), 3000) }}
+              style={{ padding: '12px', border: `1.5px solid ${T.accentBorder}`, borderRadius: 8, background: T.accentLight, color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+              ↓ Eksporter backup
+            </button>
+            <button
+              onClick={() => importRef.current?.click()}
+              style={{ padding: '12px', border: `1.5px solid ${T.successBorder}`, borderRadius: 8, background: T.successLight, color: T.success, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+              ↑ Importer backup
+            </button>
+          </div>
+          <input ref={importRef} type="file" accept=".json" style={{ display: 'none' }}
+            onChange={e => {
+              const file = e.target.files[0]
+              if (!file) return
+              const reader = new FileReader()
+              reader.onload = ev => {
+                try {
+                  const result = importAllData(ev.target.result)
+                  setBackupMsg(`✓ Importert: ${result.jobs} oppdrag, ${result.dataset} datasett-oppføringer`)
+                  setTimeout(() => setBackupMsg(''), 4000)
+                } catch {
+                  setBackupMsg('✕ Ugyldig backup-fil')
+                  setTimeout(() => setBackupMsg(''), 3000)
+                }
+              }
+              reader.readAsText(file)
+              e.target.value = ''
+            }} />
+          {backupMsg && (
+            <div style={{ fontSize: 12, color: backupMsg.startsWith('✓') ? T.success : T.danger, fontWeight: 600 }}>{backupMsg}</div>
+          )}
+        </div>
+
+        {/* YOLO Model persistence */}
+        {settings.yoloServerUrl && (
+          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
+            {sectionHead('YOLO-MODELL (SIKKERHETSKOPI)')}
+            <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+              Serveren mister den trente modellen ved omstart (Render.com freeplan).
+              Last ned <code>best.pt</code> etter trening og last den opp igjen ved behov.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+              <button
+                onClick={async () => {
+                  try {
+                    const url = (settings.yoloServerUrl || '').replace(/\/$/, '')
+                    const res = await fetch(`${url}/model`)
+                    if (!res.ok) { setModelMsg('✕ Ingen trent modell på serveren ennå'); setTimeout(() => setModelMsg(''), 3000); return }
+                    const blob = await res.blob()
+                    const a = document.createElement('a')
+                    a.href = URL.createObjectURL(blob)
+                    a.download = 'best.pt'
+                    a.click()
+                    URL.revokeObjectURL(a.href)
+                    setModelMsg('✓ best.pt lastet ned')
+                    setTimeout(() => setModelMsg(''), 3000)
+                  } catch { setModelMsg('✕ Kunne ikke koble til server'); setTimeout(() => setModelMsg(''), 3000) }
+                }}
+                style={{ padding: '12px', border: `1.5px solid ${T.accentBorder}`, borderRadius: 8, background: T.accentLight, color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                ↓ Last ned best.pt
+              </button>
+              <button
+                onClick={() => modelRef.current?.click()}
+                style={{ padding: '12px', border: '1.5px solid #DDD6FE', borderRadius: 8, background: '#F5F3FF', color: '#7C3AED', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                ↑ Last opp best.pt
+              </button>
+            </div>
+            <input ref={modelRef} type="file" accept=".pt" style={{ display: 'none' }}
+              onChange={async e => {
+                const file = e.target.files[0]
+                if (!file) return
+                try {
+                  const url = (settings.yoloServerUrl || '').replace(/\/$/, '')
+                  const form = new FormData()
+                  form.append('file', file)
+                  const res = await fetch(`${url}/model`, { method: 'POST', body: form })
+                  const data = await res.json()
+                  if (data.error) { setModelMsg(`✕ ${data.error}`); return }
+                  setModelMsg(`✓ Modell lastet opp (${data.size_mb} MB) — server bruker ny modell`)
+                  setTimeout(() => setModelMsg(''), 4000)
+                } catch { setModelMsg('✕ Opplasting feilet') }
+                e.target.value = ''
+              }} />
+            {modelMsg && (
+              <div style={{ fontSize: 12, color: modelMsg.startsWith('✓') ? T.success : T.danger, fontWeight: 600 }}>{modelMsg}</div>
+            )}
+          </div>
+        )}
 
         {/* About */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', boxShadow: T.shadow }}>

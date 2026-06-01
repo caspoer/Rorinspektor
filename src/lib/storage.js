@@ -141,3 +141,40 @@ export function deleteFromDataset(id) {
   const dataset = getDataset().filter(o => o.id !== id)
   localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
 }
+
+export function exportAllData() {
+  const data = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    jobs: JSON.parse(localStorage.getItem(JOBS_KEY) || '[]'),
+    dataset: JSON.parse(localStorage.getItem(DATASET_KEY) || '[]'),
+    settings: JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `rorinspektor_backup_${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+export function importAllData(json) {
+  const data = typeof json === 'string' ? JSON.parse(json) : json
+  if (data.jobs)    localStorage.setItem(JOBS_KEY,     JSON.stringify(data.jobs))
+  if (data.dataset) localStorage.setItem(DATASET_KEY,  JSON.stringify(data.dataset))
+  if (data.settings) {
+    // Never overwrite API keys from backup — user must enter manually
+    const existing = getSettings()
+    const merged = { ...data.settings, apiKey: existing.apiKey, geminiApiKey: existing.geminiApiKey }
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged))
+  }
+  return { jobs: (data.jobs || []).length, dataset: (data.dataset || []).length }
+}
+
+export function getStorageUsageKb() {
+  let total = 0
+  for (const key of [JOBS_KEY, DATASET_KEY, SETTINGS_KEY]) {
+    total += (localStorage.getItem(key) || '').length
+  }
+  return Math.round(total / 1024)
+}

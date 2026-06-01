@@ -9,8 +9,9 @@ import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="Rørinspektør YOLO Server")
@@ -301,6 +302,25 @@ def train(req: TrainRequest, background_tasks: BackgroundTasks):
 @app.get("/training-status")
 def training_status():
     return _training_state
+
+
+@app.get("/model")
+def download_model():
+    path = "best.pt"
+    if not os.path.exists(path):
+        return {"error": "Ingen trent modell tilgjengelig. Tren modellen først."}
+    return FileResponse(path, media_type="application/octet-stream", filename="best.pt")
+
+
+@app.post("/model")
+async def upload_model(file: UploadFile = File(...)):
+    if not file.filename.endswith(".pt"):
+        return {"error": "Filen må være en .pt PyTorch-modell"}
+    content = await file.read()
+    with open("best.pt", "wb") as f:
+        f.write(content)
+    reload_model()
+    return {"status": "ok", "size_mb": round(len(content) / 1024 / 1024, 1)}
 
 
 if __name__ == "__main__":
