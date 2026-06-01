@@ -65,7 +65,10 @@ export default function Review() {
     const confirmed = findings.filter(f => f.status === 'confirmed')
 
     if (seg && segId) {
-      saveSegment(actualJobId, { ...seg, obs: confirmed })
+      // Preserve obs from previous sessions that are not part of this review
+      const reviewIds = new Set(findings.map(f => f.id))
+      const kept = (seg.obs || []).filter(o => !reviewIds.has(o.id))
+      saveSegment(actualJobId, { ...seg, obs: [...kept, ...confirmed] })
     } else {
       saveJob({ ...job, obs: confirmed })
     }

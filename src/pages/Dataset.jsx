@@ -70,7 +70,7 @@ export default function Dataset() {
   const exportYOLO = () => {
     const lines = filtered.map(entry => {
       const cls = YOLO_CLASSES.find(c => c.kode === entry.kode)
-      return `${cls ? cls.id : 0} 0.5 0.5 1.0 1.0`
+      return `${cls ? cls.id : 0} 0.5 0.5 0.9 0.9`
     })
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
     const a = document.createElement('a')

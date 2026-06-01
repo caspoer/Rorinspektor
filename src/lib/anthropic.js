@@ -71,7 +71,7 @@ Regler:
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-4-6',
         max_tokens: 1500,
         messages: [{ role: 'user', content }],
       }),
@@ -121,8 +121,13 @@ export async function generateReport(job, confirmedObs) {
   const API_KEY = getApiKey()
   if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
 
+  const segs = job.segmenter || []
+  const segInfo = segs.length > 0
+    ? segs.map(s => `  ${s.navn || s.fraKum || 'Segment'}: ${s.fraKum || '?'} → ${s.tilKum || '?'}, Ø${s.dim || '?'}mm ${s.material || ''}, ${s.lengde || '?'}m`).join('\n')
+    : `  Lednings-ID: ${job.ledId || '?'}, Fra: ${job.fraKum || '?'} → Til: ${job.tilKum || '?'}, Ø${job.dim || '?'}mm, ${job.lengde || '?'}m`
+
   const obsText = confirmedObs
-    .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad}`)
+    .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad || ''}`)
     .join('\n')
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -134,20 +139,20 @@ export async function generateReport(job, confirmedObs) {
       'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-4-6',
       max_tokens: 1000,
       messages: [{
         role: 'user',
         content: `Skriv en profesjonell rørinspeksjonsrapport på norsk (RIN T25:2012).
 
-Jobb:
-Kunde: ${job.kunde}
-Adresse: ${job.addr}
-Lednings-ID: ${job.ledId}
-Fra kum: ${job.fraKum} → Til kum: ${job.tilKum}
-Rørtype: ${job.rortype} Ø${job.dim}mm, lengde ${job.lengde}m
-Operatør: ${job.operatør}, Firma: ${job.firma}
-Dato: ${job.dato}
+Oppdrag:
+Kunde: ${job.kunde || '—'}
+Adresse: ${job.addr || '—'}
+Operatør: ${job.operatør || '—'}, Firma: ${job.firma || '—'}
+Dato: ${job.dato || '—'}
+
+Segmenter:
+${segInfo}
 
 Observasjoner (${confirmedObs.length} stk):
 ${obsText || 'Ingen avvik registrert'}

@@ -141,7 +141,6 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
                   <tr key={o.id || i} style={{ background }}>
                     <td style={{ ...cellStyle, color, fontWeight: isDefect ? 700 : 400, whiteSpace: 'nowrap' }}>
                       {fmtDist(o.avstand)}
-                      {o.avstand ? ` - ${fmtDist(o.avstand)}` : ''}
                     </td>
                     <td style={{ ...cellStyle, color, fontWeight: 700 }}>{o.kode}</td>
                     <td style={{ ...cellStyle, color }}>
