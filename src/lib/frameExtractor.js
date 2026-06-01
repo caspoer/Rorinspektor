@@ -57,14 +57,14 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
       }
 
       // Wait until the seeked frame is actually decoded before drawing.
-      // Without this, drawImage often produces a black canvas on Android WebView.
+      // requestVideoFrameCallback never fires for offscreen video elements,
+      // so we use double RAF + small timeout — reliable on Android WebView.
       const waitForDecodedFrame = (cb) => {
-        if (typeof video.requestVideoFrameCallback === 'function') {
-          video.requestVideoFrameCallback(() => cb())
-        } else {
-          // Fallback: two RAFs gives the decoder time to push the new frame
-          requestAnimationFrame(() => requestAnimationFrame(cb))
-        }
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setTimeout(cb, 30)
+          })
+        })
       }
 
       video.addEventListener('seeked', () => waitForDecodedFrame(drawAndCapture))
