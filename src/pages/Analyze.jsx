@@ -35,7 +35,11 @@ export default function Analyze() {
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
   const settings = getSettings()
-  const hasApiKey = settings.aiProvider === 'gemini' ? !!settings.geminiApiKey : !!getApiKey()
+  const hasApiKey = settings.aiProvider === 'gemini'
+    ? !!settings.geminiApiKey
+    : settings.aiProvider === 'yolo'
+    ? !!settings.yoloServerUrl
+    : !!getApiKey()
 
   const handleFile = (file) => {
     if (!file) return
@@ -84,7 +88,7 @@ export default function Analyze() {
     ? (frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0)
     : (batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0)
 
-  const aiLabel = settings.aiProvider === 'gemini' ? 'Gemini AI' : 'Claude AI'
+  const aiLabel = settings.aiProvider === 'gemini' ? 'Gemini AI' : settings.aiProvider === 'yolo' ? 'YOLO Server' : 'Claude AI'
 
   const phaseLabel = phase === 'extracting'
     ? `Trekker ut frames... ${frameProgress.cur}/${frameProgress.total}`
@@ -122,7 +126,7 @@ export default function Analyze() {
         {!hasApiKey && (
           <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ fontSize: 18 }}>⚠️</span>
-            <span>API-nøkkel mangler. Trykk <strong>⚙ Innstillinger</strong> i menyen og legg inn API-nøkkel.</span>
+            <span>{settings.aiProvider === 'yolo' ? 'YOLO server-URL mangler.' : 'API-nøkkel mangler.'} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
           </div>
         )}
 

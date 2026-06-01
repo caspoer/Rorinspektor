@@ -67,11 +67,29 @@ export default function Settings() {
           >
             <option value="claude">Claude (Anthropic) — claude-sonnet-4-5</option>
             <option value="gemini">Gemini (Google) — gemini-2.0-flash</option>
+            <option value="yolo">YOLOv8 (egen server)</option>
           </select>
-          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            Begge modeller støtter bildeanalyse. Gemini 2.0 Flash er rask og gratis å starte med.
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: (settings.aiProvider === 'yolo') ? 10 : 14 }}>
+            {settings.aiProvider === 'yolo'
+              ? 'Bruker din egen YOLOv8-server for rask lokal analyse.'
+              : 'Begge cloud-modeller støtter bildeanalyse. Gemini 2.0 Flash er rask og gratis å starte med.'}
           </div>
-          {saveBtn('aiProvider', () => saveSection(['aiProvider']))}
+          {settings.aiProvider === 'yolo' && (
+            <>
+              <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>YOLO SERVER URL</label>
+              <input
+                type="url"
+                value={settings.yoloServerUrl || ''}
+                onChange={e => update('yoloServerUrl', e.target.value)}
+                placeholder="https://din-server.onrender.com"
+                style={inputStyle}
+              />
+              <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+                Se server/README.md for oppsett med Docker eller Render.com
+              </div>
+            </>
+          )}
+          {saveBtn('aiProvider', () => saveSection(['aiProvider', 'yoloServerUrl']))}
         </div>
 
         {/* API Keys */}
@@ -170,7 +188,7 @@ export default function Settings() {
           {[
             ['Versjon', '1.0.0', T.textPrimary],
             ['Standard', 'RIN T25:2012 · EN 13508-2', T.accent],
-            ['AI-motor', settings.aiProvider === 'gemini' ? 'Gemini (Google)' : 'Claude (Anthropic)', '#7C3AED'],
+            ['AI-motor', settings.aiProvider === 'gemini' ? 'Gemini (Google)' : settings.aiProvider === 'yolo' ? 'YOLOv8 (server)' : 'Claude (Anthropic)', '#7C3AED'],
             ['Bygget med', 'React + Capacitor', T.textMuted],
           ].map(([label, value, color], i, arr) => (
             <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: i < arr.length - 1 ? `1px solid ${T.borderLight}` : 'none' }}>
