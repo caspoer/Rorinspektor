@@ -65,7 +65,13 @@ export default function Analyze() {
       const findings = await analyzeFrames(frames, segOrJob, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-      sessionStorage.setItem(findingsKey, JSON.stringify(findings))
+      try {
+        sessionStorage.setItem(findingsKey, JSON.stringify(findings))
+      } catch (quotaErr) {
+        // Storage quota exceeded — strip images and retry
+        const slim = findings.map(f => ({ ...f, frameBase64: null }))
+        sessionStorage.setItem(findingsKey, JSON.stringify(slim))
+      }
       setPhase('done')
       setTimeout(() => navigate(reviewPath), 500)
     } catch (err) {

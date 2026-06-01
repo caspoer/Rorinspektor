@@ -30,7 +30,35 @@ function base64FromBytes(bytes) {
   return btoa(binary)
 }
 
-function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
+const MAX_W = 640
+
+async function resizeJpegFrame(bytes) {
+  try {
+    const blob = new Blob([bytes], { type: 'image/jpeg' })
+    const url = URL.createObjectURL(blob)
+    await new Promise((res, rej) => {
+      const img = new Image()
+      img.onload = res
+      img.onerror = rej
+      img.src = url
+      resizeJpegFrame._img = img
+    })
+    const img = resizeJpegFrame._img
+    URL.revokeObjectURL(url)
+    const scale = Math.min(1, MAX_W / img.naturalWidth)
+    const w = Math.round(img.naturalWidth * scale)
+    const h = Math.round(img.naturalHeight * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+    return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
+  } catch {
+    return base64FromBytes(bytes)
+  }
+}
+
+async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
   // Fallback: scan file for raw concatenated JPEG frames (SOI=0xFFD8, EOI=0xFFD9)
   const frames = []
   let i = 0
@@ -57,7 +85,7 @@ function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
   const results = []
   for (let s = 0; s < frames.length; s += intervalFrames) {
     const { start, end } = frames[s]
-    const b64 = base64FromBytes(bytes.subarray(start, end))
+    const b64 = await resizeJpegFrame(bytes.subarray(start, end))
     const timeSeconds = s / fps
     results.push({
       timeSeconds,
@@ -170,7 +198,7 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     const idx = selectedIndices[s]
     const { offset, size } = frameOffsets[idx]
     const frameBytes = bytes.subarray(offset, offset + size)
-    const b64 = base64FromBytes(frameBytes)
+    const b64 = await resizeJpegFrame(frameBytes)
     const timeSeconds = idx / fps
     results.push({
       timeSeconds,

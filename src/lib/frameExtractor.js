@@ -38,11 +38,13 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
         video.currentTime = times[idx]
       }
 
+      const MAX_W = 640
       video.addEventListener('seeked', () => {
-        canvas.width = video.videoWidth
-        canvas.height = video.videoHeight
-        ctx.drawImage(video, 0, 0)
-        const base64 = canvas.toDataURL('image/jpeg', 0.7).split(',')[1]
+        const scale = Math.min(1, MAX_W / video.videoWidth)
+        canvas.width = Math.round(video.videoWidth * scale)
+        canvas.height = Math.round(video.videoHeight * scale)
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+        const base64 = canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
         frames.push({
           timeSeconds: times[idx],
           distanceMeters: parseFloat((times[idx] * hastighet).toFixed(2)),
