@@ -1,0 +1,43 @@
+{
+  "total_images": 440,
+  "train": 352,
+  "val": 88,
+  "classes": 30,
+  "class_distribution": {
+    "vannlinje": 42,
+    "innfiltrasjon": 116,
+    "deformasjon": 6,
+    "hinder_fast": 17,
+    "korrosjon": 16,
+    "overflateskade": 1,
+    "rotinntrenging": 4,
+    "sprekk_lang": 4,
+    "stikkledning": 127,
+    "feilstilling": 61,
+    "avleiring_fast": 43,
+    "rorbrudd": 3
+  },
+  "code_mapping": {
+    "VN": "vannlinje",
+    "IF": "innfiltrasjon",
+    "DF": "deformasjon",
+    "HI": "hinder_fast",
+    "KS": "korrosjon",
+    "OF": "overflateskade",
+    "RØ": "rotinntrenging",
+    "SR": "sprekk_lang",
+    "SB": "sprekk_lang",
+    "TK": "stikkledning",
+    "FS": "feilstilling",
+    "UB": "avleiring_fast",
+    "RB": "rorbrudd",
+    "IA": "innfiltrasjon"
+  },
+  "skipped_codes": [
+    "ME(43)",
+    "VT(1)",
+    "KM(16)",
+    "SP(3)",
+    "RE(104)"
+  ]
+}
