@@ -151,7 +151,13 @@ export default function NewJob() {
       const findings = await analyzeFrames(frames, jobInfo, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-      sessionStorage.setItem(`findings_${job.id}_${segment.id}`, JSON.stringify(findings))
+      const findingsKey = `findings_${job.id}_${segment.id}`
+      try {
+        sessionStorage.setItem(findingsKey, JSON.stringify(findings))
+      } catch {
+        const slim = findings.map(f => ({ ...f, frameBase64: null }))
+        sessionStorage.setItem(findingsKey, JSON.stringify(slim))
+      }
       setPhase('done')
       setTimeout(() => navigate(`/review/${job.id}/${segment.id}`), 400)
     } catch (err) {
