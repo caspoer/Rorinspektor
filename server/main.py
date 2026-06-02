@@ -146,8 +146,12 @@ def analyze(req: AnalyzeRequest):
     findings = []
 
     for frame in req.frames:
-        img_bytes = base64.b64decode(frame.base64Jpeg)
-        img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        try:
+            img_bytes = base64.b64decode(frame.base64Jpeg)
+            img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        except Exception as ex:
+            print(f"[analyze] Skipped unreadable frame at {frame.timeSeconds}s: {ex}")
+            continue
 
         results = yolo(img, verbose=False)
         seen = set()
