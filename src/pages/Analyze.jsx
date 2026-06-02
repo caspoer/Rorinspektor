@@ -104,13 +104,13 @@ export default function Analyze() {
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
       <Header back />
-      <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 16px 100px' }}>
+      <div style={{ maxWidth: 560, margin: '0 auto', padding: '12px 16px 100px' }}>
 
-        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '14px 16px', marginBottom: 24, boxShadow: T.shadow }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 10, padding: '10px 14px', marginBottom: 14, boxShadow: T.shadow }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: T.textPrimary }}>
             {seg ? seg.navn || `${seg.fraKum} → ${seg.tilKum}` : job.addr}
           </div>
-          <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font }}>
+          <div style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>
             {seg
               ? `${job.addr} · Ø${seg.dim}mm · ${seg.material} · ${seg.lengde}m`
               : `${job.ledId} · ${job.rortype} Ø${job.dim}mm · ${job.lengde}m · ${job.dato}`
@@ -125,37 +125,37 @@ export default function Analyze() {
           </div>
         )}
 
-        <div style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Last opp CCTV-video</h2>
-          <p style={{ fontSize: 13, color: T.textMuted }}>{aiLabel} analyserer automatisk hvert {getFrameInterval()}. sekund</p>
+        <div style={{ marginBottom: 12 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, color: T.textPrimary, marginBottom: 2 }}>Last opp CCTV-video</h2>
+          <p style={{ fontSize: 12, color: T.textMuted }}>{aiLabel} analyserer hvert {getFrameInterval()}. sekund</p>
         </div>
 
         {!videoFile && (
-          <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
+          <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
             <input ref={galleryRef} type="file" accept="video/*,.avi" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
             <input ref={cameraRef} type="file" accept="video/*" capture="environment" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
 
-            <button style={btnStyle(T.accent)} onClick={() => galleryRef.current?.click()}
+            <button style={{ ...btnStyle(T.accent), padding: '14px 12px' }} onClick={() => galleryRef.current?.click()}
               onMouseEnter={e => { e.currentTarget.style.background = T.accentLight; e.currentTarget.style.borderColor = T.accent }}
               onMouseLeave={e => { e.currentTarget.style.background = `${T.accent}08`; e.currentTarget.style.borderColor = `${T.accent}20` }}>
-              <span style={{ fontSize: 36 }}>📁</span>
+              <span style={{ fontSize: 28 }}>📁</span>
               <span>Velg fra galleri</span>
             </button>
 
-            <button style={btnStyle('#7C3AED')} onClick={() => cameraRef.current?.click()}
+            <button style={{ ...btnStyle('#7C3AED'), padding: '14px 12px' }} onClick={() => cameraRef.current?.click()}
               onMouseEnter={e => { e.currentTarget.style.background = '#F5F3FF'; e.currentTarget.style.borderColor = '#7C3AED' }}
               onMouseLeave={e => { e.currentTarget.style.background = '#7C3AED08'; e.currentTarget.style.borderColor = '#7C3AED20' }}>
-              <span style={{ fontSize: 36 }}>🎥</span>
+              <span style={{ fontSize: 28 }}>🎥</span>
               <span>Ta opp video</span>
             </button>
           </div>
         )}
 
         {videoFile && (
-          <div style={{ background: T.successLight, border: `1px solid ${T.successBorder}`, borderRadius: 12, padding: '14px 16px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: T.successLight, border: `1px solid ${T.successBorder}`, borderRadius: 10, padding: '10px 14px', marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.success }}>✓ {videoFile.name}</div>
-              <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>{(videoFile.size / 1024 / 1024).toFixed(1)} MB</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: T.success }}>✓ {videoFile.name}</div>
+              <div style={{ fontSize: 11, color: T.textMuted }}>{(videoFile.size / 1024 / 1024).toFixed(1)} MB</div>
             </div>
             <button onClick={() => { setVideoFile(null); setVideoUrl(null) }}
               style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 18 }}>✕</button>
@@ -164,17 +164,17 @@ export default function Analyze() {
 
         {videoUrl && (
           <>
-            <video src={videoUrl} controls style={{ width: '100%', borderRadius: 12, marginBottom: 6, maxHeight: 240, background: '#000' }} />
+            <video src={videoUrl} controls style={{ width: '100%', borderRadius: 10, marginBottom: 4, maxHeight: 160, background: '#000' }} />
             {videoFile && /\.avi$/i.test(videoFile.name) && (
-              <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 16, fontStyle: 'italic' }}>
-                AVI-forhåndsvisning vises som sort i nettleseren — frame-ekstraksjon fungerer likevel.
+              <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 10, fontStyle: 'italic' }}>
+                AVI-forhåndsvisning vises som sort — frame-ekstraksjon fungerer likevel.
               </div>
             )}
           </>
         )}
 
         {phase !== 'idle' && (
-          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '16px', marginBottom: 16, boxShadow: T.shadow }}>
+          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 10, padding: '12px', marginBottom: 12, boxShadow: T.shadow }}>
             <div style={{ fontSize: 13, color: T.textBody, marginBottom: 10, fontWeight: 500 }}>{phaseLabel}</div>
             <div style={{ background: T.bg, borderRadius: 6, height: 8, overflow: 'hidden' }}>
               <div style={{
@@ -196,7 +196,7 @@ export default function Analyze() {
           onClick={startAnalysis}
           disabled={!videoFile || phase !== 'idle'}
           style={{
-            width: '100%', padding: '18px',
+            width: '100%', padding: '14px',
             background: (!videoFile || phase !== 'idle') ? T.border : 'linear-gradient(135deg, #1D4ED8, #2563EB)',
             color: (!videoFile || phase !== 'idle') ? T.textMuted : '#fff',
             border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 700,
