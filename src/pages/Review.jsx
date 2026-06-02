@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob, saveSegment, saveToDataset } from '../lib/storage.js'
+import { loadFindings, deleteFindings } from '../lib/findingsStore.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
 
@@ -25,8 +26,17 @@ export default function Review() {
   const seg = segId ? (job?.segmenter || []).find(s => s.id === segId) : null
 
   useEffect(() => {
-    const raw = sessionStorage.getItem(findingsKey)
-    if (raw) setFindings(JSON.parse(raw).map(f => ({ ...f, status: 'pending' })))
+    let cancelled = false
+    loadFindings(findingsKey).then(data => {
+      if (cancelled) return
+      if (data && Array.isArray(data)) {
+        setFindings(data.map(f => ({ ...f, status: 'pending' })))
+        return
+      }
+      const raw = sessionStorage.getItem(findingsKey)
+      if (raw) setFindings(JSON.parse(raw).map(f => ({ ...f, status: 'pending' })))
+    })
+    return () => { cancelled = true }
   }, [findingsKey])
 
   useEffect(() => {
@@ -84,6 +94,7 @@ export default function Review() {
       verified: true,
     }))
     sessionStorage.removeItem(findingsKey)
+    deleteFindings(findingsKey).catch(() => {})
     navigate(reportPath)
   }, [done])
 

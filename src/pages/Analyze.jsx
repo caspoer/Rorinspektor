@@ -6,6 +6,7 @@ import { getJob, saveJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
 import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
+import { saveFindings } from '../lib/findingsStore.js'
 import { T } from '../theme.js'
 
 export default function Analyze() {
@@ -69,13 +70,7 @@ export default function Analyze() {
       const findings = await analyzeFrames(frames, segOrJob, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-      try {
-        sessionStorage.setItem(findingsKey, JSON.stringify(findings))
-      } catch (quotaErr) {
-        // Storage quota exceeded — strip images and retry
-        const slim = findings.map(f => ({ ...f, frameBase64: null }))
-        sessionStorage.setItem(findingsKey, JSON.stringify(slim))
-      }
+      await saveFindings(findingsKey, findings)
       setPhase('done')
       setTimeout(() => navigate(reviewPath), 500)
     } catch (err) {

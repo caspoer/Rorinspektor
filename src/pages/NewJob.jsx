@@ -6,6 +6,7 @@ import { saveJob, saveSegment, getSettings, getFrameInterval, getApiKey } from '
 import { RORTYPER, DIMENSJONER, MATERIALER, AVRENNING_TYPER, RORBUK_TYPER, FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
+import { saveFindings } from '../lib/findingsStore.js'
 import { searchAddresses } from '../lib/addressApi.js'
 import { T } from '../theme.js'
 
@@ -151,13 +152,7 @@ export default function NewJob() {
       const findings = await analyzeFrames(frames, jobInfo, (cur, total) => {
         setBatchProgress({ cur, total })
       })
-      const findingsKey = `findings_${job.id}_${segment.id}`
-      try {
-        sessionStorage.setItem(findingsKey, JSON.stringify(findings))
-      } catch {
-        const slim = findings.map(f => ({ ...f, frameBase64: null }))
-        sessionStorage.setItem(findingsKey, JSON.stringify(slim))
-      }
+      await saveFindings(`findings_${job.id}_${segment.id}`, findings)
       setPhase('done')
       setTimeout(() => navigate(`/review/${job.id}/${segment.id}`), 400)
     } catch (err) {
