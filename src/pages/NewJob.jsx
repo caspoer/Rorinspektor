@@ -243,6 +243,11 @@ export default function NewJob() {
                 )}
               </div>
               <video src={videoUrl} controls style={{ width: '100%', borderRadius: 10, maxHeight: 200, background: '#000' }} />
+              {videoFile && /\.avi$/i.test(videoFile.name) && (
+                <div style={{ fontSize: 11, color: T.textMuted, marginTop: 6, fontStyle: 'italic' }}>
+                  AVI-forhåndsvisning vises som sort i nettleseren — frame-ekstraksjon fungerer likevel.
+                </div>
+              )}
             </>
           )}
 

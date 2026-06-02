@@ -163,7 +163,14 @@ export default function Analyze() {
         )}
 
         {videoUrl && (
-          <video src={videoUrl} controls style={{ width: '100%', borderRadius: 12, marginBottom: 16, maxHeight: 240, background: '#000' }} />
+          <>
+            <video src={videoUrl} controls style={{ width: '100%', borderRadius: 12, marginBottom: 6, maxHeight: 240, background: '#000' }} />
+            {videoFile && /\.avi$/i.test(videoFile.name) && (
+              <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 16, fontStyle: 'italic' }}>
+                AVI-forhåndsvisning vises som sort i nettleseren — frame-ekstraksjon fungerer likevel.
+              </div>
+            )}
+          </>
         )}
 
         {phase !== 'idle' && (
