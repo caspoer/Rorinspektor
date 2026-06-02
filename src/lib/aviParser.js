@@ -33,18 +33,15 @@ function base64FromBytes(bytes) {
 const MAX_W = 640
 
 async function resizeJpegFrame(bytes) {
+  const blob = new Blob([bytes], { type: 'image/jpeg' })
+  const url = URL.createObjectURL(blob)
   try {
-    const blob = new Blob([bytes], { type: 'image/jpeg' })
-    const url = URL.createObjectURL(blob)
-    await new Promise((res, rej) => {
-      const img = new Image()
-      img.onload = res
-      img.onerror = rej
-      img.src = url
-      resizeJpegFrame._img = img
+    const img = await new Promise((res, rej) => {
+      const el = new Image()
+      el.onload = () => res(el)
+      el.onerror = () => rej(new Error('bad frame'))
+      el.src = url
     })
-    const img = resizeJpegFrame._img
-    URL.revokeObjectURL(url)
     const scale = Math.min(1, MAX_W / img.naturalWidth)
     const w = Math.round(img.naturalWidth * scale)
     const h = Math.round(img.naturalHeight * scale)
@@ -55,6 +52,8 @@ async function resizeJpegFrame(bytes) {
     return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
   } catch {
     return base64FromBytes(bytes)
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }
 
