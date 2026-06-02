@@ -70,6 +70,7 @@ _training_state = {
     "finished_at": None,
     "error": None,
     "samples": 0,
+    "metrics": None,
 }
 
 
@@ -242,6 +243,7 @@ def _run_training(entries, epochs: int):
         _training_state.update({
             "running": True, "phase": "preparing", "epoch": 0, "total_epochs": epochs,
             "started_at": time.time(), "finished_at": None, "error": None,
+            "metrics": None,
         })
 
         root = Path("./training_run")
@@ -266,15 +268,35 @@ def _run_training(entries, epochs: int):
 
         model.train(
             data=str(root / "data.yaml"),
-            epochs=epochs, imgsz=640, batch=8,
+            epochs=epochs, imgsz=640, batch=16,
             project="./training_run", name="run",
             exist_ok=True, verbose=False,
+            # Augmentering tilpasset rørbilder: rotasjon (kameravinkel),
+            # forskyvning, skalering, horisontal speiling, og kraftig HSV-V
+            # for å håndtere variabel belysning i mørke rør
+            degrees=15, translate=0.1, scale=0.5, fliplr=0.5, hsv_v=0.4,
         )
 
         best_path = Path("./training_run/run/weights/best.pt")
-        if best_path.exists():
-            shutil.copy(best_path, "best.pt")
-            reload_model()
+        if not best_path.exists():
+            raise RuntimeError(
+                "Trening fullført, men best.pt ble ikke skrevet "
+                f"(sjekket {best_path}). Mulig OOM eller krasj på siste epoke."
+            )
+
+        shutil.copy(best_path, "best.pt")
+        reload_model()
+
+        # Post-training validation for å rapportere modellkvalitet
+        _training_state["phase"] = "validating"
+        try:
+            metrics = model.val(verbose=False)
+            _training_state["metrics"] = {
+                "mAP50": round(float(metrics.box.map50), 4),
+                "mAP50_95": round(float(metrics.box.map), 4),
+            }
+        except Exception as ve:
+            _training_state["metrics"] = {"error": str(ve)}
 
         _training_state.update({"phase": "done", "running": False, "finished_at": time.time()})
 

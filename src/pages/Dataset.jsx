@@ -196,10 +196,16 @@ export default function Dataset() {
                 <div style={{ fontWeight: 700, marginBottom: 2 }}>
                   {trainStatus.phase === 'preparing' && '⏳ Forbereder datasett...'}
                   {trainStatus.phase === 'training' && `🤖 Trener (epoke ${trainStatus.epoch}/${trainStatus.total_epochs})`}
+                  {trainStatus.phase === 'validating' && '🔍 Validerer modell...'}
                   {trainStatus.phase === 'done' && '✓ Trening fullført — ny modell er aktiv'}
                   {trainStatus.phase === 'error' && `✕ Feil: ${trainStatus.error}`}
                 </div>
                 {trainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{trainStatus.samples} prøver</div>}
+                {trainStatus.metrics && !trainStatus.metrics.error && (
+                  <div style={{ color: T.textMuted, marginTop: 4 }}>
+                    mAP50: <strong>{trainStatus.metrics.mAP50}</strong> · mAP50-95: <strong>{trainStatus.metrics.mAP50_95}</strong>
+                  </div>
+                )}
               </div>
             )}
 
