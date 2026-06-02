@@ -72,24 +72,27 @@ const STANDARD_DHT = new Uint8Array([
 // PIL reject these. Detect and inject standard tables after SOF (FFC0/FFC2).
 function fixMjpegHuffman(bytes) {
   if (bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return bytes
-  // Scan for existing DHT (FFC4)
   let i = 2
   let sofPos = -1
-  while (i < bytes.length - 1) {
+  let sofLen = 0
+  while (i + 3 < bytes.length) {
     if (bytes[i] !== 0xFF) { i++; continue }
     const marker = bytes[i + 1]
-    if (marker === 0xC4) return bytes  // DHT present — no fix needed
-    if (marker === 0xC0 || marker === 0xC2) { sofPos = i; break }
+    if (marker === 0xC4) return bytes
+    if (marker === 0xC0 || marker === 0xC2) {
+      sofPos = i
+      sofLen = (bytes[i + 2] << 8) | bytes[i + 3]
+      break
+    }
     if (marker === 0xD9 || marker === 0xDA) break
-    if (marker === 0xD8 || (marker >= 0xD0 && marker <= 0xD7)) { i += 2; continue }
-    if (i + 4 > bytes.length) break
+    if (marker === 0x00 || marker === 0xFF || marker === 0xD8 || (marker >= 0xD0 && marker <= 0xD7)) { i += 2; continue }
     const segLen = (bytes[i + 2] << 8) | bytes[i + 3]
+    if (segLen < 2) return bytes
     i += 2 + segLen
   }
-  if (sofPos < 0) return bytes
-  // Skip past SOF segment, then inject DHT
-  const sofLen = (bytes[sofPos + 2] << 8) | bytes[sofPos + 3]
+  if (sofPos < 0 || sofLen < 2) return bytes
   const insertAt = sofPos + 2 + sofLen
+  if (insertAt > bytes.length) return bytes
   const out = new Uint8Array(bytes.length + STANDARD_DHT.length)
   out.set(bytes.subarray(0, insertAt), 0)
   out.set(STANDARD_DHT, insertAt)
