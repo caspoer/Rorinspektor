@@ -239,23 +239,33 @@ async function tryDecode(bytes) {
 
 // jpegHeaders: array of pre-built headers to try for bare frames (different subsampling)
 async function decodeFrameToCanvas(rawBytes, jpegHeaders = null) {
-  if (isBareJpeg(rawBytes)) {
-    if (!jpegHeaders) return { canvas: null, fallback: base64FromBytes(rawBytes) }
+  // Strategy 1: if frame looks bare (no markers after SOI), try synthesized headers first
+  if (isBareJpeg(rawBytes) && jpegHeaders) {
     for (const header of jpegHeaders) {
       const wrapped = wrapBareFrame(rawBytes, header)
       const canvas = await tryDecode(wrapped)
       if (canvas) return { canvas, fallback: null }
     }
-    const fallback = base64FromBytes(wrapBareFrame(rawBytes, jpegHeaders[0]))
-    return { canvas: null, fallback }
+  } else {
+    // Strategy 2: standard MJPEG with DHT injection
+    const bytes = fixMjpegHuffman(rawBytes)
+    const canvas = await tryDecode(bytes)
+    if (canvas) return { canvas, fallback: null }
   }
-  // Standard MJPEG — inject missing DHT if needed
-  const bytes = fixMjpegHuffman(rawBytes)
-  const canvas = await tryDecode(bytes)
-  if (canvas) return { canvas, fallback: null }
-  const head = Array.from(bytes.subarray(0, 12)).map(b => b.toString(16).padStart(2, '0')).join(' ')
+
+  // Strategy 3: standard path failed but maybe the "markers" were actually scan data —
+  // try wrapping as bare frame with synthesized headers
+  if (jpegHeaders) {
+    for (const header of jpegHeaders) {
+      const wrapped = wrapBareFrame(rawBytes, header)
+      const canvas = await tryDecode(wrapped)
+      if (canvas) return { canvas, fallback: null }
+    }
+  }
+
+  const head = Array.from(rawBytes.subarray(0, 12)).map(b => b.toString(16).padStart(2, '0')).join(' ')
   console.warn(`AVI frame decode failed (${rawBytes.length}B) head=[${head}]`)
-  return { canvas: null, fallback: base64FromBytes(bytes) }
+  return { canvas: null, fallback: base64FromBytes(rawBytes) }
 }
 
 async function pickSharpestFrame(bytes, candidates, jpegHeaders) {
@@ -423,24 +433,20 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     .map(b => b.toString(16).padStart(2, '0')).join(' ')
   console.log(`AVI: codec=${codec} fps=${fps.toFixed(1)} frames=${frameOffsets.length} ${vidW}x${vidH} first=[${hexDump}]`)
 
-  // ── Build JPEG headers for bare frames ────────────────────────────────────
-  // Try all three common subsampling modes (4:2:2, 4:2:0, 4:4:4).
-  // If dimensions unknown from strf, try common CCTV resolutions.
-  let jpegHeaders = null
-  if (isBareJpeg(bytes.subarray(f0.offset, f0.offset + f0.size))) {
-    const dims = (vidW > 0 && vidH > 0)
-      ? [{ w: vidW, h: vidH }]
-      : [
-          { w: 704, h: 576 }, { w: 720, h: 576 }, { w: 1920, h: 1080 },
-          { w: 704, h: 480 }, { w: 352, h: 288 }, { w: 1280, h: 720 },
-        ]
-    jpegHeaders = []
-    for (const { w, h } of dims) {
-      jpegHeaders.push(buildJpegHeader(w, h, 0x21))  // 4:2:2
-      jpegHeaders.push(buildJpegHeader(w, h, 0x22))  // 4:2:0
-      jpegHeaders.push(buildJpegHeader(w, h, 0x11))  // 4:4:4
-    }
-    console.log(`AVI: bare MJPEG detected, trying ${jpegHeaders.length} header variants`)
+  // ── Build JPEG headers for bare-frame fallback ────────────────────────────
+  // Always build these — used as fallback when standard decode fails, even
+  // for frames whose scan data happens to start with a marker-like byte.
+  const dims = (vidW > 0 && vidH > 0)
+    ? [{ w: vidW, h: vidH }]
+    : [
+        { w: 704, h: 576 }, { w: 720, h: 576 }, { w: 1920, h: 1080 },
+        { w: 704, h: 480 }, { w: 352, h: 288 }, { w: 1280, h: 720 },
+      ]
+  const jpegHeaders = []
+  for (const { w, h } of dims) {
+    jpegHeaders.push(buildJpegHeader(w, h, 0x21))  // 4:2:2
+    jpegHeaders.push(buildJpegHeader(w, h, 0x22))  // 4:2:0
+    jpegHeaders.push(buildJpegHeader(w, h, 0x11))  // 4:4:4
   }
 
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
