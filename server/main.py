@@ -9,7 +9,7 @@ import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -361,6 +361,91 @@ async def upload_model(file: UploadFile = File(...)):
         f.write(content)
     reload_model()
     return {"status": "ok", "size_mb": round(len(content) / 1024 / 1024, 1)}
+
+
+@app.post("/extract-frames")
+async def extract_frames_endpoint(
+    file: UploadFile = File(...),
+    interval_seconds: float = Form(3.0),
+    hastighet: float = Form(0.1),
+):
+    """Extract frames from a video file (AVI/MJPEG) using OpenCV.
+
+    Returns base64 JPEG frames at the requested interval with sharpness scoring.
+    Handles proprietary MJPEG variants that browsers cannot decode.
+    """
+    import cv2
+    import numpy as np
+    import tempfile
+
+    content = await file.read()
+    suffix = Path(file.filename or "video.avi").suffix or ".avi"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = tmp.name
+
+    try:
+        cap = cv2.VideoCapture(tmp_path)
+        if not cap.isOpened():
+            return {"error": "Kunne ikke åpne videofilen. Kontroller at filen ikke er skadet."}
+
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if total_frames <= 0:
+            cap.release()
+            return {"error": "Videofilen inneholder ingen frames."}
+
+        interval_frames = max(1, round(interval_seconds * fps))
+        candidates_per_interval = 4
+
+        results = []
+        target = 0
+
+        while target < total_frames:
+            end = min(total_frames, target + interval_frames)
+            span = end - target
+            n_cands = min(candidates_per_interval, span)
+            step = (span - 1) / max(1, n_cands - 1)
+            cand_indices = [target + round(i * step) for i in range(n_cands)]
+
+            best_frame = None
+            best_score = -1.0
+
+            for fi in cand_indices:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, float(fi))
+                ret, frame = cap.read()
+                if not ret:
+                    continue
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+                if score > best_score:
+                    best_score = score
+                    best_frame = frame
+
+            if best_frame is not None:
+                h, w = best_frame.shape[:2]
+                if w > 640:
+                    scale = 640.0 / w
+                    best_frame = cv2.resize(best_frame, (640, int(h * scale)))
+                _, buf = cv2.imencode(".jpg", best_frame, [cv2.IMWRITE_JPEG_QUALITY, 78])
+                b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
+                time_s = target / fps
+                results.append({
+                    "timeSeconds": round(time_s, 3),
+                    "distanceMeters": round(time_s * hastighet, 2),
+                    "base64Jpeg": b64,
+                    "sharpness": round(best_score, 1),
+                })
+
+            target += interval_frames
+
+        cap.release()
+        return {"frames": results, "fps": round(fps, 2), "total_frames": total_frames}
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

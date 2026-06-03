@@ -1,14 +1,42 @@
 import { extractFramesFromAvi } from './aviParser.js'
 import { scoreCanvas } from './sharpness.js'
+import { getSettings } from './storage.js'
 
 const MAX_W = 640
 const CANDIDATES_PER_INTERVAL = 3
+
+async function extractFramesViaServer(videoFile, intervalSeconds, hastighet, onProgress) {
+  const serverUrl = (getSettings().yoloServerUrl || '').trim().replace(/\/$/, '')
+  if (!serverUrl) return null
+
+  if (onProgress) onProgress(0, 1)
+  const formData = new FormData()
+  formData.append('file', videoFile)
+  formData.append('interval_seconds', String(intervalSeconds))
+  formData.append('hastighet', String(hastighet))
+
+  try {
+    const res = await fetch(`${serverUrl}/extract-frames`, { method: 'POST', body: formData })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (data.error || !Array.isArray(data.frames) || data.frames.length === 0) return null
+    if (onProgress) onProgress(1, 1)
+    return data.frames
+  } catch {
+    return null
+  }
+}
 
 export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
   const name = videoFile.name.toLowerCase()
   const type = videoFile.type.toLowerCase()
   const isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
-  if (isAvi) return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+  if (isAvi) {
+    // Server-side extraction handles proprietary MJPEG cameras that browsers can't decode
+    const serverFrames = await extractFramesViaServer(videoFile, intervalSeconds, hastighet, onProgress)
+    if (serverFrames) return serverFrames
+    return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+  }
 
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(videoFile)
