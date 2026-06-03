@@ -141,7 +141,9 @@ async function decodeFrameToCanvas(rawBytes) {
       canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, w, h)
       return { canvas, fallback: null }
     } catch (imgErr) {
-      console.warn(`AVI frame decode failed (${rawBytes.length} bytes):`, bmpErr.message, imgErr.message)
+      const head = Array.from(bytes.subarray(0, 12)).map(b => b.toString(16).padStart(2, '0')).join(' ')
+      const tail = Array.from(bytes.subarray(Math.max(0, bytes.length - 4))).map(b => b.toString(16).padStart(2, '0')).join(' ')
+      console.warn(`AVI frame decode failed (${rawBytes.length}B → ${bytes.length}B) head=[${head}] tail=[${tail}]:`, bmpErr.message)
       return { canvas: null, fallback: base64FromBytes(bytes) }
     } finally {
       URL.revokeObjectURL(url)
@@ -311,6 +313,19 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
 
   if (frameOffsets.length === 0) {
     // Try raw MJPEG scan as last resort
+    return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
+  }
+
+  // Diagnostic: dump first 16 bytes of first frame + codec
+  const f0 = frameOffsets[0]
+  const hex = Array.from(bytes.subarray(f0.offset, f0.offset + Math.min(16, f0.size)))
+    .map(b => b.toString(16).padStart(2, '0')).join(' ')
+  console.log(`AVI parsed: codec="${codec}", fps=${fps}, frames=${frameOffsets.length}, first frame ${f0.size}B starts: ${hex}`)
+
+  // If first chunk doesn't start with JPEG SOI (FFD8), the chunks aren't MJPEG —
+  // fall back to scanning the whole file for JPEG markers.
+  if (bytes[f0.offset] !== 0xFF || bytes[f0.offset + 1] !== 0xD8) {
+    console.warn('AVI chunks are not MJPEG — falling back to raw JPEG scan')
     return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
   }
 
