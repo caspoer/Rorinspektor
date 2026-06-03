@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob, saveSegment, saveToDataset } from '../lib/storage.js'
+import { getJob, saveJob, saveSegment, saveManyToDataset } from '../lib/storage.js'
 import { loadFindings, deleteFindings } from '../lib/findingsStore.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
@@ -74,25 +74,30 @@ export default function Review() {
     if (!done || findings.length === 0) return
     const confirmed = findings.filter(f => f.status === 'confirmed')
 
-    if (seg && segId) {
-      // Preserve obs from previous sessions that are not part of this review
-      const reviewIds = new Set(findings.map(f => f.id))
-      const kept = (seg.obs || []).filter(o => !reviewIds.has(o.id))
-      saveSegment(actualJobId, { ...seg, obs: [...kept, ...confirmed] })
-    } else {
-      saveJob({ ...job, obs: confirmed })
-    }
+    try {
+      if (seg && segId) {
+        const reviewIds = new Set(findings.map(f => f.id))
+        const kept = (seg.obs || []).filter(o => !reviewIds.has(o.id))
+        const slimObs = [...kept, ...confirmed.map(f => ({ ...f, frameBase64: null }))]
+        saveSegment(actualJobId, { ...seg, obs: slimObs })
+      } else {
+        const slimObs = confirmed.map(f => ({ ...f, frameBase64: null }))
+        saveJob({ ...job, obs: slimObs })
+      }
 
-    confirmed.forEach(f => saveToDataset({
-      image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
-      observation_type: f.type, kode: f.kode, label: f.navn,
-      description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
-      confidence: f.confidence,
-      rortype: seg ? seg.material : job?.rortype,
-      dimensjon: seg ? seg.dim : job?.dim,
-      source_file: seg ? seg.navn : job?.ledId,
-      verified: true,
-    }))
+      saveManyToDataset(confirmed.map(f => ({
+        image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
+        observation_type: f.type, kode: f.kode, label: f.navn,
+        description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
+        confidence: f.confidence,
+        rortype: seg ? seg.material : job?.rortype,
+        dimensjon: seg ? seg.dim : job?.dim,
+        source_file: seg ? seg.navn : job?.ledId,
+        verified: true,
+      })))
+    } catch (err) {
+      console.error('Review save error:', err)
+    }
     sessionStorage.removeItem(findingsKey)
     deleteFindings(findingsKey).catch(() => {})
     navigate(reportPath)

@@ -137,6 +137,28 @@ export function saveToDataset(obs) {
   localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
 }
 
+export function saveManyToDataset(obsList) {
+  if (!obsList.length) return { added: 0, droppedImages: 0 }
+  const dataset = getDataset()
+  const stamped = obsList.map(o => ({
+    ...o,
+    id: o.id || `DS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  }))
+  const next = [...stamped.reverse(), ...dataset]
+  try {
+    localStorage.setItem(DATASET_KEY, JSON.stringify(next))
+    return { added: stamped.length, droppedImages: 0 }
+  } catch {
+    const slim = next.map(o => ({ ...o, image_url: '' }))
+    try {
+      localStorage.setItem(DATASET_KEY, JSON.stringify(slim))
+      return { added: stamped.length, droppedImages: stamped.length }
+    } catch {
+      return { added: 0, droppedImages: 0 }
+    }
+  }
+}
+
 export function deleteFromDataset(id) {
   const dataset = getDataset().filter(o => o.id !== id)
   localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
