@@ -1,5 +1,8 @@
 // Pure-JS MJPEG AVI frame extractor (no dependencies)
 // Handles RIFF/AVI containers with MJPEG-encoded video streams
+import { scoreCanvas } from './sharpness.js'
+
+const CANDIDATES_PER_INTERVAL = 4
 
 function readFourCC(view, offset) {
   return String.fromCharCode(
@@ -102,7 +105,7 @@ function fixMjpegHuffman(bytes) {
 
 const MAX_W = 640
 
-async function resizeJpegFrame(rawBytes) {
+async function decodeFrameToCanvas(rawBytes) {
   const bytes = fixMjpegHuffman(rawBytes)
   const blob = new Blob([bytes], { type: 'image/jpeg' })
   const url = URL.createObjectURL(blob)
@@ -119,13 +122,30 @@ async function resizeJpegFrame(rawBytes) {
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h)
-    return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
+    canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, w, h)
+    return { canvas, fallback: null }
   } catch {
-    return base64FromBytes(bytes)
+    return { canvas: null, fallback: base64FromBytes(bytes) }
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+async function pickSharpestFrame(bytes, candidates) {
+  let best = null
+  for (const { offset, size } of candidates) {
+    const { canvas, fallback } = await decodeFrameToCanvas(bytes.subarray(offset, offset + size))
+    if (!canvas) {
+      if (!best) best = { score: -1, base64: fallback }
+      continue
+    }
+    const score = scoreCanvas(canvas)
+    if (!best || score > best.score) {
+      const base64 = canvas.toDataURL('image/jpeg', 0.78).split(',')[1]
+      best = { score, base64 }
+    }
+  }
+  return best || { score: 0, base64: '' }
 }
 
 async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
@@ -152,19 +172,38 @@ async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
   // assume 25 fps for framerate estimation when no header info
   const fps = 25
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
+  const totalIntervals = Math.ceil(frames.length / intervalFrames)
   const results = []
+  let outIdx = 0
   for (let s = 0; s < frames.length; s += intervalFrames) {
-    const { start, end } = frames[s]
-    const b64 = await resizeJpegFrame(bytes.subarray(start, end))
+    const candidates = pickCandidates(frames, s, intervalFrames, CANDIDATES_PER_INTERVAL)
+      .map(({ start, end }) => ({ offset: start, size: end - start }))
+    const best = await pickSharpestFrame(bytes, candidates)
     const timeSeconds = s / fps
     results.push({
       timeSeconds,
       distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
-      base64Jpeg: b64,
+      base64Jpeg: best.base64,
+      sharpness: Math.round(best.score * 10) / 10,
     })
-    if (onProgress) onProgress(Math.floor(s / intervalFrames) + 1, Math.ceil(frames.length / intervalFrames))
+    outIdx++
+    if (onProgress) onProgress(outIdx, totalIntervals)
   }
   return results
+}
+
+function pickCandidates(arr, startIdx, intervalFrames, count) {
+  const end = Math.min(arr.length, startIdx + intervalFrames)
+  const span = end - startIdx
+  if (span <= 1) return [arr[startIdx]]
+  const n = Math.min(count, span)
+  const step = (span - 1) / (n - 1)
+  const out = []
+  for (let i = 0; i < n; i++) {
+    const idx = startIdx + Math.round(i * step)
+    out.push(arr[idx])
+  }
+  return out
 }
 
 export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onProgress) {
@@ -258,24 +297,24 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   }
 
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
-  const selectedIndices = []
+  const startIndices = []
   for (let i = 0; i < frameOffsets.length; i += intervalFrames) {
-    selectedIndices.push(i)
+    startIndices.push(i)
   }
 
   const results = []
-  for (let s = 0; s < selectedIndices.length; s++) {
-    const idx = selectedIndices[s]
-    const { offset, size } = frameOffsets[idx]
-    const frameBytes = bytes.subarray(offset, offset + size)
-    const b64 = await resizeJpegFrame(frameBytes)
-    const timeSeconds = idx / fps
+  for (let s = 0; s < startIndices.length; s++) {
+    const startIdx = startIndices[s]
+    const candidates = pickCandidates(frameOffsets, startIdx, intervalFrames, CANDIDATES_PER_INTERVAL)
+    const best = await pickSharpestFrame(bytes, candidates)
+    const timeSeconds = startIdx / fps
     results.push({
       timeSeconds,
       distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
-      base64Jpeg: b64,
+      base64Jpeg: best.base64,
+      sharpness: Math.round(best.score * 10) / 10,
     })
-    if (onProgress) onProgress(s + 1, selectedIndices.length)
+    if (onProgress) onProgress(s + 1, startIndices.length)
   }
 
   return results

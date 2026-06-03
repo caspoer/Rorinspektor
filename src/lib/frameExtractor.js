@@ -1,4 +1,8 @@
 import { extractFramesFromAvi } from './aviParser.js'
+import { scoreCanvas } from './sharpness.js'
+
+const MAX_W = 640
+const CANDIDATES_PER_INTERVAL = 3
 
 export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
   const name = videoFile.name.toLowerCase()
@@ -14,51 +18,63 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
 
     video.addEventListener('loadedmetadata', () => {
       const duration = video.duration
-      const times = []
+      const targets = []
       for (let t = 0; t < duration; t += intervalSeconds) {
-        times.push(t)
+        targets.push(t)
       }
-      if (times.length === 0) {
+      if (targets.length === 0) {
         URL.revokeObjectURL(url)
         resolve([])
         return
       }
 
       const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
       const frames = []
-      let idx = 0
+      let targetIdx = 0
+      let candIdx = 0
+      let bestForTarget = null
 
       const captureNext = () => {
-        if (idx >= times.length) {
+        if (targetIdx >= targets.length) {
           URL.revokeObjectURL(url)
           resolve(frames)
           return
         }
-        video.currentTime = times[idx]
+        const baseTime = targets[targetIdx]
+        const offsets = candidateOffsets(intervalSeconds, CANDIDATES_PER_INTERVAL)
+        const seekTime = Math.min(duration - 0.001, baseTime + offsets[candIdx])
+        video.currentTime = Math.max(0, seekTime)
       }
 
-      const MAX_W = 640
-
-      const drawAndCapture = () => {
+      const drawAndScore = () => {
         const scale = Math.min(1, MAX_W / video.videoWidth)
         canvas.width = Math.round(video.videoWidth * scale)
         canvas.height = Math.round(video.videoHeight * scale)
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-        const base64 = canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
-        frames.push({
-          timeSeconds: times[idx],
-          distanceMeters: parseFloat((times[idx] * hastighet).toFixed(2)),
-          base64Jpeg: base64,
-        })
-        if (onProgress) onProgress(idx + 1, times.length)
-        idx++
+        const score = scoreCanvas(canvas)
+        if (!bestForTarget || score > bestForTarget.score) {
+          const base64 = canvas.toDataURL('image/jpeg', 0.78).split(',')[1]
+          bestForTarget = { score, base64, time: video.currentTime }
+        }
+
+        candIdx++
+        if (candIdx >= CANDIDATES_PER_INTERVAL) {
+          const t = targets[targetIdx]
+          frames.push({
+            timeSeconds: t,
+            distanceMeters: parseFloat((t * hastighet).toFixed(2)),
+            base64Jpeg: bestForTarget.base64,
+            sharpness: Math.round(bestForTarget.score * 10) / 10,
+          })
+          if (onProgress) onProgress(targetIdx + 1, targets.length)
+          targetIdx++
+          candIdx = 0
+          bestForTarget = null
+        }
         captureNext()
       }
 
-      // Wait until the seeked frame is actually decoded before drawing.
-      // requestVideoFrameCallback never fires for offscreen video elements,
-      // so we use double RAF + small timeout — reliable on Android WebView.
       const waitForDecodedFrame = (cb) => {
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -67,7 +83,7 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
         })
       }
 
-      video.addEventListener('seeked', () => waitForDecodedFrame(drawAndCapture))
+      video.addEventListener('seeked', () => waitForDecodedFrame(drawAndScore))
 
       video.addEventListener('error', () => {
         URL.revokeObjectURL(url)
@@ -91,4 +107,12 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
 
     video.src = url
   })
+}
+
+function candidateOffsets(interval, count) {
+  const window = Math.min(interval * 0.8, 1.2)
+  const step = window / Math.max(1, count - 1)
+  const offsets = []
+  for (let i = 0; i < count; i++) offsets.push(i * step)
+  return offsets
 }
