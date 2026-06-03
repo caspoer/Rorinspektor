@@ -195,18 +195,42 @@ export default function Review() {
               )}
 
               <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>KLOKKESTILLING</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {KLOKKE_POSISJONER.map(k => (
-                    <button key={k} onClick={() => setEditKlokke(k)} style={{
-                      width: 44, height: 44, border: `1.5px solid ${editKlokke === k ? T.accent : T.border}`,
-                      borderRadius: 8, background: editKlokke === k ? T.accentLight : T.input,
-                      color: editKlokke === k ? T.accent : T.textBody,
-                      fontFamily: T.font, fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                    }}>
-                      {k}
-                    </button>
-                  ))}
+                <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 10 }}>KLOKKESTILLING</div>
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0' }}>
+                  <div style={{ position: 'relative', width: 220, height: 220 }}>
+                    <div style={{
+                      position: 'absolute', inset: 0, borderRadius: '50%',
+                      border: `2px solid ${T.border}`, background: T.input,
+                      boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.06)',
+                    }} />
+                    <div style={{
+                      position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
+                      width: 8, height: 8, borderRadius: '50%', background: T.textMuted,
+                    }} />
+                    {KLOKKE_POSISJONER.map(k => {
+                      const angle = (parseInt(k) * 30 - 90) * Math.PI / 180
+                      const radius = 86
+                      const x = 110 + radius * Math.cos(angle) - 22
+                      const y = 110 + radius * Math.sin(angle) - 22
+                      const active = editKlokke === k
+                      return (
+                        <button key={k} onClick={() => setEditKlokke(k)} style={{
+                          position: 'absolute', left: x, top: y,
+                          width: 44, height: 44, border: `1.5px solid ${active ? T.accent : T.border}`,
+                          borderRadius: '50%', background: active ? T.accent : T.card,
+                          color: active ? '#fff' : T.textBody,
+                          fontFamily: T.font, fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                          boxShadow: active ? '0 2px 8px rgba(37,99,235,0.4)' : '0 1px 2px rgba(0,0,0,0.05)',
+                          transition: 'all 0.15s', padding: 0,
+                        }}>
+                          {k}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div style={{ fontSize: 11, color: T.textMuted, textAlign: 'center', marginTop: 4 }}>
+                  Kl. 12 = topp av røret · Kl. 6 = bunn
                 </div>
               </div>
 
