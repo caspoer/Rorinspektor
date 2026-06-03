@@ -82,7 +82,8 @@ function fixMjpegHuffman(bytes) {
     if (bytes[i] !== 0xFF) { i++; continue }
     const marker = bytes[i + 1]
     if (marker === 0xC4) return bytes
-    if (marker === 0xC0 || marker === 0xC2) {
+    // SOF0=baseline, SOF1=extended, SOF2=progressive, SOF3=lossless, SOF5-7=differential
+    if (marker >= 0xC0 && marker <= 0xC3) {
       sofPos = i
       sofLen = (bytes[i + 2] << 8) | bytes[i + 3]
       break
@@ -108,26 +109,43 @@ const MAX_W = 640
 async function decodeFrameToCanvas(rawBytes) {
   const bytes = fixMjpegHuffman(rawBytes)
   const blob = new Blob([bytes], { type: 'image/jpeg' })
-  const url = URL.createObjectURL(blob)
   try {
-    const img = await new Promise((res, rej) => {
-      const el = new Image()
-      el.onload = () => res(el)
-      el.onerror = () => rej(new Error('bad frame'))
-      el.src = url
-    })
-    const scale = Math.min(1, MAX_W / img.naturalWidth)
-    const w = Math.round(img.naturalWidth * scale)
-    const h = Math.round(img.naturalHeight * scale)
+    // createImageBitmap decodes directly from Blob — more permissive than Image element
+    // for non-standard MJPEG frames from industrial cameras
+    const bmp = await createImageBitmap(blob)
+    const scale = Math.min(1, MAX_W / bmp.width)
+    const w = Math.round(bmp.width * scale)
+    const h = Math.round(bmp.height * scale)
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
-    canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, w, h)
+    canvas.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, w, h)
+    bmp.close()
     return { canvas, fallback: null }
-  } catch {
-    return { canvas: null, fallback: base64FromBytes(bytes) }
-  } finally {
-    URL.revokeObjectURL(url)
+  } catch (bmpErr) {
+    // Fall back to Image element
+    const url = URL.createObjectURL(blob)
+    try {
+      const img = await new Promise((res, rej) => {
+        const el = new Image()
+        el.onload = () => res(el)
+        el.onerror = () => rej(new Error('img load failed'))
+        el.src = url
+      })
+      const scale = Math.min(1, MAX_W / img.naturalWidth)
+      const w = Math.round(img.naturalWidth * scale)
+      const h = Math.round(img.naturalHeight * scale)
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, w, h)
+      return { canvas, fallback: null }
+    } catch (imgErr) {
+      console.warn(`AVI frame decode failed (${rawBytes.length} bytes):`, bmpErr.message, imgErr.message)
+      return { canvas: null, fallback: base64FromBytes(bytes) }
+    } finally {
+      URL.revokeObjectURL(url)
+    }
   }
 }
 
