@@ -281,11 +281,25 @@ def _run_training(entries, epochs: int):
             degrees=15, translate=0.1, scale=0.5, fliplr=0.5, hsv_v=0.4,
         )
 
-        best_path = Path("./training_run/run/weights/best.pt")
-        if not best_path.exists():
+        # Ultralytics may write to project/name OR runs/detect/run depending
+        # on version/CWD. Use trainer.save_dir as source of truth, fall back
+        # to common locations.
+        candidates = []
+        try:
+            if hasattr(model, "trainer") and model.trainer is not None:
+                candidates.append(Path(model.trainer.save_dir) / "weights" / "best.pt")
+        except Exception:
+            pass
+        candidates += [
+            Path("./training_run/run/weights/best.pt"),
+            Path("./runs/detect/run/weights/best.pt"),
+            Path("./runs/detect/train/weights/best.pt"),
+        ]
+        best_path = next((p for p in candidates if p.exists()), None)
+        if best_path is None:
             raise RuntimeError(
-                "Trening fullført, men best.pt ble ikke skrevet "
-                f"(sjekket {best_path}). Mulig OOM eller krasj på siste epoke."
+                "Trening fullført, men best.pt ble ikke skrevet. "
+                f"Lette i: {', '.join(str(p) for p in candidates)}"
             )
 
         shutil.copy(best_path, "best.pt")
