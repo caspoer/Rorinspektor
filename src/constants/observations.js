@@ -16,6 +16,7 @@ export const OBSERVATIONS = [
   { id: 'deformasjon_h',   kode: 'DAH', navn: 'Deformasjon (horisontal)', ikon: '↔️',  farge: '#B45309' },
   { id: 'svanke',          kode: 'SAA', navn: 'Svanke (hengende rør)',     ikon: '〰️', farge: '#6366F1' },
   { id: 'feilstilling',    kode: 'MSA', navn: 'Feilstilling',              ikon: '📐', farge: '#7C3AED' },
+  { id: 'retningsendring', kode: 'RE',  navn: 'Retningsendring',           ikon: '↩️', farge: '#0891B2' },
   { id: 'korrugering',     kode: 'CCG', navn: 'Korrugering',              ikon: '〽️', farge: '#78716C' },
 
   // ── Overflate og korrosjon ─────────────────────────────────────────────────
