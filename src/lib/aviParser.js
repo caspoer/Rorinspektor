@@ -161,6 +161,39 @@ function wrapBareFrame(frameBytes, header) {
   return out
 }
 
+// Extract a JPEG header template from the strf chunk's extra data.
+// The extra data may be: (a) a full JPEG image to use as a template,
+// (b) the header section (markers up to SOS), or (c) something unrelated.
+// We scan for SOI and SOS markers; if found, return SOI..end-of-SOS.
+function extractHeaderFromStrf(strfExtra) {
+  if (!strfExtra || strfExtra.length < 16) return null
+  let soiAt = -1
+  for (let i = 0; i < strfExtra.length - 1; i++) {
+    if (strfExtra[i] === 0xFF && strfExtra[i + 1] === 0xD8) { soiAt = i; break }
+  }
+  if (soiAt < 0) return null
+  // Walk markers from after SOI until we find SOS (FFDA) or end
+  let i = soiAt + 2
+  while (i + 3 < strfExtra.length) {
+    if (strfExtra[i] !== 0xFF) return null
+    const marker = strfExtra[i + 1]
+    if (marker === 0xDA) {
+      // SOS: include the SOS segment itself, then stop
+      const sosLen = (strfExtra[i + 2] << 8) | strfExtra[i + 3]
+      if (sosLen < 2 || i + 2 + sosLen > strfExtra.length) return null
+      const endOfHeader = i + 2 + sosLen
+      return strfExtra.subarray(soiAt, endOfHeader)
+    }
+    if (marker === 0xD9) return null  // EOI before SOS — not a header template
+    if (marker === 0x00 || marker === 0xFF) { i += 2; continue }
+    if (marker >= 0xD0 && marker <= 0xD7) { i += 2; continue }
+    const segLen = (strfExtra[i + 2] << 8) | strfExtra[i + 3]
+    if (segLen < 2) return null
+    i += 2 + segLen
+  }
+  return null
+}
+
 // ── DHT injection for standard MJPEG frames that omit the DHT segment ────────
 
 function fixMjpegHuffman(bytes) {
@@ -378,6 +411,7 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   let strlPos = hdrlOffset
   let codec = ''
   let vidW = 0, vidH = 0
+  let strfExtra = null
 
   while (strlPos < hdrlEnd) {
     const cc = readFourCC(view, strlPos)
@@ -392,6 +426,11 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
         if (strf && strf.size >= 12) {
           vidW = readU32LE(view, strf.offset + 4)   // BITMAPINFOHEADER.biWidth
           vidH = Math.abs(view.getInt32(strf.offset + 8, true))  // biHeight (abs, may be negative)
+          // Extra data beyond BITMAPINFOHEADER (40 bytes) often contains the
+          // JPEG header template (DQT+SOF+DHT+SOS) used by this camera
+          if (strf.size > 40) {
+            strfExtra = bytes.subarray(strf.offset + 40, strf.offset + strf.size)
+          }
         }
         break
       }
@@ -434,15 +473,22 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   console.log(`AVI: codec=${codec} fps=${fps.toFixed(1)} frames=${frameOffsets.length} ${vidW}x${vidH} first=[${hexDump}]`)
 
   // ── Build JPEG headers for bare-frame fallback ────────────────────────────
-  // Always build these — used as fallback when standard decode fails, even
-  // for frames whose scan data happens to start with a marker-like byte.
+  const jpegHeaders = []
+
+  // Highest priority: header extracted from strf (camera-specific tables)
+  const strfHeader = extractHeaderFromStrf(strfExtra)
+  if (strfHeader) {
+    jpegHeaders.push(strfHeader)
+    console.log(`AVI: extracted ${strfHeader.length}B JPEG header template from strf`)
+  }
+
+  // Fallback: synthesize headers using standard Q50 + standard Huffman tables
   const dims = (vidW > 0 && vidH > 0)
     ? [{ w: vidW, h: vidH }]
     : [
         { w: 704, h: 576 }, { w: 720, h: 576 }, { w: 1920, h: 1080 },
         { w: 704, h: 480 }, { w: 352, h: 288 }, { w: 1280, h: 720 },
       ]
-  const jpegHeaders = []
   for (const { w, h } of dims) {
     jpegHeaders.push(buildJpegHeader(w, h, 0x21))  // 4:2:2
     jpegHeaders.push(buildJpegHeader(w, h, 0x22))  // 4:2:0
