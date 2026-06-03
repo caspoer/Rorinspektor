@@ -175,6 +175,7 @@ export default function Review() {
                 </div>
               </div>
 
+              {!obs?.noGrad && (
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>ALVORLIGHETSGRAD</div>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -191,6 +192,7 @@ export default function Review() {
                 </div>
                 {sevInfo && <div style={{ fontSize: 12, color: sevInfo.farge, marginTop: 6, fontWeight: 600 }}>{sevInfo.label}</div>}
               </div>
+              )}
 
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>KLOKKESTILLING</div>

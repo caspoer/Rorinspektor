@@ -16,7 +16,7 @@ export const OBSERVATIONS = [
   { id: 'deformasjon_h',   kode: 'DAH', navn: 'Deformasjon (horisontal)', ikon: '↔️',  farge: '#B45309' },
   { id: 'svanke',          kode: 'SAA', navn: 'Svanke (hengende rør)',     ikon: '〰️', farge: '#6366F1' },
   { id: 'feilstilling',    kode: 'MSA', navn: 'Feilstilling',              ikon: '📐', farge: '#7C3AED' },
-  { id: 'retningsendring', kode: 'RE',  navn: 'Retningsendring',           ikon: '↩️', farge: '#0891B2' },
+  { id: 'retningsendring', kode: 'RE',  navn: 'Retningsendring',           ikon: '↩️', farge: '#0891B2', noGrad: true },
   { id: 'korrugering',     kode: 'CCG', navn: 'Korrugering',              ikon: '〽️', farge: '#78716C' },
 
   // ── Overflate og korrosjon ─────────────────────────────────────────────────
@@ -38,7 +38,7 @@ export const OBSERVATIONS = [
   { id: 'skjot_infiltr',   kode: 'JAC', navn: 'Skjøt (infiltrasjon)',      ikon: '💦', farge: '#60A5FA' },
 
   // ── Stikkledninger / tilkoblinger ──────────────────────────────────────────
-  { id: 'stikkledning',    kode: 'LCA', navn: 'Stikkledning (tilkobling)', ikon: '🔀', farge: '#0EA5E9' },
+  { id: 'stikkledning',    kode: 'LCA', navn: 'Stikkledning (tilkobling)', ikon: '🔀', farge: '#0EA5E9', noGrad: true },
   { id: 'stikkl_forsk',    kode: 'LCB', navn: 'Stikkledning (forskjøvet)', ikon: '🔀', farge: '#2563EB' },
   { id: 'stikkl_skadet',   kode: 'LCD', navn: 'Stikkledning (skadet)',    ikon: '⚠️',  farge: '#DC2626' },
 
