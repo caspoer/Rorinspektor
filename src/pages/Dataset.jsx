@@ -10,7 +10,7 @@ import { T } from '../theme.js'
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
 const YOLO_CLASSES = OBSERVATIONS.map((o, i) => ({ id: i, kode: o.kode, navn: o.navn, ikon: o.ikon, farge: o.farge }))
 
-const emptyAnnotation = () => ({ type: OBSERVATIONS[0].id, kode: OBSERVATIONS[0].kode, grad: 3, klokke: '12', merknad: '' })
+const emptyAnnotation = () => ({ type: 'normal', kode: 'NORMAL', grad: 3, klokke: '12', merknad: '' })
 
 export default function Dataset() {
   const [entries, setEntries] = useState([])
@@ -122,15 +122,16 @@ export default function Dataset() {
   const saveFrame = (frameIdx) => {
     const frame = trainingFrames[frameIdx]
     const ann = annotations[frameIdx]
-    const obs = OBSERVATIONS.find(o => o.id === ann.type)
+    const isNormal = ann.type === 'normal'
+    const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
     saveToDataset({
       image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
-      observation_type: ann.type,
-      kode: obs?.kode || ann.kode,
-      label: obs?.navn || ann.type,
-      description: ann.merknad || '',
-      severity: ann.grad,
-      position: `kl. ${ann.klokke}`,
+      observation_type: isNormal ? 'normal' : ann.type,
+      kode: isNormal ? 'NORMAL' : (obs?.kode || ann.kode),
+      label: isNormal ? 'Normalt rør' : (obs?.navn || ann.type),
+      description: isNormal ? 'Referansebilde — normalt rør uten avvik' : (ann.merknad || ''),
+      severity: isNormal ? 0 : ann.grad,
+      position: isNormal ? '' : `kl. ${ann.klokke}`,
       confidence: 100,
       rortype: '',
       dimensjon: '',
@@ -261,53 +262,57 @@ export default function Dataset() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
                     {trainingFrames.map((frame, i) => {
                       const ann = annotations[i] || emptyAnnotation()
-                      const obs = OBSERVATIONS.find(o => o.id === ann.type)
+                      const isNormal = ann.type === 'normal'
+                      const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
                       return (
-                        <div key={i} style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 12, overflow: 'hidden' }}>
+                        <div key={i} style={{ background: T.bg, border: `1.5px solid ${isNormal ? '#059669' : (obs?.farge || T.border)}`, borderRadius: 12, overflow: 'hidden' }}>
                           <img src={`data:image/jpeg;base64,${frame.base64Jpeg}`} alt={`Frame ${i + 1}`}
                             style={{ width: '100%', height: 120, objectFit: 'cover' }} />
                           <div style={{ padding: '10px 12px' }}>
                             <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 6, fontFamily: T.font }}>
                               {frame.timeSeconds.toFixed(1)}s · {frame.distanceMeters.toFixed(1)}m
                             </div>
-                            <select value={ann.type}
-                              onChange={e => updateAnnotation(i, 'type', e.target.value)}
-                              style={{ width: '100%', padding: '8px 10px', background: T.input, border: `1px solid ${T.inputBorder}`, borderRadius: 6, color: T.textPrimary, fontSize: 12, fontFamily: T.fontSans, marginBottom: 6, cursor: 'pointer' }}>
-                              {OBSERVATIONS.map(o => (
-                                <option key={o.id} value={o.id}>{o.ikon} {o.kode} — {o.navn}</option>
-                              ))}
-                            </select>
-                            <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-                              {SEVERITY.map(s => (
-                                <button key={s.grad} onClick={() => updateAnnotation(i, 'grad', s.grad)}
-                                  style={{ flex: 1, padding: '6px 2px', border: `1.5px solid ${ann.grad === s.grad ? s.farge : T.border}`, borderRadius: 6, background: ann.grad === s.grad ? `${s.farge}15` : T.input, color: ann.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                                  {s.grad}
+
+                            {isNormal ? (
+                              <>
+                                <div style={{ fontSize: 12, color: '#059669', fontWeight: 700, marginBottom: 8 }}>~ Normalt rør</div>
+                                <select defaultValue=""
+                                  onChange={e => { if (e.target.value) updateAnnotation(i, 'type', e.target.value) }}
+                                  style={{ width: '100%', padding: '7px 10px', background: T.input, border: `1px solid ${T.inputBorder}`, borderRadius: 6, color: T.textMuted, fontSize: 12, fontFamily: T.fontSans, marginBottom: 8, cursor: 'pointer' }}>
+                                  <option value="">Er det et avvik? ↓</option>
+                                  {OBSERVATIONS.map(o => (
+                                    <option key={o.id} value={o.id}>{o.ikon} {o.kode} — {o.navn}</option>
+                                  ))}
+                                </select>
+                                <button onClick={() => saveFrame(i)}
+                                  style={{ width: '100%', padding: '9px', border: 'none', borderRadius: 8, background: '#ECFDF5', color: '#059669', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                                  ~ Lagre som normalt
                                 </button>
-                              ))}
-                            </div>
-                            <div style={{ display: 'flex', gap: 4 }}>
-                              <button onClick={() => saveFrame(i)}
-                                style={{ flex: 2, padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                                + Avvik
-                              </button>
-                              <button onClick={() => {
-                                const frame = trainingFrames[i]
-                                saveToDataset({
-                                  image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
-                                  observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
-                                  description: 'Referansebilde — normalt rør uten avvik',
-                                  severity: 0, position: '', confidence: 100,
-                                  rortype: '', dimensjon: '',
-                                  source_file: trainingVideo?.name || '',
-                                  verified: true,
-                                })
-                                setSavedCount(c => c + 1)
-                                reload()
-                              }}
-                                style={{ flex: 1, padding: '8px', border: '1.5px solid #059669', borderRadius: 8, background: '#ECFDF5', color: '#059669', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                                ~ OK
-                              </button>
-                            </div>
+                              </>
+                            ) : (
+                              <>
+                                <select value={ann.type}
+                                  onChange={e => updateAnnotation(i, 'type', e.target.value)}
+                                  style={{ width: '100%', padding: '8px 10px', background: T.input, border: `1px solid ${T.inputBorder}`, borderRadius: 6, color: T.textPrimary, fontSize: 12, fontFamily: T.fontSans, marginBottom: 6, cursor: 'pointer' }}>
+                                  <option value="normal">~ Normalt rør (ingen avvik)</option>
+                                  {OBSERVATIONS.map(o => (
+                                    <option key={o.id} value={o.id}>{o.ikon} {o.kode} — {o.navn}</option>
+                                  ))}
+                                </select>
+                                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                                  {SEVERITY.map(s => (
+                                    <button key={s.grad} onClick={() => updateAnnotation(i, 'grad', s.grad)}
+                                      style={{ flex: 1, padding: '6px 2px', border: `1.5px solid ${ann.grad === s.grad ? s.farge : T.border}`, borderRadius: 6, background: ann.grad === s.grad ? `${s.farge}15` : T.input, color: ann.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                                      {s.grad}
+                                    </button>
+                                  ))}
+                                </div>
+                                <button onClick={() => saveFrame(i)}
+                                  style={{ width: '100%', padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                                  + Lagre som avvik
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       )
