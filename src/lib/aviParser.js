@@ -102,6 +102,37 @@ function ensureHuffmanTables(bytes) {
   return out
 }
 
+// Some DVRs store "headerless" MJPEG: each frame is just SOI + entropy + EOI,
+// and the JPEG header (DQT/SOF/DHT/SOS) lives once in the AVI stream-format
+// (strf) chunk. Pull that header template out so we can splice it into each
+// frame. We capture from the embedded SOI up to and including the SOS header.
+function buildJpegHeaderFromStrf(strf) {
+  if (!strf || strf.length < 2) return null
+  for (let i = 0; i + 1 < strf.length; i++) {
+    if (strf[i] === 0xFF && strf[i + 1] === 0xD8) {
+      let j = i + 2
+      while (j + 3 < strf.length) {
+        if (strf[j] === 0xFF && strf[j + 1] === 0xDA) {
+          const len = (strf[j + 2] << 8) | strf[j + 3]
+          const end = j + 2 + len
+          return strf.subarray(i, Math.min(end, strf.length))
+        }
+        j++
+      }
+    }
+  }
+  return null
+}
+
+// frameBytes = FF D8 <entropy> [FF D9]; template = FF D8 ...tables... FF DA <sos params>
+function reconstructHeaderlessFrame(frameBytes, template) {
+  const entropy = frameBytes.subarray(2) // drop the frame's own SOI
+  const out = new Uint8Array(template.length + entropy.length)
+  out.set(template, 0)
+  out.set(entropy, template.length)
+  return out
+}
+
 const MAX_W = 640
 
 let _diagCount = 0
@@ -110,15 +141,23 @@ function hex(bytes, n) {
   return Array.from(bytes.subarray(0, n)).map(b => b.toString(16).padStart(2, '0')).join(' ')
 }
 
-async function resizeJpegFrame(rawBytes) {
+async function resizeJpegFrame(rawBytes, headerTemplate = null) {
+  // Headerless frame: SOI immediately followed by entropy data (not a marker).
+  // Splice in the header template extracted from strf.
+  let input = rawBytes
+  let reconstructed = false
+  if (headerTemplate && rawBytes[0] === 0xFF && rawBytes[1] === 0xD8 && rawBytes[2] !== 0xFF) {
+    input = reconstructHeaderlessFrame(rawBytes, headerTemplate)
+    reconstructed = true
+  }
   const hadDHT = (() => {
-    for (let i = 2; i < rawBytes.length - 1; i++) {
-      if (rawBytes[i] === 0xFF && rawBytes[i + 1] === 0xC4) return true
-      if (rawBytes[i] === 0xFF && rawBytes[i + 1] === 0xDA) return false
+    for (let i = 2; i < input.length - 1; i++) {
+      if (input[i] === 0xFF && input[i + 1] === 0xC4) return true
+      if (input[i] === 0xFF && input[i + 1] === 0xDA) return false
     }
     return false
   })()
-  const bytes = ensureHuffmanTables(rawBytes)
+  const bytes = ensureHuffmanTables(input)
   try {
     const blob = new Blob([bytes], { type: 'image/jpeg' })
     let srcW, srcH, source
@@ -139,7 +178,7 @@ async function resizeJpegFrame(rawBytes) {
     }
 
     if (_diagCount < 3) {
-      console.log(`[AVI-diag] frame ${_diagCount}: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], hadDHT=${hadDHT}, decoded=${srcW}x${srcH}`)
+      console.log(`[AVI-diag] frame ${_diagCount}: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], reconstructed=${reconstructed}, hadDHT=${hadDHT}, decoded=${srcW}x${srcH}`)
       _diagCount++
     }
 
@@ -154,7 +193,7 @@ async function resizeJpegFrame(rawBytes) {
     return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
   } catch (err) {
     if (_diagCount < 3) {
-      console.warn(`[AVI-diag] frame ${_diagCount} DECODE FAILED: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], hadDHT=${hadDHT}, err=${err?.message || err}`)
+      console.warn(`[AVI-diag] frame ${_diagCount} DECODE FAILED: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], reconstructed=${reconstructed}, hadDHT=${hadDHT}, err=${err?.message || err}`)
       _diagCount++
     }
     return base64FromBytes(bytes)
@@ -244,9 +283,10 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   const totalFrames = readU32LE(view, avih.offset + 16)
   const fps = microSecPerFrame > 0 ? 1_000_000 / microSecPerFrame : 25
 
-  // Find first video stream (strl → strh)
+  // Find first video stream (strl → strh + strf)
   let strlOffset = hdrlOffset
   let codec = ''
+  let strfBytes = null
   while (strlOffset < hdrlEnd) {
     const cc = readFourCC(view, strlOffset)
     const sz = readU32LE(view, strlOffset + 4)
@@ -256,6 +296,8 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
         const fccType = readFourCC(view, strhResult.offset)
         if (fccType === 'vids') {
           codec = readFourCC(view, strhResult.offset + 4).trim().toUpperCase()
+          const strfResult = findChunk(view, strlOffset + 12, strlOffset + 8 + sz, 'strf')
+          if (strfResult) strfBytes = bytes.subarray(strfResult.offset, strfResult.offset + strfResult.size)
           break
         }
       }
@@ -263,7 +305,8 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     strlOffset += 8 + sz + (sz & 1)
   }
 
-  console.log(`[AVI-diag] RIFF/AVI: codec="${codec}", fps=${fps.toFixed(1)}, totalFrames=${totalFrames}`)
+  const headerTemplate = buildJpegHeaderFromStrf(strfBytes)
+  console.log(`[AVI-diag] RIFF/AVI: codec="${codec}", fps=${fps.toFixed(1)}, totalFrames=${totalFrames}, strf=${strfBytes?.length || 0}b, headerTemplate=${headerTemplate?.length || 0}b`)
 
   if (codec !== 'MJPG' && codec !== 'MJPEG' && codec !== '') {
     throw new Error(
@@ -308,7 +351,7 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     const idx = selectedIndices[s]
     const { offset, size } = frameOffsets[idx]
     const frameBytes = bytes.subarray(offset, offset + size)
-    const b64 = await resizeJpegFrame(frameBytes)
+    const b64 = await resizeJpegFrame(frameBytes, headerTemplate)
     const timeSeconds = idx / fps
     results.push({
       timeSeconds,
