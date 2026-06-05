@@ -62,8 +62,27 @@ CLASS_MAP = {
 CLASS_NAMES = list(CLASS_MAP.keys())
 CLASS_TO_ID = {name: i for i, name in enumerate(CLASS_NAMES)}
 
+MATERIAL_CLASSES = [
+    "mat_plast", "mat_betong", "mat_leire", "mat_stojejern",
+    "mat_stal", "mat_grp", "mat_asbest",
+]
+MATERIAL_MODEL_PATH = Path(__file__).parent / "best_material.pt"
+
 _model = None
+_material_model = None
+
 _training_state = {
+    "running": False,
+    "phase": "idle",
+    "epoch": 0,
+    "total_epochs": 0,
+    "started_at": None,
+    "finished_at": None,
+    "error": None,
+    "samples": 0,
+}
+
+_material_training_state = {
     "running": False,
     "phase": "idle",
     "epoch": 0,
@@ -89,6 +108,21 @@ def reload_model():
     global _model
     _model = None
     return get_model()
+
+
+def get_material_model():
+    global _material_model
+    if _material_model is None and MATERIAL_MODEL_PATH.exists():
+        from ultralytics import YOLO
+        _material_model = YOLO(str(MATERIAL_MODEL_PATH))
+        print(f"[YOLO] Loaded material model: {MATERIAL_MODEL_PATH}")
+    return _material_model
+
+
+def reload_material_model():
+    global _material_model
+    _material_model = None
+    return get_material_model()
 
 
 def estimate_klokke(x: float, y: float) -> str:
@@ -135,7 +169,9 @@ def health():
     return {
         "status": "ok",
         "model": "best.pt" if os.path.exists("best.pt") else "yolov8n.pt (placeholder)",
+        "material_model": "best_material.pt" if MATERIAL_MODEL_PATH.exists() else None,
         "training": _training_state,
+        "material_training": _material_training_state,
     }
 
 
@@ -231,7 +267,34 @@ def analyze(req: AnalyzeRequest):
                     "confidence": round(conf * 100), "status": "pending",
                 })
 
-    return {"findings": findings}
+    # Material classification per frame (requires trained best_material.pt)
+    material_per_frame = []
+    mat_model = get_material_model()
+    if mat_model:
+        from PIL import Image as PILImage
+        for frame in req.frames:
+            try:
+                img_bytes = base64.b64decode(frame.base64Jpeg)
+                img = PILImage.open(io.BytesIO(img_bytes)).convert("RGB")
+                cls_results = mat_model(img, verbose=False)
+                top1 = int(cls_results[0].probs.top1)
+                conf = float(cls_results[0].probs.top1conf)
+                mat_name = mat_model.names[top1] if conf >= 0.40 else None
+                material_per_frame.append({
+                    "frameTime": frame.timeSeconds,
+                    "distanceMeters": frame.distanceMeters,
+                    "material": mat_name,
+                    "confidence": round(conf * 100),
+                })
+            except Exception:
+                material_per_frame.append({
+                    "frameTime": frame.timeSeconds,
+                    "distanceMeters": frame.distanceMeters,
+                    "material": None,
+                    "confidence": 0,
+                })
+
+    return {"findings": findings, "materialPerFrame": material_per_frame}
 
 
 def _prepare_dataset(entries, root: Path):
@@ -374,6 +437,124 @@ def train(req: TrainRequest, background_tasks: BackgroundTasks):
 @app.get("/training-status")
 def training_status():
     return _training_state
+
+
+class MaterialDatasetEntry(BaseModel):
+    image_url: str
+    observation_type: str   # e.g. "mat_plast"
+
+
+class MaterialTrainRequest(BaseModel):
+    entries: List[MaterialDatasetEntry]
+    epochs: Optional[int] = 30
+
+
+def _prepare_material_dataset(entries, root: Path):
+    """Write YOLOv8 classification dataset: root/train/<class>/img.jpg"""
+    from PIL import Image
+    import random
+
+    by_class = {}
+    for e in entries:
+        if e.observation_type.startswith("mat_") and e.image_url.startswith("data:image"):
+            by_class.setdefault(e.observation_type, []).append(e)
+
+    total = 0
+    for cls_name, cls_entries in by_class.items():
+        random.shuffle(cls_entries)
+        split = max(1, int(len(cls_entries) * 0.8))
+        sets = [("train", cls_entries[:split]), ("val", cls_entries[split:] if len(cls_entries) > 1 else cls_entries[:1])]
+        for split_name, split_entries in sets:
+            out_dir = root / split_name / cls_name
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for i, e in enumerate(split_entries):
+                try:
+                    b64 = e.image_url.split(",", 1)[1]
+                    img_bytes = base64.b64decode(b64)
+                    img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+                    img.save(out_dir / f"img_{i:05d}.jpg", "JPEG", quality=85)
+                    if split_name == "train":
+                        total += 1
+                except Exception as ex:
+                    print(f"[material-train] Skipped {cls_name}/{i}: {ex}")
+    return total
+
+
+def _run_material_training(entries, epochs: int):
+    global _material_training_state
+    try:
+        _material_training_state.update({
+            "running": True, "phase": "preparing", "epoch": 0, "total_epochs": epochs,
+            "started_at": time.time(), "finished_at": None, "error": None,
+        })
+
+        root = Path("./material_training_run")
+        if root.exists(): shutil.rmtree(root)
+
+        count = _prepare_material_dataset(entries, root)
+        _material_training_state["samples"] = count
+        if count < 4:
+            raise RuntimeError(f"For lite data: {count} prøver (trenger minst 4)")
+
+        from ultralytics import YOLO
+
+        _material_training_state["phase"] = "training"
+
+        base = str(MATERIAL_MODEL_PATH) if MATERIAL_MODEL_PATH.exists() else "yolov8n-cls.pt"
+        model = YOLO(base)
+
+        def on_epoch_end(trainer):
+            _material_training_state["epoch"] = int(trainer.epoch) + 1
+
+        model.add_callback("on_train_epoch_end", on_epoch_end)
+
+        model.train(
+            data=str(root),
+            epochs=epochs, imgsz=224, batch=16,
+            project="./material_training_run", name="run",
+            exist_ok=True, verbose=False,
+        )
+
+        best_path = Path("./material_training_run/run/weights/best.pt")
+        if best_path.exists():
+            shutil.copy(best_path, str(MATERIAL_MODEL_PATH))
+            reload_material_model()
+
+        _material_training_state.update({"phase": "done", "running": False, "finished_at": time.time()})
+
+    except Exception as e:
+        _material_training_state.update({
+            "phase": "error", "running": False, "error": str(e), "finished_at": time.time(),
+        })
+
+
+@app.post("/train-material")
+def train_material(req: MaterialTrainRequest, background_tasks: BackgroundTasks):
+    if _material_training_state["running"]:
+        return {"status": "already_running", "state": _material_training_state}
+
+    epochs = max(10, min(req.epochs or 30, 200))
+    background_tasks.add_task(_run_material_training, req.entries, epochs)
+
+    return {
+        "status": "started",
+        "samples_received": len(req.entries),
+        "epochs": epochs,
+    }
+
+
+@app.get("/training-status-material")
+def training_status_material():
+    return _material_training_state
+
+
+@app.get("/export-material-classes")
+def export_material_classes():
+    mat_model = get_material_model()
+    if mat_model and hasattr(mat_model, 'names'):
+        return [{"id": name, "label": name.replace("mat_", "").replace("_", " ").title()}
+                for name in mat_model.names.values()]
+    return [{"id": c, "label": c.replace("mat_", "").replace("_", " ").title()} for c in MATERIAL_CLASSES]
 
 
 if __name__ == "__main__":

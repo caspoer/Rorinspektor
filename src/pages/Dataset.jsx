@@ -2,9 +2,9 @@ import { useState, useEffect, useRef } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSettings } from '../lib/storage.js'
-import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
+import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
-import { startTraining, getTrainingStatus } from '../lib/yolo.js'
+import { startTraining, getTrainingStatus, startMaterialTraining, getMaterialTrainingStatus } from '../lib/yolo.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
@@ -30,15 +30,23 @@ export default function Dataset() {
   const [showManualModal, setShowManualModal] = useState(false)
   const [manualForm, setManualForm] = useState(emptyAnnotation())
 
+  // Material annotation state (independent from defect annotations)
+  const [materialAnnotations, setMaterialAnnotations] = useState({})
+
   // YOLO training state
   const [trainStatus, setTrainStatus] = useState(null)
   const [trainMsg, setTrainMsg] = useState('')
+  const [matTrainStatus, setMatTrainStatus] = useState(null)
+  const [matTrainMsg, setMatTrainMsg] = useState('')
 
   useEffect(() => { setEntries(getDataset()) }, [])
 
   useEffect(() => {
     if (!getSettings().yoloServerUrl) return
-    const poll = async () => setTrainStatus(await getTrainingStatus())
+    const poll = async () => {
+      setTrainStatus(await getTrainingStatus())
+      setMatTrainStatus(await getMaterialTrainingStatus())
+    }
     poll()
     const id = setInterval(poll, 5000)
     return () => clearInterval(id)
@@ -51,6 +59,16 @@ export default function Dataset() {
       setTrainMsg(`✓ Trening startet (${result.samples_received} prøver, ${result.epochs} epoker)`)
     } catch (err) {
       setTrainMsg('✕ ' + err.message)
+    }
+  }
+
+  const handleTrainMaterial = async () => {
+    setMatTrainMsg('')
+    try {
+      const result = await startMaterialTraining(entries, 30)
+      setMatTrainMsg(`✓ Materialtrening startet (${result.samples_received} bilder, ${result.epochs} epoker)`)
+    } catch (err) {
+      setMatTrainMsg('✕ ' + err.message)
     }
   }
 
@@ -84,12 +102,35 @@ export default function Dataset() {
     reload()
   }
 
+  const saveMaterialFrame = (frameIdx, matId) => {
+    if (!matId) return
+    const frame = trainingFrames[frameIdx]
+    const mat = MATERIAL_KLASSER.find(m => m.id === matId)
+    saveToDataset({
+      image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
+      observation_type: matId,
+      kode: 'MAT',
+      label: mat?.label || matId,
+      description: `Materialklassifisering: ${mat?.label || matId}`,
+      severity: 0,
+      position: '',
+      confidence: 100,
+      rortype: '',
+      dimensjon: '',
+      source_file: trainingVideo?.name || '',
+      verified: true,
+    })
+    setSavedCount(c => c + 1)
+    reload()
+  }
+
   // Training video handlers
   const handleTrainingVideo = async (file) => {
     if (!file) return
     setTrainingVideo(file)
     setTrainingFrames([])
     setAnnotations({})
+    setMaterialAnnotations({})
     setSavedCount(0)
     setExtracting(true)
     setFrameProgress({ cur: 0, total: 0 })
@@ -210,10 +251,39 @@ export default function Dataset() {
                 background: trainStatus?.running ? T.border : 'linear-gradient(135deg,#7C3AED,#6D28D9)',
                 color: trainStatus?.running ? T.textMuted : '#fff',
                 fontSize: 14, fontWeight: 700, cursor: trainStatus?.running ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
-              {trainStatus?.running ? 'Trening pågår...' : `🚀 Tren YOLO med ${entries.length} prøver`}
+              {trainStatus?.running ? 'Trening pågår...' : `🚀 Tren YOLO med ${entries.filter(e => !e.observation_type?.startsWith('mat_')).length} prøver`}
             </button>
 
             {trainMsg && <div style={{ marginTop: 8, fontSize: 12, color: trainMsg.startsWith('✓') ? T.success : T.danger }}>{trainMsg}</div>}
+
+            {/* Material model training */}
+            <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.08em', marginBottom: 6 }}>MATERIALKLASSIFISERING</div>
+              <p style={{ fontSize: 12, color: T.textMuted, margin: '0 0 10px 0' }}>
+                Tren en separat modell som gjenkjenner rørmaterialet per bilde (plast, betong, støpejern …).
+                Brukes til å auto-detektere materialendringer (BCA) under analyse.
+              </p>
+              {matTrainStatus && matTrainStatus.phase !== 'idle' && (
+                <div style={{ background: matTrainStatus.phase === 'error' ? T.dangerLight : matTrainStatus.phase === 'done' ? T.successLight : T.accentLight, border: `1px solid ${matTrainStatus.phase === 'error' ? T.dangerBorder : matTrainStatus.phase === 'done' ? T.successBorder : T.accentBorder}`, borderRadius: 8, padding: '10px 12px', marginBottom: 10, fontSize: 12 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 2 }}>
+                    {matTrainStatus.phase === 'preparing' && '⏳ Forbereder materialdatasett...'}
+                    {matTrainStatus.phase === 'training' && `🤖 Trener materialmodell (epoke ${matTrainStatus.epoch}/${matTrainStatus.total_epochs})`}
+                    {matTrainStatus.phase === 'done' && '✓ Materialmodell ferdig — BCA-deteksjon aktiv'}
+                    {matTrainStatus.phase === 'error' && `✕ Feil: ${matTrainStatus.error}`}
+                  </div>
+                  {matTrainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{matTrainStatus.samples} bilder</div>}
+                </div>
+              )}
+              <button onClick={handleTrainMaterial}
+                disabled={matTrainStatus?.running}
+                style={{ width: '100%', padding: '11px', border: 'none', borderRadius: 10,
+                  background: matTrainStatus?.running ? T.border : 'linear-gradient(135deg,#0891B2,#0E7490)',
+                  color: matTrainStatus?.running ? T.textMuted : '#fff',
+                  fontSize: 13, fontWeight: 700, cursor: matTrainStatus?.running ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+                {matTrainStatus?.running ? 'Materialtrening pågår...' : `🔬 Tren materialmodell (${entries.filter(e => e.observation_type?.startsWith('mat_')).length} bilder)`}
+              </button>
+              {matTrainMsg && <div style={{ marginTop: 8, fontSize: 12, color: matTrainMsg.startsWith('✓') ? T.success : T.danger }}>{matTrainMsg}</div>}
+            </div>
           </div>
         )}
 
@@ -313,6 +383,27 @@ export default function Dataset() {
                                 </button>
                               </>
                             )}
+
+                            {/* Material classification section */}
+                            <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${T.borderLight}` }}>
+                              <div style={{ fontSize: 10, color: '#0891B2', fontWeight: 700, marginBottom: 5, letterSpacing: '0.06em' }}>RØRMATERIAL</div>
+                              <div style={{ display: 'flex', gap: 5 }}>
+                                <select value={materialAnnotations[i] || ''}
+                                  onChange={e => setMaterialAnnotations(prev => ({ ...prev, [i]: e.target.value || null }))}
+                                  style={{ flex: 1, padding: '6px 8px', background: T.input, border: `1px solid ${materialAnnotations[i] ? '#0891B2' : T.inputBorder}`, borderRadius: 6, color: materialAnnotations[i] ? '#0891B2' : T.textMuted, fontSize: 11, fontFamily: T.fontSans, cursor: 'pointer' }}>
+                                  <option value="">Velg material...</option>
+                                  {MATERIAL_KLASSER.map(m => (
+                                    <option key={m.id} value={m.id}>{m.label}</option>
+                                  ))}
+                                </select>
+                                {materialAnnotations[i] && (
+                                  <button onClick={() => saveMaterialFrame(i, materialAnnotations[i])}
+                                    style={{ padding: '6px 10px', border: 'none', borderRadius: 6, background: '#ECFEFF', color: '#0891B2', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans, whiteSpace: 'nowrap' }}>
+                                    💾
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </div>
                       )
@@ -368,16 +459,20 @@ export default function Dataset() {
 
         {/* ── FILTER ── */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
-          {types.map(t => (
-            <button key={t} onClick={() => setFilter(t)} style={{
-              padding: '6px 14px', borderRadius: 20, fontFamily: T.fontSans, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-              background: filter === t ? T.accent : T.card,
-              border: `1.5px solid ${filter === t ? T.accent : T.border}`,
-              color: filter === t ? '#fff' : T.textMuted,
-            }}>
-              {t === 'all' ? `Alle (${entries.length})` : `${t.toUpperCase()} (${entries.filter(e => e.observation_type === t).length})`}
-            </button>
-          ))}
+          {types.map(t => {
+            const matInfo = t.startsWith('mat_') ? MATERIAL_KLASSER.find(m => m.id === t) : null
+            const label = t === 'all' ? `Alle (${entries.length})` : matInfo ? `${matInfo.label} (${entries.filter(e => e.observation_type === t).length})` : `${t.toUpperCase()} (${entries.filter(e => e.observation_type === t).length})`
+            return (
+              <button key={t} onClick={() => setFilter(t)} style={{
+                padding: '6px 14px', borderRadius: 20, fontFamily: T.fontSans, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                background: filter === t ? T.accent : T.card,
+                border: `1.5px solid ${filter === t ? T.accent : T.border}`,
+                color: filter === t ? '#fff' : T.textMuted,
+              }}>
+                {label}
+              </button>
+            )
+          })}
         </div>
 
         {/* ── ENTRIES GRID ── */}
@@ -391,9 +486,12 @@ export default function Dataset() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
             {filtered.map((entry, i) => {
               const isNormal = entry.observation_type === 'normal'
-              const info = isNormal ? { ikon: '~', farge: '#059669' } : obsInfo(entry.observation_type)
+              const isMaterial = entry.observation_type?.startsWith('mat_')
+              const matInfo = isMaterial ? MATERIAL_KLASSER.find(m => m.id === entry.observation_type) : null
+              const info = isNormal ? { ikon: '~', farge: '#059669' } : isMaterial ? { ikon: '🔬', farge: '#0891B2' } : obsInfo(entry.observation_type)
+              const borderColor = isNormal ? '#059669' : isMaterial ? '#0891B2' : T.border
               return (
-                <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${isNormal ? '#059669' : T.border}`, borderLeft: isNormal ? '3px solid #059669' : undefined, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
+                <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${borderColor}`, borderLeft: (isNormal || isMaterial) ? `3px solid ${borderColor}` : undefined, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
                   {entry.image_url ? (
                     <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
                   ) : (
@@ -403,14 +501,14 @@ export default function Dataset() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <span style={{ fontSize: 14 }}>{info.ikon}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: isNormal ? '#059669' : T.textPrimary, fontFamily: T.font }}>{entry.kode || entry.label}</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: isNormal ? '#059669' : isMaterial ? '#0891B2' : T.textPrimary, fontFamily: T.font }}>{entry.kode || entry.label}</span>
                       </div>
                       <button onClick={() => handleDelete(entry.id)} style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 14, padding: 2 }}>✕</button>
                     </div>
                     <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {entry.description || entry.source_file || '—'}
                     </div>
-                    {!isNormal && (
+                    {!isNormal && !isMaterial && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
                         <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
@@ -418,6 +516,9 @@ export default function Dataset() {
                     )}
                     {isNormal && (
                       <div style={{ fontSize: 10, color: '#059669', fontWeight: 600 }}>Referansebilde for AI</div>
+                    )}
+                    {isMaterial && (
+                      <div style={{ fontSize: 10, color: '#0891B2', fontWeight: 600 }}>{matInfo?.label || entry.label}</div>
                     )}
                   </div>
                 </div>

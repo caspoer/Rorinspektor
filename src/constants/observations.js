@@ -97,3 +97,13 @@ export const RETNING_TYPER = ['Medstrøms', 'Motstrøms', 'FRA kum', 'TIL kum']
 export const KAMERA_TYPER = ['Push-kamera', 'Kamera på vogn', 'Roterende kamera', 'Zoom-kamera', 'Mini-kamera']
 
 export const TIL_STEDE_TYPER = ['Kunden', 'Ingen', 'Representant', 'Forsikringsselskap', 'Rørlegger']
+
+export const MATERIAL_KLASSER = [
+  { id: 'mat_plast',      label: 'Plast / PVC / PP / HDPE' },
+  { id: 'mat_betong',     label: 'Betong' },
+  { id: 'mat_leire',      label: 'Leire' },
+  { id: 'mat_stojejern',  label: 'Støpejern / Duktilt støpejern' },
+  { id: 'mat_stal',       label: 'Stål' },
+  { id: 'mat_grp',        label: 'GRP (glassfiber)' },
+  { id: 'mat_asbest',     label: 'Asbestsement' },
+]
