@@ -104,7 +104,20 @@ function ensureHuffmanTables(bytes) {
 
 const MAX_W = 640
 
+let _diagCount = 0
+
+function hex(bytes, n) {
+  return Array.from(bytes.subarray(0, n)).map(b => b.toString(16).padStart(2, '0')).join(' ')
+}
+
 async function resizeJpegFrame(rawBytes) {
+  const hadDHT = (() => {
+    for (let i = 2; i < rawBytes.length - 1; i++) {
+      if (rawBytes[i] === 0xFF && rawBytes[i + 1] === 0xC4) return true
+      if (rawBytes[i] === 0xFF && rawBytes[i + 1] === 0xDA) return false
+    }
+    return false
+  })()
   const bytes = ensureHuffmanTables(rawBytes)
   try {
     const blob = new Blob([bytes], { type: 'image/jpeg' })
@@ -125,6 +138,11 @@ async function resizeJpegFrame(rawBytes) {
       srcW = img.naturalWidth; srcH = img.naturalHeight; source = img
     }
 
+    if (_diagCount < 3) {
+      console.log(`[AVI-diag] frame ${_diagCount}: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], hadDHT=${hadDHT}, decoded=${srcW}x${srcH}`)
+      _diagCount++
+    }
+
     if (!srcW || !srcH) return base64FromBytes(bytes)
 
     const scale = Math.min(1, MAX_W / srcW)
@@ -134,7 +152,11 @@ async function resizeJpegFrame(rawBytes) {
     canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
     if (source.close) source.close()
     return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
-  } catch {
+  } catch (err) {
+    if (_diagCount < 3) {
+      console.warn(`[AVI-diag] frame ${_diagCount} DECODE FAILED: ${rawBytes.length}b, start=[${hex(rawBytes, 6)}], hadDHT=${hadDHT}, err=${err?.message || err}`)
+      _diagCount++
+    }
     return base64FromBytes(bytes)
   }
 }
@@ -179,12 +201,14 @@ async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
 }
 
 export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onProgress) {
+  _diagCount = 0
   const buffer = await file.arrayBuffer()
   const view = new DataView(buffer)
   const bytes = new Uint8Array(buffer)
 
   // If not RIFF, try raw MJPEG scan (some CCTV cameras write concatenated JPEG frames)
   if (readFourCC(view, 0) !== 'RIFF') {
+    console.log('[AVI-diag] No RIFF header — using raw MJPEG scan path')
     return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
   }
   if (readFourCC(view, 8) !== 'AVI ') throw new Error('Ikke en gyldig AVI-fil (mangler AVI-signatur)')
@@ -239,6 +263,8 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     strlOffset += 8 + sz + (sz & 1)
   }
 
+  console.log(`[AVI-diag] RIFF/AVI: codec="${codec}", fps=${fps.toFixed(1)}, totalFrames=${totalFrames}`)
+
   if (codec !== 'MJPG' && codec !== 'MJPEG' && codec !== '') {
     throw new Error(
       `AVI-filen bruker codec "${codec}" som ikke støttes i nettleseren. ` +
@@ -263,8 +289,11 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     scanPos += 8 + sz + (sz & 1)
   }
 
+  console.log(`[AVI-diag] movi: found ${frameOffsets.length} video chunks (00dc/00db)`)
+
   if (frameOffsets.length === 0) {
     // Try raw MJPEG scan as last resort
+    console.log('[AVI-diag] No video chunks — falling back to raw MJPEG scan')
     return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress)
   }
 
