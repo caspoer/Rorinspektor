@@ -289,6 +289,18 @@ async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
   const headerTemplate = headerless ? findHeaderTemplateInFile(bytes) : null
   console.log(`[AVI-diag] raw scan: ${frames.length} frames, headerless=${headerless}, headerTemplate=${headerTemplate?.length || 0}b`)
 
+  if (headerless && !headerTemplate) {
+    throw new Error(
+      'Denne videofilen er fra et DVR/kamera som lagrer bildedata i et proprietært format ' +
+      'uten JPEG-tabeller i filen — den kan ikke vises direkte i nettleseren.\n\n' +
+      'Løsning: Konverter filen til MP4 først (gratis):\n' +
+      '1. Last ned VLC (videolan.org)\n' +
+      '2. Media → Konverter/Lagre → legg til filen\n' +
+      '3. Velg profil "Video - H.264 + MP3 (MP4)" → Start\n' +
+      '4. Last opp MP4-filen i appen i stedet.'
+    )
+  }
+
   // assume 25 fps for framerate estimation when no header info
   const fps = 25
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
