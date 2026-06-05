@@ -133,6 +133,66 @@ function reconstructHeaderlessFrame(frameBytes, template) {
   return out
 }
 
+// Walk a JPEG header from `start` (which must point at FF D8 followed by a
+// marker) up to and including the SOS segment. Returns SOI..SOS or null.
+function walkHeaderToSos(bytes, start) {
+  let p = start + 2
+  let guard = 0
+  while (p + 3 < bytes.length && guard++ < 60) {
+    if (bytes[p] !== 0xFF) return null
+    const marker = bytes[p + 1]
+    if (marker === 0xDA) {
+      const len = (bytes[p + 2] << 8) | bytes[p + 3]
+      return bytes.subarray(start, Math.min(p + 2 + len, bytes.length))
+    }
+    if (marker === 0xD9) return null
+    if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { p += 2; continue }
+    const len = (bytes[p + 2] << 8) | bytes[p + 3]
+    if (len < 2) return null
+    p += 2 + len
+  }
+  return null
+}
+
+// Some proprietary DVR "AVI" files have no RIFF structure and store headerless
+// MJPEG frames (SOI + entropy + EOI). The JPEG header tables live somewhere
+// else in the file. Scan the whole file for a usable SOI..SOS header template.
+function findHeaderTemplateInFile(bytes) {
+  // Strategy 1: a complete JPEG anywhere — SOI immediately followed by a marker.
+  for (let i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8 && bytes[i + 2] === 0xFF) {
+      const tpl = walkHeaderToSos(bytes, i)
+      if (tpl && tpl.length > 4) return tpl
+    }
+  }
+  // Strategy 2: a naked table block (DQT) not wrapped in SOI — wrap it ourselves.
+  for (let i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] === 0xFF && bytes[i + 1] === 0xDB) {
+      // walk segments from the DQT until SOS
+      let p = i
+      let guard = 0
+      while (p + 3 < bytes.length && guard++ < 60) {
+        if (bytes[p] !== 0xFF) break
+        const marker = bytes[p + 1]
+        if (marker === 0xDA) {
+          const len = (bytes[p + 2] << 8) | bytes[p + 3]
+          const block = bytes.subarray(i, Math.min(p + 2 + len, bytes.length))
+          const out = new Uint8Array(2 + block.length)
+          out[0] = 0xFF; out[1] = 0xD8 // prepend SOI
+          out.set(block, 2)
+          return out
+        }
+        if (marker === 0xD9) break
+        if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { p += 2; continue }
+        const len = (bytes[p + 2] << 8) | bytes[p + 3]
+        if (len < 2) break
+        p += 2 + len
+      }
+    }
+  }
+  return null
+}
+
 const MAX_W = 640
 
 let _diagCount = 0
@@ -221,13 +281,21 @@ async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress) {
     }
   }
   if (frames.length === 0) throw new Error('Fant ingen JPEG-frames i filen. Filen kan være skadet eller i et format som ikke støttes.')
+
+  // Detect headerless frames (SOI immediately followed by entropy, not a marker)
+  // and find a JPEG header template elsewhere in the file to reconstruct them.
+  const firstStart = frames[0].start
+  const headerless = bytes[firstStart] === 0xFF && bytes[firstStart + 1] === 0xD8 && bytes[firstStart + 2] !== 0xFF
+  const headerTemplate = headerless ? findHeaderTemplateInFile(bytes) : null
+  console.log(`[AVI-diag] raw scan: ${frames.length} frames, headerless=${headerless}, headerTemplate=${headerTemplate?.length || 0}b`)
+
   // assume 25 fps for framerate estimation when no header info
   const fps = 25
   const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
   const results = []
   for (let s = 0; s < frames.length; s += intervalFrames) {
     const { start, end } = frames[s]
-    const b64 = await resizeJpegFrame(bytes.subarray(start, end))
+    const b64 = await resizeJpegFrame(bytes.subarray(start, end), headerTemplate)
     const timeSeconds = s / fps
     results.push({
       timeSeconds,
