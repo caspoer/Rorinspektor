@@ -1,10 +1,24 @@
 import { extractFramesFromAvi } from './aviParser.js'
+import { extractFramesViaServer } from './yolo.js'
+import { getSettings } from './storage.js'
 
 export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
   const name = videoFile.name.toLowerCase()
   const type = videoFile.type.toLowerCase()
   const isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
-  if (isAvi) return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+  if (isAvi) {
+    // AVI (esp. proprietary DVR MJPEG) is unreliable in-browser. If a YOLO
+    // server is configured, let it decode with OpenCV/ffmpeg — far more robust.
+    const serverUrl = (getSettings().yoloServerUrl || '').trim()
+    if (serverUrl) {
+      try {
+        return await extractFramesViaServer(videoFile, intervalSeconds, hastighet, onProgress)
+      } catch (err) {
+        console.warn('[frames] Server-uttrekk feilet, faller tilbake til nettleser-parser:', err)
+      }
+    }
+    return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+  }
 
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(videoFile)

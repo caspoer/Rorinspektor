@@ -73,6 +73,30 @@ export async function startTraining(datasetEntries, epochs = 50) {
   return res.json()
 }
 
+// Decode a video on the server (OpenCV/ffmpeg) — handles proprietary DVR
+// MJPEG-AVI that browsers cannot decode. Returns frames as standard JPEGs.
+export async function extractFramesViaServer(file, intervalSeconds, hastighet, onProgress) {
+  const url = getServerUrl()
+  if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')
+
+  if (onProgress) onProgress(0, 1) // indeterminate — server does the work in one pass
+
+  const form = new FormData()
+  form.append('file', file)
+  form.append('interval_seconds', String(intervalSeconds))
+  form.append('hastighet', String(hastighet))
+
+  const res = await fetch(`${url}/extract-frames`, { method: 'POST', body: form })
+  if (!res.ok) {
+    throw new Error(`Server kunne ikke trekke ut frames (${res.status}). Sjekk at serveren kjører.`)
+  }
+  const data = await res.json()
+  if (data.error) throw new Error(data.error)
+
+  if (onProgress) onProgress(1, 1)
+  return data.frames || []
+}
+
 export async function getTrainingStatus() {
   const url = getServerUrl()
   if (!url) return null

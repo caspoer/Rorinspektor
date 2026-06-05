@@ -4,12 +4,13 @@ import math
 import base64
 import json
 import shutil
+import tempfile
 import threading
 import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -134,6 +135,61 @@ def health():
         "model": "best.pt" if os.path.exists("best.pt") else "yolov8n.pt (placeholder)",
         "training": _training_state,
     }
+
+
+@app.post("/extract-frames")
+async def extract_frames_endpoint(
+    file: UploadFile = File(...),
+    interval_seconds: float = Form(3.0),
+    hastighet: float = Form(0.1),
+    max_width: int = Form(640),
+):
+    """Decode any video (incl. proprietary DVR MJPEG-AVI) with OpenCV/ffmpeg
+    and return sampled frames re-encoded as standard JPEGs the browser can show."""
+    import cv2
+
+    suffix = os.path.splitext(file.filename or "")[1] or ".avi"
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+    try:
+        tmp.write(await file.read())
+        tmp.close()
+
+        cap = cv2.VideoCapture(tmp.name)
+        if not cap.isOpened():
+            return {"error": "Kunne ikke åpne videofilen på serveren.", "frames": []}
+
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25
+        if fps <= 0 or fps > 240:
+            fps = 25
+        step = max(1, int(round(interval_seconds * fps)))
+
+        frames = []
+        idx = 0
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            if idx % step == 0:
+                h, w = frame.shape[:2]
+                scale = min(1.0, max_width / w) if w else 1.0
+                if scale < 1.0:
+                    frame = cv2.resize(frame, (int(w * scale), int(h * scale)))
+                ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
+                if ok:
+                    t = idx / fps
+                    frames.append({
+                        "timeSeconds": round(t, 2),
+                        "distanceMeters": round(t * hastighet, 2),
+                        "base64Jpeg": base64.b64encode(buf).decode("ascii"),
+                    })
+            idx += 1
+        cap.release()
+        return {"frames": frames, "fps": fps, "total_frames": idx}
+    finally:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
 
 
 @app.post("/analyze")
