@@ -285,10 +285,29 @@ export default function Dataset() {
                                 </button>
                               ))}
                             </div>
-                            <button onClick={() => saveFrame(i)}
-                              style={{ width: '100%', padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                              + Legg til i datasett
-                            </button>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <button onClick={() => saveFrame(i)}
+                                style={{ flex: 2, padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                                + Avvik
+                              </button>
+                              <button onClick={() => {
+                                const frame = trainingFrames[i]
+                                saveToDataset({
+                                  image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
+                                  observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
+                                  description: 'Referansebilde — normalt rør uten avvik',
+                                  severity: 0, position: '', confidence: 100,
+                                  rortype: '', dimensjon: '',
+                                  source_file: trainingVideo?.name || '',
+                                  verified: true,
+                                })
+                                setSavedCount(c => c + 1)
+                                reload()
+                              }}
+                                style={{ flex: 1, padding: '8px', border: '1.5px solid #059669', borderRadius: 8, background: '#ECFDF5', color: '#059669', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                                ~ OK
+                              </button>
+                            </div>
                           </div>
                         </div>
                       )
@@ -366,9 +385,10 @@ export default function Dataset() {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
             {filtered.map((entry, i) => {
-              const info = obsInfo(entry.observation_type)
+              const isNormal = entry.observation_type === 'normal'
+              const info = isNormal ? { ikon: '~', farge: '#059669' } : obsInfo(entry.observation_type)
               return (
-                <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
+                <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${isNormal ? '#059669' : T.border}`, borderLeft: isNormal ? '3px solid #059669' : undefined, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
                   {entry.image_url ? (
                     <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
                   ) : (
@@ -378,17 +398,22 @@ export default function Dataset() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <span style={{ fontSize: 14 }}>{info.ikon}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: T.textPrimary, fontFamily: T.font }}>{entry.kode || entry.label}</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: isNormal ? '#059669' : T.textPrimary, fontFamily: T.font }}>{entry.kode || entry.label}</span>
                       </div>
                       <button onClick={() => handleDelete(entry.id)} style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 14, padding: 2 }}>✕</button>
                     </div>
                     <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {entry.description || entry.source_file || '—'}
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
-                      <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
-                    </div>
+                    {!isNormal && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
+                        <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
+                      </div>
+                    )}
+                    {isNormal && (
+                      <div style={{ fontSize: 10, color: '#059669', fontWeight: 600 }}>Referansebilde for AI</div>
+                    )}
                   </div>
                 </div>
               )

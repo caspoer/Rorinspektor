@@ -102,7 +102,7 @@ async function geminiRequest(key, body, retries = 4) {
 // Delay between batches to stay within RPM limits (free tier: 15 req/min)
 const INTER_BATCH_DELAY = 4500 // ~13 req/min with 5-frame batches
 
-export async function analyzeFrames(frames, jobInfo, onProgress) {
+export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = []) {
   const key = getGeminiKey()
   if (!key) throw new Error('Gemini API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Google Gemini API-nøkkel')
 
@@ -118,6 +118,13 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     if (onProgress) onProgress(b + 1, batches.length)
 
     const parts = []
+    if (normalFrames.length > 0) {
+      parts.push({ text: `REFERANSEBILDER — normalt rør uten avvik (${normalFrames.length} stk). Bruk disse til å forstå hva normalt ser ut i dette rørsystemet:` })
+      for (const b64 of normalFrames) {
+        parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } })
+      }
+      parts.push({ text: '--- FRAMES TIL ANALYSE:' })
+    }
     for (const frame of batch) {
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: frame.base64Jpeg } })
       parts.push({ text: `Frame ved ${frame.timeSeconds.toFixed(1)}s / ${frame.distanceMeters}m fra start` })

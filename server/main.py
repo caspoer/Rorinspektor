@@ -190,12 +190,14 @@ def _prepare_dataset(entries, root: Path):
         d.mkdir(parents=True, exist_ok=True)
 
     valid = []
+    background = []
     for e in entries:
         if not e.image_url or not e.image_url.startswith("data:image"):
             continue
-        if e.observation_type not in CLASS_TO_ID:
-            continue
-        valid.append(e)
+        if e.observation_type == "normal":
+            background.append(e)
+        elif e.observation_type in CLASS_TO_ID:
+            valid.append(e)
 
     if not valid:
         return 0
@@ -205,7 +207,7 @@ def _prepare_dataset(entries, root: Path):
     train_set = valid[:split]
     val_set = valid[split:] if len(valid) > 1 else valid[:1]
 
-    def write_pair(entries_list, img_dir, lbl_dir):
+    def write_pair(entries_list, img_dir, lbl_dir, bg_list=None, bg_offset=0):
         for i, e in enumerate(entries_list):
             try:
                 b64 = e.image_url.split(",", 1)[1]
@@ -214,14 +216,27 @@ def _prepare_dataset(entries, root: Path):
                 img_path = img_dir / f"img_{i:05d}.jpg"
                 img.save(img_path, "JPEG", quality=85)
                 cls_id = CLASS_TO_ID[e.observation_type]
-                # Use whole-image bounding box since app doesn't store bbox yet
                 lbl_path = lbl_dir / f"img_{i:05d}.txt"
                 lbl_path.write_text(f"{cls_id} 0.5 0.5 0.9 0.9\n")
             except Exception as ex:
                 print(f"[train] Skipped entry {i}: {ex}")
+        # Write background (normal) images with empty labels
+        if bg_list:
+            for j, e in enumerate(bg_list):
+                try:
+                    b64 = e.image_url.split(",", 1)[1]
+                    img_bytes = base64.b64decode(b64)
+                    img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+                    img_path = img_dir / f"bg_{bg_offset + j:05d}.jpg"
+                    img.save(img_path, "JPEG", quality=85)
+                    lbl_path = lbl_dir / f"bg_{bg_offset + j:05d}.txt"
+                    lbl_path.write_text("")  # empty = background, no annotations
+                except Exception as ex:
+                    print(f"[train] Skipped background {j}: {ex}")
 
-    write_pair(train_set, images_train, labels_train)
-    write_pair(val_set, images_val, labels_val)
+    bg_split = max(1, int(len(background) * 0.8)) if background else 0
+    write_pair(train_set, images_train, labels_train, background[:bg_split], 0)
+    write_pair(val_set, images_val, labels_val, background[bg_split:], 0)
 
     yaml = root / "data.yaml"
     yaml.write_text(

@@ -3,7 +3,7 @@ import { getApiKey } from './storage.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
-export async function analyzeFrames(frames, jobInfo, onProgress) {
+export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = []) {
   const API_KEY = getApiKey()
   if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
 
@@ -19,6 +19,15 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     if (onProgress) onProgress(b + 1, batches.length)
 
     const content = []
+
+    if (normalFrames.length > 0) {
+      content.push({ type: 'text', text: `REFERANSEBILDER — normalt rør uten avvik (${normalFrames.length} stk). Bruk disse til å forstå hva normalt ser ut i dette rørsystemet:` })
+      for (const b64 of normalFrames) {
+        content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } })
+      }
+      content.push({ type: 'text', text: '--- FRAMES TIL ANALYSE:' })
+    }
+
     for (const frame of batch) {
       content.push({
         type: 'image',
@@ -53,7 +62,7 @@ Svar KUN med gyldig JSON-array, ingen annen tekst:
 ]
 
 Regler:
-- frameIndex er 0-basert for dette batch
+- frameIndex er 0-basert for dette batch (ikke tell med referansebildene)
 - grad er 1-5 (1=meget liten, 5=kritisk)
 - klokke er klokkestilling (12, 1-11) — angi alltid eksakt posisjon
 - For stikkledninger (LCA, LCB, LCD): sett klokke til faktisk tilkoblingsposisjon (typisk "3", "9" eller "12")

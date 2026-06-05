@@ -1,4 +1,4 @@
-import { getSettings } from './storage.js'
+import { getSettings, getNormalFrames } from './storage.js'
 import { analyzeFrames as analyzeFramesClaude, generateReport as generateReportClaude } from './anthropic.js'
 import { analyzeFrames as analyzeFramesGemini, generateReport as generateReportGemini } from './gemini.js'
 import { analyzeFrames as analyzeFramesYolo } from './yolo.js'
@@ -9,9 +9,10 @@ function provider() {
 
 export function analyzeFrames(frames, jobInfo, onProgress) {
   const p = provider()
+  const normalFrames = getNormalFrames(3)
   if (p === 'yolo') return analyzeFramesYolo(frames, jobInfo, onProgress)
-  if (p === 'gemini') return analyzeFramesGemini(frames, jobInfo, onProgress)
-  return analyzeFramesClaude(frames, jobInfo, onProgress)
+  if (p === 'gemini') return analyzeFramesGemini(frames, jobInfo, onProgress, normalFrames)
+  return analyzeFramesClaude(frames, jobInfo, onProgress, normalFrames)
 }
 
 export function generateReport(job, confirmedObs) {

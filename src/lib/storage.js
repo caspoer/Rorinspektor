@@ -141,3 +141,10 @@ export function deleteFromDataset(id) {
   const dataset = getDataset().filter(o => o.id !== id)
   localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
 }
+
+export function getNormalFrames(limit = 3) {
+  return getDataset()
+    .filter(e => e.observation_type === 'normal' && e.image_url?.startsWith('data:image'))
+    .slice(0, limit)
+    .map(e => e.image_url.split(',')[1])
+}

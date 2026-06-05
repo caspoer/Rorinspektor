@@ -60,9 +60,20 @@ export default function Review() {
     else setDone(true)
   }, [idx, findings.length])
 
+  const markNormal = useCallback(() => {
+    setFindings(prev => {
+      const next = [...prev]
+      next[idx] = { ...next[idx], status: 'normal' }
+      return next
+    })
+    if (idx < findings.length - 1) setIdx(i => i + 1)
+    else setDone(true)
+  }, [idx, findings.length])
+
   useEffect(() => {
     if (!done || findings.length === 0) return
     const confirmed = findings.filter(f => f.status === 'confirmed')
+    const normalOnes = findings.filter(f => f.status === 'normal')
 
     if (seg && segId) {
       saveSegment(actualJobId, { ...seg, obs: confirmed })
@@ -80,6 +91,20 @@ export default function Review() {
       source_file: seg ? seg.navn : job?.ledId,
       verified: true,
     }))
+
+    normalOnes.forEach(f => {
+      if (f.frameBase64) saveToDataset({
+        image_url: `data:image/jpeg;base64,${f.frameBase64}`,
+        observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
+        description: 'Referansebilde — normalt rør uten avvik',
+        severity: 0, position: '', confidence: 100,
+        rortype: seg ? seg.material : job?.rortype,
+        dimensjon: seg ? seg.dim : job?.dim,
+        source_file: seg ? seg.navn : job?.ledId,
+        verified: true,
+      })
+    })
+
     sessionStorage.removeItem(findingsKey)
     navigate(reportPath)
   }, [done])
@@ -89,12 +114,13 @@ export default function Review() {
       if (findings.length === 0) return
       if (e.key === 'Enter') confirm()
       else if (e.key === 'Backspace' || e.key === 'Delete') reject()
+      else if (e.key === 'n' || e.key === 'N') markNormal()
       else if (e.key === 'ArrowLeft' && idx > 0) setIdx(i => i - 1)
       else if (e.key === 'ArrowRight' && idx < findings.length - 1) setIdx(i => i + 1)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [confirm, reject, idx, findings.length])
+  }, [confirm, reject, markNormal, idx, findings.length])
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
@@ -201,15 +227,18 @@ export default function Review() {
         )}
 
         <div style={{ fontSize: 11, color: T.textMuted, textAlign: 'center', marginBottom: 12 }}>
-          Enter = bekreft · Backspace = avvis · ← → = naviger
+          Enter = bekreft · N = normalt · Backspace = avvis · ← → = naviger
         </div>
       </div>
 
-      <div style={{ position: 'fixed', bottom: 64, left: 0, right: 0, background: T.card, borderTop: `1px solid ${T.border}`, padding: '12px 16px', display: 'flex', gap: 10 }}>
-        <button onClick={reject} style={{ flex: 1, padding: '18px', border: `2px solid ${T.danger}`, borderRadius: 12, background: T.dangerLight, color: T.danger, fontSize: 16, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+      <div style={{ position: 'fixed', bottom: 64, left: 0, right: 0, background: T.card, borderTop: `1px solid ${T.border}`, padding: '12px 16px', display: 'flex', gap: 8 }}>
+        <button onClick={reject} style={{ flex: 1, padding: '16px 8px', border: `2px solid ${T.danger}`, borderRadius: 12, background: T.dangerLight, color: T.danger, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
           ✕ Avvis
         </button>
-        <button onClick={confirm} style={{ flex: 2, padding: '18px', border: 'none', borderRadius: 12, background: 'linear-gradient(135deg, #065F46, #059669)', color: '#fff', fontSize: 16, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+        <button onClick={markNormal} style={{ flex: 1, padding: '16px 8px', border: '2px solid #059669', borderRadius: 12, background: '#ECFDF5', color: '#059669', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+          ~ Normalt
+        </button>
+        <button onClick={confirm} style={{ flex: 2, padding: '16px 8px', border: 'none', borderRadius: 12, background: 'linear-gradient(135deg, #065F46, #059669)', color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
           ✓ Bekreft
         </button>
       </div>
