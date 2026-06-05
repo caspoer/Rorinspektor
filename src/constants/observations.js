@@ -44,6 +44,10 @@ export const OBSERVATIONS = [
   // ── Vann og infiltrasjon ───────────────────────────────────────────────────
   { id: 'innfiltrasjon',   kode: 'IAA', navn: 'Innfiltrasjon/lekkasje',   ikon: '💧', farge: '#3B82F6' },
   { id: 'vannlinje',       kode: 'VAA', navn: 'Vannlinje/oppstuvning',    ikon: '🌊', farge: '#0EA5E9' },
+
+  // ── Retnings- og materialendring ───────────────────────────────────────────
+  { id: 'retningsendring', kode: 'BDB', navn: 'Retningsendring',          ikon: '↪️',  farge: '#0D9488' },
+  { id: 'materialendring', kode: 'BCA', navn: 'Materialendring',          ikon: '🔁', farge: '#0891B2' },
 ]
 
 export const SEVERITY = [

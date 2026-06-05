@@ -55,6 +55,8 @@ CLASS_MAP = {
     "stikkl_skadet":    ("LCD", "Stikkledning (skadet)"),
     "innfiltrasjon":    ("IAA", "Innfiltrasjon/lekkasje"),
     "vannlinje":        ("VAA", "Vannlinje/oppstuvning"),
+    "retningsendring":  ("BDB", "Retningsendring"),
+    "materialendring":  ("BCA", "Materialendring"),
 }
 
 CLASS_NAMES = list(CLASS_MAP.keys())

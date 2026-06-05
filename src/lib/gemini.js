@@ -27,7 +27,7 @@ Regler:
 - frameIndex er 0-basert for dette batch
 - grad er 1-5 (1=meget liten, 5=kritisk)
 - klokke er klokkestilling (12, 1-11) — angi alltid eksakt posisjon
-- For stikkledninger (LCA, LCB, LCD): sett klokke til faktisk tilkoblingsposisjon (typisk "3", "9" eller "12")
+- For stikkledninger (LCA, LCB, LCD) og retningsendring (BDB): sett klokke til faktisk posisjon/retning (typisk "3", "9" eller "12")
 - Returner [] hvis ingen avvik
 - Maks 3 avvik per frame
 - confidence er 0-100`
