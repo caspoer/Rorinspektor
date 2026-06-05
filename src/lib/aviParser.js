@@ -35,21 +35,31 @@ const MAX_W = 640
 async function resizeJpegFrame(bytes) {
   try {
     const blob = new Blob([bytes], { type: 'image/jpeg' })
-    const url = URL.createObjectURL(blob)
-    const img = await new Promise((res, rej) => {
-      const i = new Image()
-      i.onload = () => res(i)
-      i.onerror = rej
-      i.src = url
-    })
-    URL.revokeObjectURL(url)
-    const scale = Math.min(1, MAX_W / img.naturalWidth)
-    const w = Math.round(img.naturalWidth * scale)
-    const h = Math.round(img.naturalHeight * scale)
+    let srcW, srcH, source
+
+    if (typeof createImageBitmap !== 'undefined') {
+      const bmp = await createImageBitmap(blob)
+      srcW = bmp.width; srcH = bmp.height; source = bmp
+    } else {
+      const url = URL.createObjectURL(blob)
+      const img = await new Promise((res, rej) => {
+        const i = new Image()
+        i.onload = () => res(i)
+        i.onerror = rej
+        i.src = url
+      })
+      URL.revokeObjectURL(url)
+      srcW = img.naturalWidth; srcH = img.naturalHeight; source = img
+    }
+
+    if (!srcW || !srcH) return base64FromBytes(bytes)
+
+    const scale = Math.min(1, MAX_W / srcW)
     const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+    canvas.width = Math.round(srcW * scale)
+    canvas.height = Math.round(srcH * scale)
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
+    if (source.close) source.close()
     return canvas.toDataURL('image/jpeg', 0.72).split(',')[1]
   } catch {
     return base64FromBytes(bytes)
