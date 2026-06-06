@@ -152,11 +152,19 @@ class AnalyzeRequest(BaseModel):
     material: Optional[str] = "Plast"
 
 
+class BBox(BaseModel):
+    cx: float
+    cy: float
+    w: float
+    h: float
+
+
 class DatasetEntry(BaseModel):
     image_url: str          # data:image/jpeg;base64,...
     observation_type: str   # class name e.g. "sprekk_lang"
     kode: Optional[str] = None
     severity: Optional[int] = 3
+    bbox: Optional[BBox] = None   # normalisert avgrensningsboks (YOLO-format)
 
 
 class TrainRequest(BaseModel):
@@ -337,8 +345,16 @@ def _prepare_dataset(entries, root: Path):
                 img_path = img_dir / f"img_{i:05d}.jpg"
                 img.save(img_path, "JPEG", quality=85)
                 cls_id = CLASS_TO_ID[e.observation_type]
+                # Bruk brukerens avgrensningsboks hvis den finnes, ellers hele bildet
+                if e.bbox:
+                    cx = min(max(e.bbox.cx, 0.0), 1.0)
+                    cy = min(max(e.bbox.cy, 0.0), 1.0)
+                    bw = min(max(e.bbox.w, 0.0), 1.0)
+                    bh = min(max(e.bbox.h, 0.0), 1.0)
+                else:
+                    cx, cy, bw, bh = 0.5, 0.5, 0.9, 0.9
                 lbl_path = lbl_dir / f"img_{i:05d}.txt"
-                lbl_path.write_text(f"{cls_id} 0.5 0.5 0.9 0.9\n")
+                lbl_path.write_text(f"{cls_id} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n")
             except Exception as ex:
                 print(f"[train] Skipped entry {i}: {ex}")
         # Write background (normal) images with empty labels

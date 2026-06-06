@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import BBoxDrawer from '../components/BBoxDrawer.jsx'
 import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSettings } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
@@ -58,6 +59,9 @@ export default function Dataset() {
 
   // Per-frame dismiss state
   const [dismissed, setDismissed] = useState({})
+
+  // Bounding-box editor state — { mode, idx|id, src, label, initialBox }
+  const [bboxEditor, setBboxEditor] = useState(null)
 
   // Bulk image import state
   const imageRef = useRef()
@@ -255,6 +259,7 @@ export default function Dataset() {
       description: isNormal ? 'Referansebilde — normalt rør uten avvik' : (ann.merknad || ''),
       severity: isNormal ? 0 : ann.grad,
       position: isNormal ? '' : `kl. ${ann.klokke}`,
+      bbox: isNormal ? null : (ann.bbox || null),
       confidence: 100,
       rortype: '',
       dimensjon: '',
@@ -262,6 +267,13 @@ export default function Dataset() {
       verified: true,
     })
     setSavedCount(c => c + 1)
+    await reload()
+  }
+
+  // Lagre/oppdatere boks på en eksisterende datasett-oppføring
+  const saveEntryBbox = async (entry, bbox) => {
+    await saveToDataset({ ...entry, bbox: bbox || null })
+    setBboxEditor(null)
     await reload()
   }
 
@@ -528,6 +540,16 @@ export default function Dataset() {
                                     </button>
                                   ))}
                                 </div>
+                                <button
+                                  onClick={() => setBboxEditor({
+                                    mode: 'frame', idx: i,
+                                    src: `data:image/jpeg;base64,${frame.base64Jpeg}`,
+                                    label: obs?.navn || ann.type,
+                                    initialBox: ann.bbox || null,
+                                  })}
+                                  style={{ width: '100%', padding: '7px', marginBottom: 6, border: `1px dashed ${ann.bbox ? '#EF4444' : T.border}`, borderRadius: 8, background: ann.bbox ? '#FEF2F2' : T.input, color: ann.bbox ? '#EF4444' : T.textMuted, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                                  {ann.bbox ? '✓ Område markert — endre' : '✏️ Marker område (valgfritt)'}
+                                </button>
                                 <button onClick={() => saveFrame(i)}
                                   style={{ width: '100%', padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
                                   + Lagre som avvik
@@ -644,7 +666,14 @@ export default function Dataset() {
               return (
                 <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${borderColor}`, borderLeft: (isNormal || isMaterial) ? `3px solid ${borderColor}` : undefined, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
                   {entry.image_url ? (
-                    <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
+                    <div style={{ position: 'relative' }}>
+                      <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }} />
+                      {entry.bbox && (
+                        <div style={{ position: 'absolute', border: '2px solid #EF4444', boxSizing: 'border-box', pointerEvents: 'none',
+                          left: `${(entry.bbox.cx - entry.bbox.w / 2) * 100}%`, top: `${(entry.bbox.cy - entry.bbox.h / 2) * 100}%`,
+                          width: `${entry.bbox.w * 100}%`, height: `${entry.bbox.h * 100}%` }} />
+                      )}
+                    </div>
                   ) : (
                     <div style={{ height: 80, background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: T.textMuted }}>📷</div>
                   )}
@@ -660,10 +689,19 @@ export default function Dataset() {
                       {entry.description || entry.source_file || '—'}
                     </div>
                     {!isNormal && !isMaterial && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
-                        <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
-                      </div>
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
+                          <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
+                        </div>
+                        {entry.image_url && (
+                          <button
+                            onClick={() => setBboxEditor({ mode: 'entry', id: entry.id, entry, src: entry.image_url, label: entry.label, initialBox: entry.bbox || null })}
+                            style={{ width: '100%', marginTop: 6, padding: '5px', border: `1px dashed ${entry.bbox ? '#EF4444' : T.border}`, borderRadius: 6, background: entry.bbox ? '#FEF2F2' : T.input, color: entry.bbox ? '#EF4444' : T.textMuted, fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                            {entry.bbox ? '✓ Boks — endre' : '✏️ Marker område'}
+                          </button>
+                        )}
+                      </>
                     )}
                     {isNormal && (
                       <div style={{ fontSize: 10, color: '#059669', fontWeight: 600 }}>Referansebilde for AI</div>
@@ -769,6 +807,24 @@ export default function Dataset() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* ── BOUNDING-BOX TEGNER ── */}
+      {bboxEditor && (
+        <BBoxDrawer
+          imageSrc={bboxEditor.src}
+          label={bboxEditor.label}
+          initialBox={bboxEditor.initialBox}
+          onCancel={() => setBboxEditor(null)}
+          onSave={(box) => {
+            if (bboxEditor.mode === 'frame') {
+              updateAnnotation(bboxEditor.idx, 'bbox', box)
+              setBboxEditor(null)
+            } else {
+              saveEntryBbox(bboxEditor.entry, box)
+            }
+          }}
+        />
       )}
 
       <BottomNav />

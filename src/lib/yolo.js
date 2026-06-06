@@ -80,6 +80,7 @@ export async function startTraining(datasetEntries, epochs = 50) {
       observation_type: e.observation_type,
       kode: e.kode,
       severity: e.severity,
+      bbox: e.bbox || null,
     }))
 
   if (entries.length < 4) {
