@@ -1,6 +1,85 @@
 const JOBS_KEY = 'ri_jobs'
-const DATASET_KEY = 'ri_dataset'
 const SETTINGS_KEY = 'ri_settings'
+
+// ── IndexedDB for treningsdatasett ─────────────────────────────────────────
+// localStorage (~5-10 MB) kan ikke holde hundrevis av base64-bilder.
+// IndexedDB støtter hundrevis av MB og er laget for binærdata.
+const DB_NAME = 'rorinspektor_db'
+const DB_VERSION = 1
+const STORE = 'dataset'
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION)
+    req.onupgradeneeded = e => {
+      const db = e.target.result
+      if (!db.objectStoreNames.contains(STORE)) {
+        db.createObjectStore(STORE, { keyPath: 'id' })
+      }
+    }
+    req.onsuccess = e => resolve(e.target.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function getDataset() {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly')
+    const req = tx.objectStore(STORE).getAll()
+    req.onsuccess = () => resolve(req.result || [])
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function saveToDataset(obs) {
+  const db = await openDB()
+  const entry = { ...obs, id: obs.id || `DS-${Date.now()}-${Math.random().toString(36).slice(2)}` }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).put(entry)
+    tx.oncomplete = resolve
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export async function deleteFromDataset(id) {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).delete(id)
+    tx.oncomplete = resolve
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export async function getNormalFrames(limit = 3) {
+  const dataset = await getDataset()
+  return dataset
+    .filter(e => e.observation_type === 'normal' && e.image_url?.startsWith('data:image'))
+    .slice(0, limit)
+    .map(e => e.image_url.split(',')[1])
+}
+
+// Engangs-migrering fra gammel localStorage til IndexedDB
+export async function migrateDatasetFromLocalStorage() {
+  const OLD_KEY = 'ri_dataset'
+  const raw = localStorage.getItem(OLD_KEY)
+  if (!raw) return
+  try {
+    const entries = JSON.parse(raw)
+    if (Array.isArray(entries) && entries.length > 0) {
+      const db = await openDB()
+      const tx = db.transaction(STORE, 'readwrite')
+      const store = tx.objectStore(STORE)
+      for (const e of entries) {
+        if (e.id) store.put(e)
+      }
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej })
+    }
+    localStorage.removeItem(OLD_KEY)
+  } catch { /* ignore */ }
+}
 
 export function getSettings() {
   try {
@@ -121,30 +200,4 @@ export function deleteSegment(jobId, segId) {
   const job = getJob(jobId)
   if (!job) return
   saveJob({ ...job, segmenter: (job.segmenter || []).filter(s => s.id !== segId) })
-}
-
-export function getDataset() {
-  try {
-    return JSON.parse(localStorage.getItem(DATASET_KEY) || '[]')
-  } catch {
-    return []
-  }
-}
-
-export function saveToDataset(obs) {
-  const dataset = getDataset()
-  dataset.unshift({ ...obs, id: obs.id || `DS-${Date.now()}-${Math.random().toString(36).slice(2)}` })
-  localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
-}
-
-export function deleteFromDataset(id) {
-  const dataset = getDataset().filter(o => o.id !== id)
-  localStorage.setItem(DATASET_KEY, JSON.stringify(dataset))
-}
-
-export function getNormalFrames(limit = 3) {
-  return getDataset()
-    .filter(e => e.observation_type === 'normal' && e.image_url?.startsWith('data:image'))
-    .slice(0, limit)
-    .map(e => e.image_url.split(',')[1])
 }

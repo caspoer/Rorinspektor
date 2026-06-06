@@ -33,13 +33,18 @@ export default function Dataset() {
   // Material annotation state (independent from defect annotations)
   const [materialAnnotations, setMaterialAnnotations] = useState({})
 
+  // Per-frame dismiss state
+  const [dismissed, setDismissed] = useState({})
+
   // YOLO training state
   const [trainStatus, setTrainStatus] = useState(null)
   const [trainMsg, setTrainMsg] = useState('')
   const [matTrainStatus, setMatTrainStatus] = useState(null)
   const [matTrainMsg, setMatTrainMsg] = useState('')
 
-  useEffect(() => { setEntries(getDataset()) }, [])
+  const reload = async () => setEntries(await getDataset())
+
+  useEffect(() => { reload() }, [])
 
   useEffect(() => {
     if (!getSettings().yoloServerUrl) return
@@ -72,8 +77,6 @@ export default function Dataset() {
     }
   }
 
-  const reload = () => setEntries(getDataset())
-
   const types = ['all', ...new Set(entries.map(e => e.observation_type).filter(Boolean))]
   const filtered = filter === 'all' ? entries : entries.filter(e => e.observation_type === filter)
 
@@ -97,16 +100,16 @@ export default function Dataset() {
     a.click()
   }
 
-  const handleDelete = (id) => {
-    deleteFromDataset(id)
-    reload()
+  const handleDelete = async (id) => {
+    await deleteFromDataset(id)
+    await reload()
   }
 
-  const saveMaterialFrame = (frameIdx, matId) => {
+  const saveMaterialFrame = async (frameIdx, matId) => {
     if (!matId) return
     const frame = trainingFrames[frameIdx]
     const mat = MATERIAL_KLASSER.find(m => m.id === matId)
-    saveToDataset({
+    await saveToDataset({
       image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
       observation_type: matId,
       kode: 'MAT',
@@ -121,7 +124,7 @@ export default function Dataset() {
       verified: true,
     })
     setSavedCount(c => c + 1)
-    reload()
+    await reload()
   }
 
   // Training video handlers
@@ -131,6 +134,7 @@ export default function Dataset() {
     setTrainingFrames([])
     setAnnotations({})
     setMaterialAnnotations({})
+    setDismissed({})
     setSavedCount(0)
     setExtracting(true)
     setFrameProgress({ cur: 0, total: 0 })
@@ -160,12 +164,12 @@ export default function Dataset() {
     })
   }
 
-  const saveFrame = (frameIdx) => {
+  const saveFrame = async (frameIdx) => {
     const frame = trainingFrames[frameIdx]
     const ann = annotations[frameIdx]
     const isNormal = ann.type === 'normal'
     const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
-    saveToDataset({
+    await saveToDataset({
       image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
       observation_type: isNormal ? 'normal' : ann.type,
       kode: isNormal ? 'NORMAL' : (obs?.kode || ann.kode),
@@ -180,19 +184,20 @@ export default function Dataset() {
       verified: true,
     })
     setSavedCount(c => c + 1)
-    reload()
+    await reload()
   }
 
-  const saveAllAnnotated = () => {
-    trainingFrames.forEach((_, i) => {
-      if (annotations[i]?.type) saveFrame(i)
-    })
+  const saveAllAnnotated = async () => {
+    const toSave = trainingFrames
+      .map((_, i) => i)
+      .filter(i => !dismissed[i] && annotations[i]?.type)
+    for (const i of toSave) await saveFrame(i)
   }
 
   // Manual entry
-  const saveManual = () => {
+  const saveManual = async () => {
     const obs = OBSERVATIONS.find(o => o.id === manualForm.type)
-    saveToDataset({
+    await saveToDataset({
       image_url: '',
       observation_type: manualForm.type,
       kode: obs?.kode || '',
@@ -206,7 +211,7 @@ export default function Dataset() {
       source_file: 'manuell',
       verified: true,
     })
-    reload()
+    await reload()
     setShowManualModal(false)
     setManualForm(emptyAnnotation())
   }
@@ -322,7 +327,10 @@ export default function Dataset() {
               {trainingFrames.length > 0 && (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, color: T.textMuted }}>{trainingFrames.length} frames ekstrahert · {savedCount} lagret</div>
+                    <div style={{ fontSize: 12, color: T.textMuted }}>
+                      {trainingFrames.length} frames · {savedCount} lagret
+                      {Object.keys(dismissed).length > 0 && ` · ${Object.keys(dismissed).length} forkastet`}
+                    </div>
                     <button onClick={saveAllAnnotated}
                       style={{ padding: '8px 16px', border: 'none', borderRadius: 8, background: T.success, color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
                       ✓ Lagre alle i datasett
@@ -331,13 +339,22 @@ export default function Dataset() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
                     {trainingFrames.map((frame, i) => {
+                      if (dismissed[i]) return null
                       const ann = annotations[i] || emptyAnnotation()
                       const isNormal = ann.type === 'normal'
                       const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
                       return (
-                        <div key={i} style={{ background: T.bg, border: `1.5px solid ${isNormal ? '#059669' : (obs?.farge || T.border)}`, borderRadius: 12, overflow: 'hidden' }}>
-                          <img src={`data:image/jpeg;base64,${frame.base64Jpeg}`} alt={`Frame ${i + 1}`}
-                            style={{ width: '100%', height: 120, objectFit: 'cover' }} />
+                        <div key={i} style={{ background: T.bg, border: `1.5px solid ${isNormal ? '#059669' : (obs?.farge || T.border)}`, borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
+                          <div style={{ position: 'relative' }}>
+                            <img src={`data:image/jpeg;base64,${frame.base64Jpeg}`} alt={`Frame ${i + 1}`}
+                              style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />
+                            <button
+                              onClick={() => setDismissed(prev => ({ ...prev, [i]: true }))}
+                              title="Forkast dette bildet"
+                              style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', border: 'none', color: '#fff', fontSize: 12, lineHeight: '22px', textAlign: 'center', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              ✕
+                            </button>
+                          </div>
                           <div style={{ padding: '10px 12px' }}>
                             <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 6, fontFamily: T.font }}>
                               {frame.timeSeconds.toFixed(1)}s · {frame.distanceMeters.toFixed(1)}m

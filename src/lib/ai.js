@@ -7,9 +7,9 @@ function provider() {
   return getSettings().aiProvider || 'claude'
 }
 
-export function analyzeFrames(frames, jobInfo, onProgress) {
+export async function analyzeFrames(frames, jobInfo, onProgress) {
   const p = provider()
-  const normalFrames = getNormalFrames(3)
+  const normalFrames = await getNormalFrames(3)
   if (p === 'yolo') return analyzeFramesYolo(frames, jobInfo, onProgress)
   if (p === 'gemini') return analyzeFramesGemini(frames, jobInfo, onProgress, normalFrames)
   return analyzeFramesClaude(frames, jobInfo, onProgress, normalFrames)

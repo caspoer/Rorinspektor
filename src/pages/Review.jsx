@@ -72,28 +72,28 @@ export default function Review() {
 
   useEffect(() => {
     if (!done || findings.length === 0) return
-    const confirmed = findings.filter(f => f.status === 'confirmed')
-    const normalOnes = findings.filter(f => f.status === 'normal')
+    const run = async () => {
+      const confirmed = findings.filter(f => f.status === 'confirmed')
+      const normalOnes = findings.filter(f => f.status === 'normal')
 
-    if (seg && segId) {
-      saveSegment(actualJobId, { ...seg, obs: confirmed })
-    } else {
-      saveJob({ ...job, obs: confirmed })
-    }
+      if (seg && segId) {
+        saveSegment(actualJobId, { ...seg, obs: confirmed })
+      } else {
+        saveJob({ ...job, obs: confirmed })
+      }
 
-    confirmed.forEach(f => saveToDataset({
-      image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
-      observation_type: f.type, kode: f.kode, label: f.navn,
-      description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
-      confidence: f.confidence,
-      rortype: seg ? seg.material : job?.rortype,
-      dimensjon: seg ? seg.dim : job?.dim,
-      source_file: seg ? seg.navn : job?.ledId,
-      verified: true,
-    }))
+      await Promise.all(confirmed.map(f => saveToDataset({
+        image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
+        observation_type: f.type, kode: f.kode, label: f.navn,
+        description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
+        confidence: f.confidence,
+        rortype: seg ? seg.material : job?.rortype,
+        dimensjon: seg ? seg.dim : job?.dim,
+        source_file: seg ? seg.navn : job?.ledId,
+        verified: true,
+      })))
 
-    normalOnes.forEach(f => {
-      if (f.frameBase64) saveToDataset({
+      await Promise.all(normalOnes.filter(f => f.frameBase64).map(f => saveToDataset({
         image_url: `data:image/jpeg;base64,${f.frameBase64}`,
         observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
         description: 'Referansebilde — normalt rør uten avvik',
@@ -102,11 +102,12 @@ export default function Review() {
         dimensjon: seg ? seg.dim : job?.dim,
         source_file: seg ? seg.navn : job?.ledId,
         verified: true,
-      })
-    })
+      })))
 
-    sessionStorage.removeItem(findingsKey)
-    navigate(reportPath)
+      sessionStorage.removeItem(findingsKey)
+      navigate(reportPath)
+    }
+    run()
   }, [done])
 
   useEffect(() => {
