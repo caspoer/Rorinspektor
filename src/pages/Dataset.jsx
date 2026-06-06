@@ -12,6 +12,29 @@ const YOLO_CLASSES = OBSERVATIONS.map((o, i) => ({ id: i, kode: o.kode, navn: o.
 
 const emptyAnnotation = () => ({ type: 'normal', kode: 'NORMAL', grad: 3, klokke: '12', merknad: '' })
 
+const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp,image/bmp,image/*'
+
+// Read an image file and downscale to a max-width JPEG base64 string (no prefix)
+function imageFileToBase64(file, maxW = 640) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, maxW / img.naturalWidth)
+      const w = Math.round(img.naturalWidth * scale)
+      const h = Math.round(img.naturalHeight * scale)
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+      resolve(canvas.toDataURL('image/jpeg', 0.72).split(',')[1])
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`Kunne ikke lese ${file.name}`)) }
+    img.src = url
+  })
+}
+
 export default function Dataset() {
   const [entries, setEntries] = useState([])
   const [filter, setFilter] = useState('all')
@@ -35,6 +58,14 @@ export default function Dataset() {
 
   // Per-frame dismiss state
   const [dismissed, setDismissed] = useState({})
+
+  // Bulk image import state
+  const imageRef = useRef()
+  const [importCategory, setImportCategory] = useState('normal')
+  const [importGrad, setImportGrad] = useState(3)
+  const [importing, setImporting] = useState(false)
+  const [importProgress, setImportProgress] = useState({ cur: 0, total: 0 })
+  const [importMsg, setImportMsg] = useState('')
 
   // YOLO training state
   const [trainStatus, setTrainStatus] = useState(null)
@@ -124,6 +155,53 @@ export default function Dataset() {
       verified: true,
     })
     setSavedCount(c => c + 1)
+    await reload()
+  }
+
+  // Bulk image import — load existing labeled images straight into the dataset
+  const handleImportImages = async (files) => {
+    const list = Array.from(files || [])
+    if (list.length === 0) return
+    setImporting(true)
+    setImportMsg('')
+    setImportProgress({ cur: 0, total: list.length })
+
+    const cat = importCategory
+    const isNormal = cat === 'normal'
+    const isMaterial = cat.startsWith('mat_')
+    const obs = (!isNormal && !isMaterial) ? OBSERVATIONS.find(o => o.id === cat) : null
+    const mat = isMaterial ? MATERIAL_KLASSER.find(m => m.id === cat) : null
+
+    let ok = 0
+    for (let i = 0; i < list.length; i++) {
+      try {
+        const b64 = await imageFileToBase64(list[i])
+        await saveToDataset({
+          image_url: `data:image/jpeg;base64,${b64}`,
+          observation_type: cat,
+          kode: isNormal ? 'NORMAL' : isMaterial ? 'MAT' : (obs?.kode || ''),
+          label: isNormal ? 'Normalt rør' : isMaterial ? (mat?.label || cat) : (obs?.navn || cat),
+          description: isNormal ? 'Referansebilde — normalt rør uten avvik'
+            : isMaterial ? `Materialklassifisering: ${mat?.label || cat}`
+            : '',
+          severity: (isNormal || isMaterial) ? 0 : importGrad,
+          position: '',
+          confidence: 100,
+          rortype: '',
+          dimensjon: '',
+          source_file: list[i].name || 'opplastet',
+          verified: true,
+        })
+        ok++
+      } catch (err) {
+        console.warn('[import]', err)
+      }
+      setImportProgress({ cur: i + 1, total: list.length })
+    }
+
+    setImporting(false)
+    setImportMsg(`✓ ${ok} av ${list.length} bilder importert`)
+    if (imageRef.current) imageRef.current.value = ''
     await reload()
   }
 
@@ -291,6 +369,62 @@ export default function Dataset() {
             </div>
           </div>
         )}
+
+        {/* ── LAST OPP BILDER (BULK) ── */}
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 12 }}>LAST OPP BILDER</div>
+          <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 14, marginTop: 0 }}>
+            Har du allerede bilder sortert i kategorier? Velg kategori, så last opp mange bilder samtidig — de legges rett inn i datasettet for YOLO8.
+          </p>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 5 }}>KATEGORI FOR DISSE BILDENE</label>
+            <select value={importCategory} onChange={e => setImportCategory(e.target.value)}
+              style={{ width: '100%', padding: '10px 12px', background: T.input, border: `1.5px solid ${T.inputBorder}`, borderRadius: 8, color: T.textPrimary, fontSize: 13, fontFamily: T.fontSans, cursor: 'pointer' }}>
+              <option value="normal">~ Normalt rør (ingen avvik)</option>
+              <optgroup label="Avvik">
+                {OBSERVATIONS.map(o => <option key={o.id} value={o.id}>{o.ikon} {o.kode} — {o.navn}</option>)}
+              </optgroup>
+              <optgroup label="Rørmateriale">
+                {MATERIAL_KLASSER.map(m => <option key={m.id} value={m.id}>🔬 {m.label}</option>)}
+              </optgroup>
+            </select>
+          </div>
+
+          {/* Grade selector only for defect categories */}
+          {importCategory !== 'normal' && !importCategory.startsWith('mat_') && (
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ALVORLIGHETSGRAD</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {SEVERITY.map(s => (
+                  <button key={s.grad} onClick={() => setImportGrad(s.grad)}
+                    style={{ flex: 1, padding: '8px 4px', border: `1.5px solid ${importGrad === s.grad ? s.farge : T.border}`, borderRadius: 8, background: importGrad === s.grad ? `${s.farge}15` : T.input, color: importGrad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                    {s.grad}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <input ref={imageRef} type="file" accept={ACCEPTED_IMAGES} multiple style={{ display: 'none' }}
+            onChange={e => handleImportImages(e.target.files)} />
+
+          {importing ? (
+            <div>
+              <div style={{ fontSize: 12, color: T.textBody, marginBottom: 6 }}>Importerer... {importProgress.cur}/{importProgress.total}</div>
+              <div style={{ background: T.bg, borderRadius: 4, height: 6, overflow: 'hidden' }}>
+                <div style={{ height: '100%', background: 'linear-gradient(90deg,#0891B2,#0E7490)', borderRadius: 4, transition: 'width 0.3s', width: `${importProgress.total > 0 ? (importProgress.cur / importProgress.total) * 100 : 0}%` }} />
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => imageRef.current?.click()}
+              style={{ width: '100%', padding: '16px', border: `2px dashed ${T.accentBorder}`, borderRadius: 12, background: T.accentLight, color: T.accent, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+              🖼️ Velg bilder (kan velge mange samtidig)
+            </button>
+          )}
+
+          {importMsg && <div style={{ marginTop: 8, fontSize: 12, color: importMsg.startsWith('✓') ? T.success : T.danger }}>{importMsg}</div>}
+        </div>
 
         {/* ── LAST OPP TRENINGSVIDEO ── */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
