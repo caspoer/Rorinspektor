@@ -81,6 +81,7 @@ export async function startTraining(datasetEntries, epochs = 50) {
       kode: e.kode,
       severity: e.severity,
       bbox: e.bbox || null,
+      position: e.position || '',
     }))
 
   if (entries.length < 4) {

@@ -133,6 +133,42 @@ def estimate_klokke(x: float, y: float) -> str:
     return str(hour) if hour > 0 else "12"
 
 
+# Avvikstyper der klokkestillingen (plasseringen) er meningsfull. For disse
+# genererer vi en boks plassert ved klokka når brukeren ikke har tegnet en selv,
+# så YOLO lærer å plassere avviket riktig rundt rørveggen.
+POSITIONAL_TYPES = {
+    "stikkledning", "stikkl_forsk", "stikkl_skadet",   # tilkoblinger (LCA/LCB/LCD)
+    "retningsendring",                                  # BDB
+    "sprekk_lang", "sprekk_tverr",                      # CRL/CRC
+    "hinder_fast", "hinder_avleiret", "fremmedlegeme",  # OBA/OBB/OBC
+    "skjot_forsk",                                      # DJO
+}
+
+
+def parse_klokke(position) -> Optional[int]:
+    """Hent timetallet ut av en posisjonsstreng som 'kl. 3' → 3."""
+    if not position:
+        return None
+    import re
+    m = re.search(r"(\d{1,2})", str(position))
+    if not m:
+        return None
+    h = int(m.group(1))
+    return h if 1 <= h <= 12 else None
+
+
+def klokke_to_bbox(hour: int, radius: float = 0.30, size: float = 0.34):
+    """Konverter klokkestilling til en normalisert boks plassert rundt rørveggen.
+    12 = topp, 3 = høyre, 6 = bunn, 9 = venstre. Senter av bildet er rørets midte."""
+    angle = math.radians((hour % 12) * 30)
+    cx = 0.5 + radius * math.sin(angle)
+    cy = 0.5 - radius * math.cos(angle)
+    half = size / 2
+    cx = min(max(cx, half), 1 - half)
+    cy = min(max(cy, half), 1 - half)
+    return cx, cy, size, size
+
+
 def confidence_to_grad(conf: float) -> int:
     if conf >= 0.80: return 5
     if conf >= 0.65: return 4
@@ -165,6 +201,7 @@ class DatasetEntry(BaseModel):
     kode: Optional[str] = None
     severity: Optional[int] = 3
     bbox: Optional[BBox] = None   # normalisert avgrensningsboks (YOLO-format)
+    position: Optional[str] = None  # f.eks. "kl. 3" — klokkestilling
 
 
 class TrainRequest(BaseModel):
@@ -345,12 +382,16 @@ def _prepare_dataset(entries, root: Path):
                 img_path = img_dir / f"img_{i:05d}.jpg"
                 img.save(img_path, "JPEG", quality=85)
                 cls_id = CLASS_TO_ID[e.observation_type]
-                # Bruk brukerens avgrensningsboks hvis den finnes, ellers hele bildet
+                # Prioritet: 1) brukerens tegnede boks, 2) boks generert fra
+                # klokkestilling (posisjonelle typer), 3) hele bildet.
+                hour = parse_klokke(e.position)
                 if e.bbox:
                     cx = min(max(e.bbox.cx, 0.0), 1.0)
                     cy = min(max(e.bbox.cy, 0.0), 1.0)
                     bw = min(max(e.bbox.w, 0.0), 1.0)
                     bh = min(max(e.bbox.h, 0.0), 1.0)
+                elif hour is not None and e.observation_type in POSITIONAL_TYPES:
+                    cx, cy, bw, bh = klokke_to_bbox(hour)
                 else:
                     cx, cy, bw, bh = 0.5, 0.5, 0.9, 0.9
                 lbl_path = lbl_dir / f"img_{i:05d}.txt"

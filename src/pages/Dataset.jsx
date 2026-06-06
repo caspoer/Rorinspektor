@@ -540,6 +540,15 @@ export default function Dataset() {
                                     </button>
                                   ))}
                                 </div>
+                                <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 4 }}>Klokkestilling (hvor i røret)</div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 3, marginBottom: 8 }}>
+                                  {KLOKKE_POSISJONER.map(k => (
+                                    <button key={k} onClick={() => updateAnnotation(i, 'klokke', k)}
+                                      style={{ padding: '5px 0', border: `1px solid ${ann.klokke === k ? T.accent : T.border}`, borderRadius: 5, background: ann.klokke === k ? T.accentLight : T.input, color: ann.klokke === k ? T.accent : T.textMuted, fontFamily: T.font, fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                                      {k}
+                                    </button>
+                                  ))}
+                                </div>
                                 <button
                                   onClick={() => setBboxEditor({
                                     mode: 'frame', idx: i,
