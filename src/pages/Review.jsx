@@ -43,7 +43,9 @@ export default function Review() {
   const confirm = useCallback(() => {
     setFindings(prev => {
       const next = [...prev]
-      next[idx] = { ...next[idx], status: 'confirmed', grad: editGrad, klokke: editKlokke, merknad: editMerknad }
+      const f = next[idx]
+      const o = OBSERVATIONS.find(x => x.id === f.type || x.kode === f.kode)
+      next[idx] = { ...f, status: 'confirmed', grad: o?.info ? 0 : editGrad, klokke: editKlokke, merknad: editMerknad }
       return next
     })
     if (idx < findings.length - 1) setIdx(i => i + 1)
@@ -183,22 +185,24 @@ export default function Review() {
                 </div>
               </div>
 
-              <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>ALVORLIGHETSGRAD</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {SEVERITY.map(s => (
-                    <button key={s.grad} onClick={() => setEditGrad(s.grad)} style={{
-                      flex: 1, padding: '12px 4px', border: `2px solid ${editGrad === s.grad ? s.farge : T.border}`,
-                      borderRadius: 10, background: editGrad === s.grad ? `${s.farge}15` : T.input,
-                      color: editGrad === s.grad ? s.farge : T.textMuted,
-                      fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                    }}>
-                      {s.grad}
-                    </button>
-                  ))}
+              {!obs?.info && (
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>ALVORLIGHETSGRAD</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {SEVERITY.map(s => (
+                      <button key={s.grad} onClick={() => setEditGrad(s.grad)} style={{
+                        flex: 1, padding: '12px 4px', border: `2px solid ${editGrad === s.grad ? s.farge : T.border}`,
+                        borderRadius: 10, background: editGrad === s.grad ? `${s.farge}15` : T.input,
+                        color: editGrad === s.grad ? s.farge : T.textMuted,
+                        fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                      }}>
+                        {s.grad}
+                      </button>
+                    ))}
+                  </div>
+                  {sevInfo && <div style={{ fontSize: 12, color: sevInfo.farge, marginTop: 6, fontWeight: 600 }}>{sevInfo.label}</div>}
                 </div>
-                {sevInfo && <div style={{ fontSize: 12, color: sevInfo.farge, marginTop: 6, fontWeight: 600 }}>{sevInfo.label}</div>}
-              </div>
+              )}
 
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>KLOKKESTILLING</div>

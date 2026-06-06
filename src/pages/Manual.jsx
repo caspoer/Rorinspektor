@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob, saveSegment } from '../lib/storage.js'
-import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
+import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, isInfoType } from '../constants/observations.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_IMG = 'image/jpeg,image/png,image/webp,image/*'
@@ -62,6 +62,7 @@ export default function Manual() {
     const obs = {
       id: `MAN-${Date.now()}`,
       ...form,
+      grad: isInfoType(form.type) ? 0 : form.grad,
       avstand: parseFloat(form.avstand) || 0,
       status: 'confirmed',
     }
@@ -161,24 +162,26 @@ export default function Manual() {
           </div>
 
           {/* Grad */}
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>ALVORLIGHETSGRAD</div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              {SEVERITY.map(s => (
-                <button key={s.grad} onClick={() => set('grad', s.grad)} style={{
-                  flex: 1, padding: '12px 4px', border: `2px solid ${form.grad === s.grad ? s.farge : T.border}`,
-                  borderRadius: 10, background: form.grad === s.grad ? `${s.farge}15` : T.input,
-                  color: form.grad === s.grad ? s.farge : T.textMuted,
-                  fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                }}>
-                  {s.grad}
-                </button>
-              ))}
+          {!isInfoType(form.type) && (
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 8 }}>ALVORLIGHETSGRAD</div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {SEVERITY.map(s => (
+                  <button key={s.grad} onClick={() => set('grad', s.grad)} style={{
+                    flex: 1, padding: '12px 4px', border: `2px solid ${form.grad === s.grad ? s.farge : T.border}`,
+                    borderRadius: 10, background: form.grad === s.grad ? `${s.farge}15` : T.input,
+                    color: form.grad === s.grad ? s.farge : T.textMuted,
+                    fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                  }}>
+                    {s.grad}
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, color: sevColor(form.grad), marginTop: 5, fontWeight: 600 }}>
+                {SEVERITY.find(s => s.grad === form.grad)?.label}
+              </div>
             </div>
-            <div style={{ fontSize: 12, color: sevColor(form.grad), marginTop: 5, fontWeight: 600 }}>
-              {SEVERITY.find(s => s.grad === form.grad)?.label}
-            </div>
-          </div>
+          )}
 
           {/* Avstand */}
           <div style={{ marginBottom: 14 }}>
@@ -255,7 +258,9 @@ export default function Manual() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: T.textPrimary }}>{obs.avstand}m</span>
                         <span style={{ fontSize: 11, fontWeight: 700, color: info.farge, fontFamily: T.font }}>{obs.kode}</span>
-                        <span style={{ fontSize: 11, color: sevColor(obs.grad), fontWeight: 700, marginLeft: 'auto' }}>Grad {obs.grad}/5</span>
+                        {isInfoType(obs.type)
+                          ? <span style={{ fontSize: 11, color: info.farge, fontWeight: 700, marginLeft: 'auto' }}>Info</span>
+                          : <span style={{ fontSize: 11, color: sevColor(obs.grad), fontWeight: 700, marginLeft: 'auto' }}>Grad {obs.grad}/5</span>}
                       </div>
                       <div style={{ fontSize: 11, color: T.textMuted }}>kl. {obs.klokke} {obs.merknad ? `· ${obs.merknad}` : ''}</div>
                     </div>

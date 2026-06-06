@@ -3,7 +3,7 @@ import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import BBoxDrawer from '../components/BBoxDrawer.jsx'
 import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSettings } from '../lib/storage.js'
-import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER } from '../constants/observations.js'
+import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER, isInfoType } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { startTraining, getTrainingStatus, startMaterialTraining, getMaterialTrainingStatus } from '../lib/yolo.js'
 import { T } from '../theme.js'
@@ -173,6 +173,7 @@ export default function Dataset() {
     const cat = importCategory
     const isNormal = cat === 'normal'
     const isMaterial = cat.startsWith('mat_')
+    const isInfo = !isNormal && !isMaterial && isInfoType(cat)
     const obs = (!isNormal && !isMaterial) ? OBSERVATIONS.find(o => o.id === cat) : null
     const mat = isMaterial ? MATERIAL_KLASSER.find(m => m.id === cat) : null
 
@@ -188,7 +189,7 @@ export default function Dataset() {
           description: isNormal ? 'Referansebilde — normalt rør uten avvik'
             : isMaterial ? `Materialklassifisering: ${mat?.label || cat}`
             : '',
-          severity: (isNormal || isMaterial) ? 0 : importGrad,
+          severity: (isNormal || isMaterial || isInfo) ? 0 : importGrad,
           position: '',
           confidence: 100,
           rortype: '',
@@ -250,6 +251,7 @@ export default function Dataset() {
     const frame = trainingFrames[frameIdx]
     const ann = annotations[frameIdx]
     const isNormal = ann.type === 'normal'
+    const isInfo = !isNormal && isInfoType(ann.type)
     const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
     await saveToDataset({
       image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
@@ -257,7 +259,7 @@ export default function Dataset() {
       kode: isNormal ? 'NORMAL' : (obs?.kode || ann.kode),
       label: isNormal ? 'Normalt rør' : (obs?.navn || ann.type),
       description: isNormal ? 'Referansebilde — normalt rør uten avvik' : (ann.merknad || ''),
-      severity: isNormal ? 0 : ann.grad,
+      severity: (isNormal || isInfo) ? 0 : ann.grad,
       position: isNormal ? '' : `kl. ${ann.klokke}`,
       bbox: isNormal ? null : (ann.bbox || null),
       confidence: 100,
@@ -293,7 +295,7 @@ export default function Dataset() {
       kode: obs?.kode || '',
       label: obs?.navn || manualForm.type,
       description: manualForm.merknad || '',
-      severity: manualForm.grad,
+      severity: isInfoType(manualForm.type) ? 0 : manualForm.grad,
       position: `kl. ${manualForm.klokke}`,
       confidence: 100,
       rortype: '',
@@ -404,7 +406,7 @@ export default function Dataset() {
           </div>
 
           {/* Grade selector only for defect categories */}
-          {importCategory !== 'normal' && !importCategory.startsWith('mat_') && (
+          {importCategory !== 'normal' && !importCategory.startsWith('mat_') && !isInfoType(importCategory) && (
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ALVORLIGHETSGRAD</label>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -532,14 +534,16 @@ export default function Dataset() {
                                     <option key={o.id} value={o.id}>{o.ikon} {o.kode} — {o.navn}</option>
                                   ))}
                                 </select>
-                                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-                                  {SEVERITY.map(s => (
-                                    <button key={s.grad} onClick={() => updateAnnotation(i, 'grad', s.grad)}
-                                      style={{ flex: 1, padding: '6px 2px', border: `1.5px solid ${ann.grad === s.grad ? s.farge : T.border}`, borderRadius: 6, background: ann.grad === s.grad ? `${s.farge}15` : T.input, color: ann.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                                      {s.grad}
-                                    </button>
-                                  ))}
-                                </div>
+                                {!isInfoType(ann.type) && (
+                                  <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                                    {SEVERITY.map(s => (
+                                      <button key={s.grad} onClick={() => updateAnnotation(i, 'grad', s.grad)}
+                                        style={{ flex: 1, padding: '6px 2px', border: `1.5px solid ${ann.grad === s.grad ? s.farge : T.border}`, borderRadius: 6, background: ann.grad === s.grad ? `${s.farge}15` : T.input, color: ann.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                                        {s.grad}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                                 <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 4 }}>Klokkestilling (hvor i røret)</div>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 3, marginBottom: 8 }}>
                                   {KLOKKE_POSISJONER.map(k => (
@@ -700,7 +704,9 @@ export default function Dataset() {
                     {!isNormal && !isMaterial && (
                       <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>
+                          {isInfoType(entry.observation_type)
+                            ? <span style={{ fontSize: 11, color: info.farge, fontWeight: 700 }}>Info</span>
+                            : <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>}
                           <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
                         </div>
                         {entry.image_url && (
@@ -744,17 +750,19 @@ export default function Dataset() {
               </select>
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ALVORLIGHETSGRAD</label>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {SEVERITY.map(s => (
-                  <button key={s.grad} onClick={() => setManualForm(p => ({ ...p, grad: s.grad }))}
-                    style={{ flex: 1, padding: '10px 4px', border: `2px solid ${manualForm.grad === s.grad ? s.farge : T.border}`, borderRadius: 8, background: manualForm.grad === s.grad ? `${s.farge}15` : T.input, color: manualForm.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-                    {s.grad}
-                  </button>
-                ))}
+            {!isInfoType(manualForm.type) && (
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ALVORLIGHETSGRAD</label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {SEVERITY.map(s => (
+                    <button key={s.grad} onClick={() => setManualForm(p => ({ ...p, grad: s.grad }))}
+                      style={{ flex: 1, padding: '10px 4px', border: `2px solid ${manualForm.grad === s.grad ? s.farge : T.border}`, borderRadius: 8, background: manualForm.grad === s.grad ? `${s.farge}15` : T.input, color: manualForm.grad === s.grad ? s.farge : T.textMuted, fontFamily: T.fontSans, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                      {s.grad}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div style={{ marginBottom: 14 }}>
               <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>KLOKKESTILLING</label>

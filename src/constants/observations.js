@@ -37,7 +37,7 @@ export const OBSERVATIONS = [
   { id: 'skjot_infiltr',   kode: 'JAC', navn: 'Skjøt (infiltrasjon)',      ikon: '💦', farge: '#60A5FA' },
 
   // ── Stikkledninger / tilkoblinger ──────────────────────────────────────────
-  { id: 'stikkledning',    kode: 'LCA', navn: 'Stikkledning (tilkobling)', ikon: '🔀', farge: '#0EA5E9' },
+  { id: 'stikkledning',    kode: 'LCA', navn: 'Stikkledning (tilkobling)', ikon: '🔀', farge: '#0EA5E9', info: true },
   { id: 'stikkl_forsk',    kode: 'LCB', navn: 'Stikkledning (forskjøvet)', ikon: '🔀', farge: '#2563EB' },
   { id: 'stikkl_skadet',   kode: 'LCD', navn: 'Stikkledning (skadet)',    ikon: '⚠️',  farge: '#DC2626' },
 
@@ -46,9 +46,12 @@ export const OBSERVATIONS = [
   { id: 'vannlinje',       kode: 'VAA', navn: 'Vannlinje/oppstuvning',    ikon: '🌊', farge: '#0EA5E9' },
 
   // ── Retnings- og materialendring ───────────────────────────────────────────
-  { id: 'retningsendring', kode: 'BDB', navn: 'Retningsendring',          ikon: '↪️',  farge: '#0D9488' },
-  { id: 'materialendring', kode: 'BCA', navn: 'Materialendring',          ikon: '🔁', farge: '#0891B2' },
+  { id: 'retningsendring', kode: 'BDB', navn: 'Retningsendring',          ikon: '↪️',  farge: '#0D9488', info: true },
+  { id: 'materialendring', kode: 'BCA', navn: 'Materialendring',          ikon: '🔁', farge: '#0891B2', info: true },
 ]
+
+// Avvik som er funksjoner/endringer (ikke skader) — har ikke alvorlighetsgrad
+export const isInfoType = (id) => !!OBSERVATIONS.find(o => o.id === id)?.info
 
 export const SEVERITY = [
   { grad: 1, label: 'Meget liten', farge: '#16a34a' },
