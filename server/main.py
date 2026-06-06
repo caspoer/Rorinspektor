@@ -294,10 +294,11 @@ def analyze(req: AnalyzeRequest):
                 conf = float(box.conf[0])
                 if conf < 0.35: continue
                 cls_name = yolo.names[cls_id]
+                if cls_name not in CLASS_MAP: continue
                 if cls_name in seen: continue
                 seen.add(cls_name)
 
-                kode, navn = CLASS_MAP.get(cls_name, (cls_name.upper()[:6], cls_name))
+                kode, navn = CLASS_MAP[cls_name]
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
                 cy = ((y1 + y2) / 2) / img.height
