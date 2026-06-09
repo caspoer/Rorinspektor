@@ -1,38 +1,27 @@
 /*
- * ESP32 Åpent WiFi-aksesspunkt med lagring (SPIFFS + Preferences)
+ * ESP32 Åpent WiFi-AP med lagring
+ * Bruker KUN innebygde ESP32-biblioteker — ingen ekstra installasjon nødvendig.
  *
- * Kobling:
- *   - Ingen ekstern hardware nødvendig
- *   - Koble til via WiFi: "ESP32-AP" (åpent, ingen passord)
- *   - Åpne nettleser: http://192.168.4.1
+ * Koble til WiFi "ESP32-AP" (åpent, ingen passord)
+ * Åpne nettleser: http://192.168.4.1
  *
- * Biblioteker som kreves (Arduino Library Manager):
- *   - ESPAsyncWebServer  (me-no-dev)
- *   - AsyncTCP           (me-no-dev)
- *   Begge finnes på GitHub: https://github.com/me-no-dev/
- *
- * Board: "ESP32 Dev Module" i Arduino IDE
+ * Board: ESP32 Dev Module
  */
 
 #include <WiFi.h>
-#include <ESPAsyncWebServer.h>
+#include <WebServer.h>
 #include <Preferences.h>
-#include <SPIFFS.h>
-#include <ArduinoJson.h>   // Installer via Library Manager: "ArduinoJson" av Benoit Blanchon
 
 // ── Konfigurasjon ──────────────────────────────────────────────────────────────
-const char* AP_SSID     = "ESP32-AP";   // Navn på WiFi-nettverket
-const char* AP_PASSWORD = "";           // Tom streng = åpent nettverk (ingen passord)
-const IPAddress AP_IP(192, 168, 4, 1);
-const IPAddress AP_GATEWAY(192, 168, 4, 1);
-const IPAddress AP_SUBNET(255, 255, 255, 0);
-const int       MAX_CLIENTS = 10;       // Maks antall tilkoblede enheter
+const char* AP_SSID     = "ESP32-AP";
+const char* AP_PASSWORD = "";           // Tom = åpent nettverk
+const int   MAX_CLIENTS = 10;
 // ──────────────────────────────────────────────────────────────────────────────
 
-AsyncWebServer server(80);
-Preferences    prefs;
+WebServer   server(80);
+Preferences prefs;
 
-// ── Hjelpefunksjoner: Preferences (nøkkel/verdi-lagring i NVS-flash) ──────────
+// ── Lagringsfunksjoner ─────────────────────────────────────────────────────────
 
 String readPref(const String& key) {
     prefs.begin("storage", true);
@@ -53,42 +42,11 @@ void deletePref(const String& key) {
     prefs.end();
 }
 
-// Returnerer alle lagrede nøkler som JSON-array
-String getAllPrefsJson() {
-    prefs.begin("storage", true);
-    JsonDocument doc;
-    JsonArray arr = doc.to<JsonArray>();
-
-    // Preferences har ikke innebygd iterasjon — vi lagrer en egen nøkkelliste
-    String keyList = prefs.getString("__keys__", "");
-    prefs.end();
-
-    if (keyList.length() > 0) {
-        int start = 0;
-        while (start < (int)keyList.length()) {
-            int end = keyList.indexOf(',', start);
-            if (end == -1) end = keyList.length();
-            String k = keyList.substring(start, end);
-            if (k.length() > 0) {
-                JsonObject obj = arr.add<JsonObject>();
-                obj["key"]   = k;
-                obj["value"] = readPref(k);
-            }
-            start = end + 1;
-        }
-    }
-
-    String out;
-    serializeJson(doc, out);
-    return out;
-}
-
 void addKeyToList(const String& key) {
     prefs.begin("storage", false);
     String existing = prefs.getString("__keys__", "");
-    if (existing.indexOf(key) == -1) {
-        if (existing.length() > 0) existing += ",";
-        existing += key;
+    if (existing.indexOf("|" + key + "|") == -1) {
+        existing += "|" + key + "|";
         prefs.putString("__keys__", existing.c_str());
     }
     prefs.end();
@@ -97,23 +55,38 @@ void addKeyToList(const String& key) {
 void removeKeyFromList(const String& key) {
     prefs.begin("storage", false);
     String existing = prefs.getString("__keys__", "");
-    String updated  = "";
-    int start = 0;
-    while (start < (int)existing.length()) {
-        int end = existing.indexOf(',', start);
-        if (end == -1) end = existing.length();
-        String k = existing.substring(start, end);
-        if (k != key && k.length() > 0) {
-            if (updated.length() > 0) updated += ",";
-            updated += k;
-        }
-        start = end + 1;
-    }
-    prefs.putString("__keys__", updated.c_str());
+    existing.replace("|" + key + "|", "");
+    prefs.putString("__keys__", existing.c_str());
     prefs.end();
 }
 
-// ── HTML-grensesnitt ───────────────────────────────────────────────────────────
+String getAllKeysJson() {
+    prefs.begin("storage", true);
+    String keyList = prefs.getString("__keys__", "");
+    prefs.end();
+
+    String json = "[";
+    bool first = true;
+    int start = 0;
+    while (start < (int)keyList.length()) {
+        int s = keyList.indexOf('|', start);
+        if (s == -1) break;
+        int e = keyList.indexOf('|', s + 1);
+        if (e == -1) break;
+        String k = keyList.substring(s + 1, e);
+        if (k.length() > 0) {
+            String v = readPref(k);
+            if (!first) json += ",";
+            json += "{\"key\":\"" + k + "\",\"value\":\"" + v + "\"}";
+            first = false;
+        }
+        start = e + 1;
+    }
+    json += "]";
+    return json;
+}
+
+// ── HTML ───────────────────────────────────────────────────────────────────────
 
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -127,7 +100,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     body { font-family: monospace; background: #111; color: #0f0; padding: 20px; }
     h1 { color: #0ff; margin-bottom: 20px; font-size: 1.4em; }
     h2 { color: #0cf; margin: 20px 0 10px; font-size: 1em; }
-    input, textarea {
+    input {
       background: #222; color: #0f0; border: 1px solid #0f0;
       padding: 8px; width: 100%; margin-bottom: 8px; font-family: monospace;
     }
@@ -137,74 +110,60 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     }
     button.red  { background: #f00; color: #fff; }
     button.blue { background: #0cf; color: #000; }
-    #entries { margin-top: 16px; }
     .entry {
       background: #1a1a1a; border: 1px solid #333; padding: 10px;
       margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
     }
-    .entry-text { word-break: break-all; flex: 1; }
-    .key-label  { color: #0cf; }
-    .val-label  { color: #fff; margin-left: 8px; }
-    #status     { color: #ff0; margin-top: 10px; min-height: 20px; }
-    #clients    { margin-top: 6px; }
-    .client     { background: #1a1a1a; border: 1px solid #333; padding: 8px; margin-bottom: 4px; }
+    .entry-text { flex: 1; word-break: break-all; }
+    .k { color: #0cf; }
+    .v { color: #fff; margin-left: 8px; }
+    #status { color: #ff0; margin-top: 10px; min-height: 20px; }
+    .client { background: #1a1a1a; border: 1px solid #333; padding: 8px; margin-bottom: 4px; }
   </style>
 </head>
 <body>
   <h1>ESP32 Aksesspunkt &amp; Lagring</h1>
 
-  <h2>Lagre data (Nøkkel / Verdi)</h2>
-  <input id="iKey"   type="text"     placeholder="Nøkkel (f.eks. 'ssid')" />
-  <input id="iVal"   type="text"     placeholder="Verdi" />
-  <button onclick="saveEntry()">Lagre</button>
+  <h2>Lagre data</h2>
+  <input id="iKey" type="text" placeholder="Nøkkel (f.eks. 'ssid')" />
+  <input id="iVal" type="text" placeholder="Verdi" />
+  <button onclick="save()">Lagre</button>
 
   <h2>Lagrede oppføringer</h2>
-  <button class="blue" onclick="loadEntries()">Oppdater liste</button>
-  <div id="entries">Laster...</div>
+  <button class="blue" onclick="load()">Oppdater</button>
+  <div id="entries" style="margin-top:10px">Laster...</div>
   <div id="status"></div>
 
   <h2>Tilkoblede enheter</h2>
   <button class="blue" onclick="loadClients()">Oppdater</button>
-  <div id="clients">Laster...</div>
+  <div id="clients" style="margin-top:10px">Laster...</div>
 
 <script>
-  async function saveEntry() {
+  async function save() {
     const k = document.getElementById('iKey').value.trim();
     const v = document.getElementById('iVal').value.trim();
     if (!k) { setStatus('Nøkkel kan ikke være tom'); return; }
-    const r = await fetch('/api/set', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: k, value: v })
-    });
-    const j = await r.json();
-    setStatus(j.ok ? 'Lagret: ' + k : 'Feil: ' + j.error);
-    loadEntries();
+    const r = await fetch('/api/set?key=' + encodeURIComponent(k) + '&value=' + encodeURIComponent(v));
+    const t = await r.text();
+    setStatus(t === 'ok' ? 'Lagret: ' + k : 'Feil');
+    load();
   }
 
-  async function deleteEntry(key) {
-    const r = await fetch('/api/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key })
-    });
-    const j = await r.json();
-    setStatus(j.ok ? 'Slettet: ' + key : 'Feil: ' + j.error);
-    loadEntries();
+  async function del(key) {
+    await fetch('/api/delete?key=' + encodeURIComponent(key));
+    setStatus('Slettet: ' + key);
+    load();
   }
 
-  async function loadEntries() {
+  async function load() {
     const r = await fetch('/api/get-all');
     const arr = await r.json();
     const div = document.getElementById('entries');
     if (!arr.length) { div.innerHTML = '<em style="color:#555">Ingen oppføringer</em>'; return; }
     div.innerHTML = arr.map(e =>
       `<div class="entry">
-         <div class="entry-text">
-           <span class="key-label">${esc(e.key)}</span>
-           <span class="val-label">${esc(e.value)}</span>
-         </div>
-         <button class="red" onclick="deleteEntry('${esc(e.key)}')">Slett</button>
+         <div class="entry-text"><span class="k">${esc(e.key)}</span><span class="v">${esc(e.value)}</span></div>
+         <button class="red" onclick="del('${esc(e.key)}')">Slett</button>
        </div>`
     ).join('');
   }
@@ -214,15 +173,13 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     const arr = await r.json();
     const div = document.getElementById('clients');
     if (!arr.length) { div.innerHTML = '<em style="color:#555">Ingen tilkoblede enheter</em>'; return; }
-    div.innerHTML = arr.map(c =>
-      `<div class="client">MAC: ${c.mac} &nbsp; IP: ${c.ip}</div>`
-    ).join('');
+    div.innerHTML = arr.map(c => `<div class="client">MAC: ${c.mac}</div>`).join('');
   }
 
-  function setStatus(msg) { document.getElementById('status').textContent = msg; }
+  function setStatus(m) { document.getElementById('status').textContent = m; }
   function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 
-  loadEntries();
+  load();
   loadClients();
 </script>
 </body>
@@ -231,92 +188,66 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
 
 // ── Ruter ──────────────────────────────────────────────────────────────────────
 
-void setupRoutes() {
-    // Forside
-    server.on("/", HTTP_GET, [](AsyncWebServerRequest* req) {
-        req->send_P(200, "text/html", INDEX_HTML);
-    });
+void handleRoot() {
+    server.send_P(200, "text/html", INDEX_HTML);
+}
 
-    // GET /api/get?key=xxx
-    server.on("/api/get", HTTP_GET, [](AsyncWebServerRequest* req) {
-        if (!req->hasParam("key")) {
-            req->send(400, "application/json", "{\"error\":\"mangler key\"}");
-            return;
-        }
-        String key = req->getParam("key")->value();
-        String val = readPref(key);
-        req->send(200, "application/json",
-            "{\"key\":\"" + key + "\",\"value\":\"" + val + "\"}");
-    });
+void handleSet() {
+    if (!server.hasArg("key") || !server.hasArg("value")) {
+        server.send(400, "text/plain", "mangler key eller value");
+        return;
+    }
+    String key = server.arg("key");
+    String val = server.arg("value");
+    addKeyToList(key);
+    writePref(key, val);
+    server.send(200, "text/plain", "ok");
+}
 
-    // GET /api/get-all
-    server.on("/api/get-all", HTTP_GET, [](AsyncWebServerRequest* req) {
-        req->send(200, "application/json", getAllPrefsJson());
-    });
+void handleGetAll() {
+    server.send(200, "application/json", getAllKeysJson());
+}
 
-    // POST /api/set  { "key": "...", "value": "..." }
-    server.on("/api/set", HTTP_POST,
-        [](AsyncWebServerRequest* req) {},
-        nullptr,
-        [](AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t, size_t) {
-            JsonDocument doc;
-            DeserializationError err = deserializeJson(doc, data, len);
-            if (err || !doc["key"].is<String>()) {
-                req->send(400, "application/json", "{\"ok\":false,\"error\":\"ugyldig JSON\"}");
-                return;
-            }
-            String key = doc["key"].as<String>();
-            String val = doc["value"].as<String>();
-            addKeyToList(key);
-            writePref(key, val);
-            req->send(200, "application/json", "{\"ok\":true}");
-        }
-    );
+void handleGet() {
+    if (!server.hasArg("key")) {
+        server.send(400, "text/plain", "mangler key");
+        return;
+    }
+    String key = server.arg("key");
+    String val = readPref(key);
+    server.send(200, "application/json",
+        "{\"key\":\"" + key + "\",\"value\":\"" + val + "\"}");
+}
 
-    // POST /api/delete  { "key": "..." }
-    server.on("/api/delete", HTTP_POST,
-        [](AsyncWebServerRequest* req) {},
-        nullptr,
-        [](AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t, size_t) {
-            JsonDocument doc;
-            DeserializationError err = deserializeJson(doc, data, len);
-            if (err || !doc["key"].is<String>()) {
-                req->send(400, "application/json", "{\"ok\":false,\"error\":\"ugyldig JSON\"}");
-                return;
-            }
-            String key = doc["key"].as<String>();
-            removeKeyFromList(key);
-            deletePref(key);
-            req->send(200, "application/json", "{\"ok\":true}");
-        }
-    );
+void handleDelete() {
+    if (!server.hasArg("key")) {
+        server.send(400, "text/plain", "mangler key");
+        return;
+    }
+    String key = server.arg("key");
+    removeKeyFromList(key);
+    deletePref(key);
+    server.send(200, "text/plain", "ok");
+}
 
-    // GET /api/clients — liste tilkoblede WiFi-klienter
-    server.on("/api/clients", HTTP_GET, [](AsyncWebServerRequest* req) {
-        wifi_sta_list_t stationList;
-        esp_wifi_ap_get_sta_list(&stationList);
+void handleClients() {
+    wifi_sta_list_t stationList;
+    esp_wifi_ap_get_sta_list(&stationList);
 
-        JsonDocument doc;
-        JsonArray arr = doc.to<JsonArray>();
-        for (int i = 0; i < stationList.num; i++) {
-            char mac[18];
-            snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-                stationList.sta[i].mac[0], stationList.sta[i].mac[1],
-                stationList.sta[i].mac[2], stationList.sta[i].mac[3],
-                stationList.sta[i].mac[4], stationList.sta[i].mac[5]);
-            JsonObject obj = arr.add<JsonObject>();
-            obj["mac"] = mac;
-            obj["ip"]  = "—";  // IP krever DHCP-tabell-oppslag (tcpip_adapter)
-        }
-
-        String out;
-        serializeJson(doc, out);
-        req->send(200, "application/json", out);
-    });
-
-    server.onNotFound([](AsyncWebServerRequest* req) {
-        req->send(404, "text/plain", "Ikke funnet");
-    });
+    String json = "[";
+    for (int i = 0; i < stationList.num; i++) {
+        char mac[18];
+        snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
+            stationList.sta[i].mac[0], stationList.sta[i].mac[1],
+            stationList.sta[i].mac[2], stationList.sta[i].mac[3],
+            stationList.sta[i].mac[4], stationList.sta[i].mac[5]);
+        if (i > 0) json += ",";
+        json += "{\"mac\":\"";
+        json += mac;
+        json += "\"}";
+    }
+    json += "]";
+    server.send(200, "application/json", json);
 }
 
 // ── Setup & Loop ───────────────────────────────────────────────────────────────
@@ -325,14 +256,7 @@ void setup() {
     Serial.begin(115200);
     delay(500);
 
-    // Start SPIFFS (valgfritt — brukes ikke aktivt her, men klar for fillagring)
-    if (!SPIFFS.begin(true)) {
-        Serial.println("[SPIFFS] Formatering feilet, fortsetter uten");
-    }
-
-    // Konfigurer aksesspunkt
     WiFi.mode(WIFI_AP);
-    WiFi.softAPConfig(AP_IP, AP_GATEWAY, AP_SUBNET);
     WiFi.softAP(AP_SSID, AP_PASSWORD, 1, false, MAX_CLIENTS);
 
     Serial.println("\n=== ESP32 Åpent AP ===");
@@ -340,16 +264,21 @@ void setup() {
     Serial.print("IP   : "); Serial.println(WiFi.softAPIP());
     Serial.println("Åpne http://192.168.4.1 i nettleser");
 
-    setupRoutes();
+    server.on("/",            handleRoot);
+    server.on("/api/set",     handleSet);
+    server.on("/api/get",     handleGet);
+    server.on("/api/get-all", handleGetAll);
+    server.on("/api/delete",  handleDelete);
+    server.on("/api/clients", handleClients);
+    server.onNotFound([]() { server.send(404, "text/plain", "Ikke funnet"); });
+
     server.begin();
     Serial.println("Webserver startet på port 80");
 }
 
 void loop() {
-    // Alt håndteres asynkront av ESPAsyncWebServer
-    delay(1000);
+    server.handleClient();
 
-    // Skriv antall tilkoblede klienter til Serial hvert minutt
     static unsigned long last = 0;
     if (millis() - last > 60000) {
         last = millis();
