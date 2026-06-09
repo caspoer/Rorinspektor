@@ -11,6 +11,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <esp_wifi.h>
 
 // ── Konfigurasjon ──────────────────────────────────────────────────────────────
 const char* AP_SSID     = "ESP32-AP";
