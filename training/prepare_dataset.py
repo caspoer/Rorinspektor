@@ -26,8 +26,20 @@ PROMPT = "Identifiser avvik i rørveggen. Svar KUN med gyldig JSON på formen {\
 
 OVERSAMPLE_APP = 4
 OVERSAMPLE_NORMAL = 10
-OVERSAMPLE_REPORTS = 8
-OVERSAMPLE_VIDEO_NORMAL = 3
+OVERSAMPLE_REPORTS = 8  # fallback factor if per-class balancing below is disabled
+OVERSAMPLE_VIDEO_NORMAL = 1  # was 3 — at 3x, unlabeled-video "normal" frames made up 67% of
+                              # the whole dataset (7638/11400), teaching a strong "say nothing"
+                              # prior that plausibly explains near-total under-detection on
+                              # real video (only 1 finding surfaced across a full inspection).
+                              # 1x brings normal frames roughly in line with defect frames.
+REPORT_TARGET_PER_CLASS = 60  # per-class oversampling target for real report findings — a
+                               # flat 8x multiplier preserves the raw imbalance (e.g. 24x LCA
+                               # vs 1x BAB) instead of correcting it, so the model learns to
+                               # default to the dominant class under uncertainty. Rare codes
+                               # get boosted harder (up to REPORT_OVERSAMPLE_MAX), abundant
+                               # ones get little or no extra oversampling.
+REPORT_OVERSAMPLE_MAX = 25     # ceiling even for a single real example, so it doesn't get
+                               # multiplied enough to dominate a batch via memorization
 ZAPIT_CAP_DEFAULT = 500  # per-class cap — caps the dominant classes (TK/RE/UB/VN/ME) instead of
                          # oversampling the small ones, per research: capping avoids both the
                          # extreme class imbalance AND diluting the loss signal with 88% weak labels.
@@ -355,7 +367,18 @@ def main():
     if args.reports_findings and Path(args.reports_findings).exists():
         report_records_raw, report_counts = build_report_examples(mapping, args.reports_findings, images_out_dir)
     report_train_raw, report_val = split_val(report_records_raw, VAL_FRACTION, seed=4)
-    report_train = report_train_raw * OVERSAMPLE_REPORTS
+
+    def record_kode(rec):
+        return json.loads(rec["messages"][1]["content"])["observasjoner"][0]["kode"]
+
+    report_class_counts = Counter(record_kode(r) for r in report_train_raw)
+    report_oversample_factors = {
+        k: min(REPORT_OVERSAMPLE_MAX, max(1, round(REPORT_TARGET_PER_CLASS / n)))
+        for k, n in report_class_counts.items()
+    }
+    report_train = []
+    for r in report_train_raw:
+        report_train.extend([r] * report_oversample_factors[record_kode(r)])
 
     video_normal_raw = []
     covered_addresses = []
@@ -403,8 +426,12 @@ def main():
     print(f"  - {len(normal_train)} 'normal' fra {args.normal_dir or '(av)'} ({OVERSAMPLE_NORMAL}x oversamplet) [{len(normal_val)} i val]")
     print(f"  - {len(video_normal_train)} 'normal' fra umerkede videoer ({OVERSAMPLE_VIDEO_NORMAL}x oversamplet av {len(video_normal_train_raw)} unike) [{len(video_normal_val)} i val]")
     print(f"  - {len(app_train)} fra app-datasett ({OVERSAMPLE_APP}x oversamplet) [{len(app_val)} i val]")
-    print(f"  - {len(report_train)} fra ekte PDF-rapporter+video ({OVERSAMPLE_REPORTS}x oversamplet av {len(report_train_raw)} unike, "
-          f"confidence=90 — høyest tillit av alle kildene) [{len(report_val)} i val]")
+    print(f"  - {len(report_train)} fra ekte PDF-rapporter+video (per-klasse balansert, mål={REPORT_TARGET_PER_CLASS}/klasse, "
+          f"maks {REPORT_OVERSAMPLE_MAX}x, av {len(report_train_raw)} unike, confidence=90 — høyest tillit av alle kildene) [{len(report_val)} i val]")
+    if report_class_counts:
+        print("  Oversamplingsfaktor per WRc-kode (rapportfunn):")
+        for k in sorted(report_class_counts, key=lambda x: -report_class_counts[x]):
+            print(f"    {k:6s} {report_class_counts[k]:3d} unike -> {report_oversample_factors[k]:2d}x -> {report_class_counts[k] * report_oversample_factors[k]}")
     print(f"  - totalt 'normal' (ingen avvik)-treningseksempler: {total_normal} ({100 * total_normal / len(all_train):.1f}% av treningssettet)")
     print("\nFordeling zapit_bilder -> WRc-kode (etter cap):")
     for k, v in sorted(zapit_counts.items(), key=lambda x: -x[1]):

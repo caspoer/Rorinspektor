@@ -11,6 +11,7 @@ const Report     = lazy(() => import('./pages/Report.jsx'))
 const Manual     = lazy(() => import('./pages/Manual.jsx'))
 const Dataset    = lazy(() => import('./pages/Dataset.jsx'))
 const Settings   = lazy(() => import('./pages/Settings.jsx'))
+const VlmDemo    = lazy(() => import('./pages/VlmDemo.jsx'))
 
 const Loader = () => (
   <div style={{ minHeight: '100vh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/report/:id"                element={<Report />} />
         <Route path="/dataset"                   element={<Dataset />} />
         <Route path="/settings"                  element={<Settings />} />
+        <Route path="/demo"                      element={<VlmDemo />} />
         <Route path="*" element={<div style={{ padding: 40, color: '#EF4444', fontFamily: 'monospace' }}>404 – Side ikke funnet</div>} />
       </Routes>
     </Suspense>

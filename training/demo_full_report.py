@@ -12,7 +12,7 @@ from transformers import AutoProcessor, AutoModelForImageTextToText, BitsAndByte
 from peft import PeftModel
 
 MODEL_NAME = "Qwen/Qwen2.5-VL-3B-Instruct"
-ADAPTER = r"C:\rorinspektor-training\output_taskb\final_lora_adapter"
+ADAPTER = r"C:\rorinspektor-training\output_taskb_clean\final_lora_adapter"
 TASK_A_PROMPT = "Identifiser avvik i rørveggen. Svar KUN med gyldig JSON på formen {\"observasjoner\": [{\"kode\", \"grad\" (1-5), \"klokke\" (12,1-11), \"merknad\", \"confidence\" (0-100)}]}. Returner {\"observasjoner\": []} hvis ingen avvik."
 ADDRESS = "Peter Jebsens veg 109"
 
