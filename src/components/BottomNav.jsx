@@ -1,10 +1,12 @@
 import { useNavigate, useLocation } from 'react-router-dom'
+import Icon from './Icon.jsx'
+import { T } from '../theme.js'
 
 const tabs = [
-  { path: '/', icon: '🏠', label: 'HJEM' },
-  { path: '/new', icon: '➕', label: 'NY JOBB' },
-  { path: '/dataset', icon: '🧠', label: 'DATASETT' },
-  { path: '/settings', icon: '⚙', label: 'INNSTILLINGER' },
+  { path: '/', icon: 'home', label: 'HJEM' },
+  { path: '/new', icon: 'plus', label: 'NY JOBB' },
+  { path: '/dataset', icon: 'dataset', label: 'DATASETT' },
+  { path: '/settings', icon: 'settings', label: 'INNSTILLINGER' },
 ]
 
 function isActive(tab, pathname) {
@@ -20,9 +22,9 @@ export default function BottomNav() {
   return (
     <div style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
-      background: '#0D1220', borderTop: '1px solid #1E2A3A',
+      background: T.dark, borderTop: `1px solid ${T.darkBorder}`,
       display: 'flex', height: 64,
-      fontFamily: "'IBM Plex Mono','Courier New',monospace",
+      fontFamily: T.font,
     }}>
       {tabs.map(tab => {
         const active = isActive(tab, location.pathname)
@@ -32,21 +34,21 @@ export default function BottomNav() {
             onClick={() => navigate(tab.path)}
             style={{
               flex: 1, display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center', gap: 3,
+              alignItems: 'center', justifyContent: 'center', gap: 4,
               background: 'none', border: 'none', cursor: 'pointer',
               padding: '6px 4px', position: 'relative',
-              color: active ? '#3B82F6' : '#475569',
+              color: active ? '#8386E0' : T.darkMuted,
               transition: 'color 0.15s',
             }}
           >
             {active && (
               <div style={{
                 position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)',
-                width: 20, height: 3, borderRadius: '0 0 3px 3px',
-                background: '#3B82F6',
+                width: 20, height: 2.5, borderRadius: '0 0 3px 3px',
+                background: '#8386E0',
               }} />
             )}
-            <span style={{ fontSize: 20, lineHeight: 1 }}>{tab.icon}</span>
+            <Icon name={tab.icon} size={19} strokeWidth={active ? 2 : 1.6} />
             <span style={{
               fontSize: 9, fontWeight: 700, letterSpacing: '0.08em',
               lineHeight: 1,

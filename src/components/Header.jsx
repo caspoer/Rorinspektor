@@ -1,21 +1,23 @@
 import { useNavigate } from 'react-router-dom'
+import { T } from '../theme.js'
 
 const S = {
   wrap: {
-    borderBottom: '1px solid #1E2A3A',
+    borderBottom: `1px solid ${T.darkBorder}`,
     padding: '14px 20px',
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    background: '#0D1220',
+    background: T.dark,
     position: 'sticky', top: 0, zIndex: 100,
   },
   logo: {
     width: 32, height: 32, borderRadius: 8,
-    background: 'linear-gradient(135deg, #0EA5E9, #3B82F6)',
+    background: 'linear-gradient(135deg, #4548B8, #2D2F82)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16,
+    color: '#E4E5F9',
     flexShrink: 0,
   },
-  title: { fontSize: 13, fontWeight: 700, letterSpacing: '0.15em', color: '#F1F5F9' },
-  sub: { fontSize: 9, color: '#475569', letterSpacing: '0.1em', marginTop: 1 },
+  title: { fontSize: 13, fontWeight: 700, letterSpacing: '0.15em', color: T.darkText },
+  sub: { fontSize: 9, color: T.darkMuted, letterSpacing: '0.1em', marginTop: 1 },
   btn: {
     padding: '7px 14px', border: '1px solid', borderRadius: 6,
     background: 'transparent', fontFamily: 'inherit',
@@ -40,7 +42,7 @@ export default function Header({ back }) {
       </button>
 
       {back && (
-        <button onClick={() => navigate(-1)} style={{ ...S.btn, borderColor: '#1E2A3A', color: '#64748B' }}>
+        <button onClick={() => navigate(-1)} style={{ ...S.btn, borderColor: T.darkBorder, color: T.darkMuted }}>
           ← Tilbake
         </button>
       )}

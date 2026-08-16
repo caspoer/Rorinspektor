@@ -64,6 +64,13 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 | `GET /training-status` | Live status (phase, epoch, errors) |
 | `GET /docs` | Swagger UI |
 
+## Sikkerhet
+
+Serveren har ingen autentisering — alle med URL-en kan kalle `/analyze` og
+`/train`. Sett miljøvariabelen `ALLOWED_ORIGINS` (kommaseparert liste, f.eks.
+`https://din-app.example.com,capacitor://localhost`) for å begrense hvilke
+nettsteder nettlesere lar lese svar fra serveren. Standard er åpent (`*`).
+
 ## Modell
 
 - Hvis `best.pt` finnes i `server/` lastes den automatisk

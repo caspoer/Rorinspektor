@@ -14,44 +14,52 @@ from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-app = FastAPI(title="Rørinspektør YOLO Server")
+app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
+
+# Denne serveren har ingen autentisering â€” hvem som helst med URL-en kan kalle
+# /analyze og /train. CORS begrenser kun hvilke nettsider en nettleser lar
+# kjÃ¸re JS lese svaret, ikke direkte kall (curl, servere, apper). Standard er
+# Ã¥pent siden serveren typisk selv-hostes av Ã©n bruker for privat bruk; sett
+# ALLOWED_ORIGINS (kommaseparert) i miljÃ¸et for Ã¥ stramme inn.
+_allowed_origins = os.environ.get("ALLOWED_ORIGINS", "*")
+CORS_ORIGINS = ["*"] if _allowed_origins == "*" else [o.strip() for o in _allowed_origins.split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# WRc / EN 13508-2 class map — class names match YOLO training labels
+# WRc / EN 13508-2 class map â€” class names match YOLO training labels
 CLASS_MAP = {
-    "sprekk_lang":      ("CRL", "Sprekk (langsgående)"),
-    "sprekk_tverr":     ("CRC", "Sprekk (tverrgående)"),
-    "rorbrudd":         ("BAB", "Rørbrudd"),
-    "hull":             ("BAH", "Hull i rørvegg"),
+    "sprekk_lang":      ("CRL", "Sprekk (langsgÃ¥ende)"),
+    "sprekk_tverr":     ("CRC", "Sprekk (tverrgÃ¥ende)"),
+    "rorbrudd":         ("BAB", "RÃ¸rbrudd"),
+    "hull":             ("BAH", "Hull i rÃ¸rvegg"),
     "avskalling":       ("BGA", "Avskalling/betongfall"),
     "gjengroing":       ("BAC", "Gjengroing"),
     "rotinntrenging":   ("RSA", "Rotinntrenging"),
     "deformasjon":      ("DAF", "Deformasjon"),
     "deformasjon_v":    ("DAG", "Deformasjon (vertikal)"),
     "deformasjon_h":    ("DAH", "Deformasjon (horisontal)"),
-    "svanke":           ("SAA", "Svanke (hengende rør)"),
+    "svanke":           ("SAA", "Svanke (hengende rÃ¸r)"),
     "feilstilling":     ("MSA", "Feilstilling"),
     "korrugering":      ("CCG", "Korrugering"),
     "korrosjon":        ("CCF", "Korrosjon"),
     "overflateskade":   ("CCB", "Overflateskade/forvitring"),
-    "avleiring":        ("DEB", "Avleiring (løs)"),
+    "avleiring":        ("DEB", "Avleiring (lÃ¸s)"),
     "avleiring_fast":   ("DEH", "Avleiring (fast)"),
-    "cement_utstikk":   ("DBC", "Sement/mørtelutstikk"),
+    "cement_utstikk":   ("DBC", "Sement/mÃ¸rtelutstikk"),
     "hinder_fast":      ("OBA", "Hinder (fastsittende)"),
     "hinder_avleiret":  ("OBB", "Hinder (avleiret)"),
     "fremmedlegeme":    ("OBC", "Fremmedlegeme"),
-    "skjot_forsk":      ("DJO", "Forskjøvet skjøt"),
-    "apen_skjot":       ("DJL", "Åpen skjøt"),
-    "mangelfull_skjot": ("JAB", "Skjøt (pakning mangler)"),
-    "skjot_infiltr":    ("JAC", "Skjøt (infiltrasjon)"),
+    "skjot_forsk":      ("DJO", "ForskjÃ¸vet skjÃ¸t"),
+    "apen_skjot":       ("DJL", "Ã…pen skjÃ¸t"),
+    "mangelfull_skjot": ("JAB", "SkjÃ¸t (pakning mangler)"),
+    "skjot_infiltr":    ("JAC", "SkjÃ¸t (infiltrasjon)"),
     "stikkledning":     ("LCA", "Stikkledning (tilkobling)"),
-    "stikkl_forsk":     ("LCB", "Stikkledning (forskjøvet)"),
+    "stikkl_forsk":     ("LCB", "Stikkledning (forskjÃ¸vet)"),
     "stikkl_skadet":    ("LCD", "Stikkledning (skadet)"),
     "innfiltrasjon":    ("IAA", "Innfiltrasjon/lekkasje"),
     "vannlinje":        ("VAA", "Vannlinje/oppstuvning"),
@@ -134,8 +142,8 @@ def estimate_klokke(x: float, y: float) -> str:
 
 
 # Avvikstyper der klokkestillingen (plasseringen) er meningsfull. For disse
-# genererer vi en boks plassert ved klokka når brukeren ikke har tegnet en selv,
-# så YOLO lærer å plassere avviket riktig rundt rørveggen.
+# genererer vi en boks plassert ved klokka nÃ¥r brukeren ikke har tegnet en selv,
+# sÃ¥ YOLO lÃ¦rer Ã¥ plassere avviket riktig rundt rÃ¸rveggen.
 POSITIONAL_TYPES = {
     "stikkledning", "stikkl_forsk", "stikkl_skadet",   # tilkoblinger (LCA/LCB/LCD)
     "retningsendring",                                  # BDB
@@ -146,7 +154,7 @@ POSITIONAL_TYPES = {
 
 
 def parse_klokke(position) -> Optional[int]:
-    """Hent timetallet ut av en posisjonsstreng som 'kl. 3' → 3."""
+    """Hent timetallet ut av en posisjonsstreng som 'kl. 3' â†’ 3."""
     if not position:
         return None
     import re
@@ -158,8 +166,8 @@ def parse_klokke(position) -> Optional[int]:
 
 
 def klokke_to_bbox(hour: int, radius: float = 0.30, size: float = 0.34):
-    """Konverter klokkestilling til en normalisert boks plassert rundt rørveggen.
-    12 = topp, 3 = høyre, 6 = bunn, 9 = venstre. Senter av bildet er rørets midte."""
+    """Konverter klokkestilling til en normalisert boks plassert rundt rÃ¸rveggen.
+    12 = topp, 3 = hÃ¸yre, 6 = bunn, 9 = venstre. Senter av bildet er rÃ¸rets midte."""
     angle = math.radians((hour % 12) * 30)
     cx = 0.5 + radius * math.sin(angle)
     cy = 0.5 - radius * math.cos(angle)
@@ -201,7 +209,7 @@ class DatasetEntry(BaseModel):
     kode: Optional[str] = None
     severity: Optional[int] = 3
     bbox: Optional[BBox] = None   # normalisert avgrensningsboks (YOLO-format)
-    position: Optional[str] = None  # f.eks. "kl. 3" — klokkestilling
+    position: Optional[str] = None  # f.eks. "kl. 3" â€” klokkestilling
 
 
 class TrainRequest(BaseModel):
@@ -239,7 +247,7 @@ async def extract_frames_endpoint(
 
         cap = cv2.VideoCapture(tmp.name)
         if not cap.isOpened():
-            return {"error": "Kunne ikke åpne videofilen på serveren.", "frames": []}
+            return {"error": "Kunne ikke Ã¥pne videofilen pÃ¥ serveren.", "frames": []}
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 25
         if fps <= 0 or fps > 240:
@@ -294,10 +302,11 @@ def analyze(req: AnalyzeRequest):
                 conf = float(box.conf[0])
                 if conf < 0.35: continue
                 cls_name = yolo.names[cls_id]
-                if cls_name not in CLASS_MAP: continue
                 if cls_name in seen: continue
                 seen.add(cls_name)
 
+                if cls_name not in CLASS_MAP:
+                    continue
                 kode, navn = CLASS_MAP[cls_name]
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
@@ -443,7 +452,7 @@ def _run_training(entries, epochs: int):
         count = _prepare_dataset(entries, root)
         _training_state["samples"] = count
         if count < 4:
-            raise RuntimeError(f"For lite data: {count} prøver (trenger minst 4)")
+            raise RuntimeError(f"For lite data: {count} prÃ¸ver (trenger minst 4)")
 
         from ultralytics import YOLO
 
@@ -552,7 +561,7 @@ def _run_material_training(entries, epochs: int):
         count = _prepare_material_dataset(entries, root)
         _material_training_state["samples"] = count
         if count < 4:
-            raise RuntimeError(f"For lite data: {count} prøver (trenger minst 4)")
+            raise RuntimeError(f"For lite data: {count} prÃ¸ver (trenger minst 4)")
 
         from ultralytics import YOLO
 

@@ -7,6 +7,7 @@ import { RORTYPER, DIMENSJONER, MATERIALER, AVRENNING_TYPER, RORBUK_TYPER, FORAR
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
 import { searchAddresses } from '../lib/addressApi.js'
+import Icon from '../components/Icon.jsx'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
@@ -216,14 +217,14 @@ export default function NewJob() {
               <input ref={galleryRef} type="file" accept={ACCEPTED_VIDEO} style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
               <input ref={cameraRef} type="file" accept={ACCEPTED_VIDEO} capture="environment" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
               <div style={{ display: 'flex', gap: 12, marginBottom: 10 }}>
-                {[['📁', 'Velg fra galleri', T.accent, () => galleryRef.current?.click()],
-                  ['🎥', 'Ta opp video', '#7C3AED', () => cameraRef.current?.click()]].map(([icon, label, color, fn]) => (
+                {[['folder', 'Velg fra galleri', T.accent, () => galleryRef.current?.click()],
+                  ['camera', 'Ta opp video', T.accentWarm, () => cameraRef.current?.click()]].map(([icon, label, color, fn]) => (
                   <button key={label} onClick={fn} style={{
-                    flex: 1, padding: '18px 12px', border: `2px solid ${color}20`, borderRadius: 14,
-                    background: `${color}08`, color, cursor: 'pointer', fontFamily: T.fontSans,
-                    fontSize: 14, fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
+                    flex: 1, padding: '18px 12px', border: `1.5px solid ${color}30`, borderRadius: 14,
+                    background: `${color}0C`, color, cursor: 'pointer', fontFamily: T.fontSans,
+                    fontSize: 14, fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
                   }}>
-                    <span style={{ fontSize: 32 }}>{icon}</span><span>{label}</span>
+                    <Icon name={icon} size={28} strokeWidth={1.6} /><span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -249,7 +250,7 @@ export default function NewJob() {
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 13, color: T.textBody, marginBottom: 8, fontWeight: 500 }}>{phaseLabel}</div>
               <div style={{ background: T.bg, borderRadius: 6, height: 8, overflow: 'hidden' }}>
-                <div style={{ height: '100%', borderRadius: 6, transition: 'width 0.3s', background: phase === 'done' ? T.success : 'linear-gradient(90deg,#1D4ED8,#2563EB)', width: `${phase === 'done' ? 100 : pct}%` }} />
+                <div style={{ height: '100%', borderRadius: 6, transition: 'width 0.3s', background: phase === 'done' ? T.success : `linear-gradient(90deg, ${T.accentDark}, ${T.accent})`, width: `${phase === 'done' ? 100 : pct}%` }} />
               </div>
             </div>
           )}
@@ -383,13 +384,13 @@ export default function NewJob() {
         <button onClick={startAnalysis} disabled={!canStart}
           style={{
             width: '100%', padding: 18, marginBottom: 10,
-            background: !canStart ? T.border : 'linear-gradient(135deg,#1D4ED8,#2563EB)',
+            background: !canStart ? T.border : `linear-gradient(135deg, ${T.accentDark}, ${T.accent})`,
             color: !canStart ? T.textMuted : '#fff',
             border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 700,
             cursor: !canStart ? 'not-allowed' : 'pointer', fontFamily: T.fontSans,
-            boxShadow: !canStart ? 'none' : '0 4px 16px rgba(37,99,235,0.3)',
+            boxShadow: !canStart ? 'none' : '0 6px 18px rgba(51,54,155,0.3)',
           }}>
-          {!videoFile ? '📁 Velg video for AI-analyse' : isRunning ? '⏳ Analyserer...' : phase === 'done' ? '✓ Ferdig' : '🤖 Start AI-analyse'}
+          {!videoFile ? 'Velg video for AI-analyse' : isRunning ? 'Analyserer...' : phase === 'done' ? '✓ Ferdig' : 'Start AI-analyse'}
         </button>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

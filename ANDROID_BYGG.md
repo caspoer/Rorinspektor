@@ -49,17 +49,17 @@ npm run android:sync        # Bygger web + synkroniserer til Android
 
 Deretter bygg APK på nytt i Android Studio eller med Gradle.
 
-## Tillegg: API-nøkkel på Android
+## API-nøkkel på Android
 
-Legg inn Anthropic API-nøkkelen i `android/app/src/main/res/values/strings.xml`:
+**Ikke bygg inn en delt API-nøkkel i APK-en for produksjon.** En nøkkel satt via
+`.env` (`VITE_ANTHROPIC_API_KEY`) bakes inn i JS-bundlen ved `npm run build` og
+kan hentes ut av hvem som helst som pakker ut/dekompilerer APK-en — de bruker
+da din Anthropic-konto og faktureres deg.
 
-```xml
-<string name="anthropic_api_key">sk-ant-xxxxxxx</string>
-```
+Den tiltenkte løsningen er **bring-your-own-key**: hver bruker legger inn sin
+egen Anthropic-/Gemini-nøkkel under **Innstillinger** i appen. Nøkkelen lagres
+kun lokalt på enheten (`localStorage`) og sendes direkte fra enheten til
+Anthropic/Google — den går aldri via en delt server.
 
-Eller bruk `.env`-filen (fungerer via Vite under bygg):
-```
-VITE_ANTHROPIC_API_KEY=sk-ant-xxxxxxx
-```
-
-Nøkkelen bakes inn i appen ved bygg. For produksjon bør kallet gå via en enkel backend.
+`.env`/`VITE_ANTHROPIC_API_KEY` bør kun brukes som en midlertidig snarvei
+under lokal utvikling (`npm run dev`), aldri i en APK som distribueres videre.

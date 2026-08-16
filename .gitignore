@@ -34,6 +34,8 @@ android/
 
 # Python virtualenv (server) — regenerate with `pip install -r requirements.txt`
 server/venv/
+__pycache__/
+*.pyc
 
 # YOLO training runs/scratch data — regenerable, large (100s of MB)
 /runs/
@@ -47,6 +49,9 @@ zapit_bilder/
 
 # Generic pretrained base model — auto-downloaded by ultralytics if missing
 /yolov8n.pt
+
+# Trained YOLO checkpoints — regenerable, ship separately from git when ready
+server/*.pt
 
 # design-sync: staged converter scripts + generated build output
 .ds-sync/
