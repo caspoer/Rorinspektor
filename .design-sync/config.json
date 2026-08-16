@@ -1,0 +1,23 @@
+{
+  "projectId": "b256381c-c95b-48b8-9493-e6377afb6890",
+  "pkg": "video-report-tool",
+  "globalName": "RorinspektorDS",
+  "shape": "package",
+  "srcDir": "src/components",
+  "entry": ".design-sync/entry.js",
+  "cssEntry": ".design-sync/reset.css",
+  "readmeHeader": ".design-sync/conventions.md",
+  "extraEntries": ["react-router-dom"],
+  "componentSrcMap": {
+    "BBoxDrawer": "src/components/BBoxDrawer.jsx",
+    "BottomNav": "src/components/BottomNav.jsx",
+    "Header": "src/components/Header.jsx",
+    "Icon": "src/components/Icon.jsx",
+    "Settings": "src/components/Settings.jsx"
+  },
+  "overrides": {
+    "BBoxDrawer": { "cardMode": "single", "viewport": "640x560" },
+    "Settings": { "cardMode": "single", "viewport": "560x600" },
+    "BottomNav": { "cardMode": "single", "primaryStory": "HomeActive", "viewport": "480x140" }
+  }
+}
