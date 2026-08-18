@@ -1,16 +1,24 @@
 """Match each parsed report's findings to its source video (by address) and
-extract the actual video frame at each finding's position, as a higher-res
-alternative to the PDF's embedded (downscaled) photo.
+extract the actual video frame for each finding, as a higher-res alternative to
+the PDF's embedded (downscaled) photo.
 
-Camera speed (m/s) per video is unknown, so it's estimated per-video from
-the report's own "Inspeksjon fullført" (IF) marker position divided by the
-video's duration — falls back to the app's own default (0.1 m/s, same as
-src/constants/observations.js / server/main.py) when no IF marker was
-captured for that address (e.g. aborted inspections, multi-segment videos).
-This is a best-effort approximation, not exact — spot-check the output.
+HVORDAN TIDSPUNKTET FINNES (endret — les dette):
+Tidligere ble tidspunktet regnet ut som `posisjon_m / hastighet`, med farten
+estimert fra IF-markørens posisjon delt på videolengden. Det forutsetter jevn
+kamerafart gjennom hele inspeksjonen, og det stemmer ikke: operatøren stopper
+opp og filmer der det er noe å se — altså nøyaktig ved funnene. Et tidsavvik på
+10 % svarer til flere meter rør, og bildet kunne dermed vise noe helt annet enn
+koden sa.
+
+Nå brukes den lineære utregningen kun som SENTRUM i et søkevindu. Rapportens
+innebygde foto er fasit for hvilken frame funnet gjelder, så vi finner den
+videoframen som likner mest på det (se frame_align.py) og lagrer likhetsscoren.
+Funn som ikke får et godt nok treff får `video_frame = null` og faller tilbake
+til rapportfotoet i prepare_dataset.py, i stedet for å bli med videre som feil
+merket data.
 
 Usage:
-    python match_videos.py --videos-dir "C:\\Users\\caspe\\Downloads" \
+    python match_videos.py --videos-dir "C:\\Users\\caspe\\Downloads\\Zapit_Videoer" \
         --parsed-dir C:\\rorinspektor-training\\reports_parsed \
         --out C:\\rorinspektor-training\\reports_parsed
 """
@@ -18,9 +26,12 @@ import argparse
 import json
 import re
 import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import cv2
+
+from frame_align import align_findings_in_video, imread_unicode, imwrite_unicode, signature
 
 DEFAULT_HASTIGHET = 0.1  # m/s, matches app default (src/pages/NewJob.jsx)
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
@@ -70,27 +81,43 @@ def get_video_duration(video_path):
     return frame_count / fps
 
 
-def extract_frame_at(video_path, time_s, out_path):
-    cap = cv2.VideoCapture(str(video_path))
-    if not cap.isOpened():
-        return False
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25
-    frame_idx = max(0, int(time_s * fps))
-    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
-    ok, frame = cap.read()
-    cap.release()
-    if not ok:
-        return False
-    cv2.imwrite(str(out_path), frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
-    return True
+def histogram(scores, bins=10):
+    """Enkel tekst-histogram, slik at terskelen kan settes ut fra hvordan
+    scorene faktisk fordeler seg og ikke ut fra en gjetning."""
+    scores = [s for s in scores if s is not None]
+    if not scores:
+        return ["(ingen scorer)"]
+    lo, hi = min(scores), max(scores)
+    if hi - lo < 1e-9:
+        return [f"  alle scorer = {lo:.3f} ({len(scores)} stk)"]
+    width = (hi - lo) / bins
+    counts = Counter(min(bins - 1, int((s - lo) / width)) for s in scores)
+    peak = max(counts.values())
+    lines = []
+    for b in range(bins):
+        c = counts.get(b, 0)
+        bar = "#" * int(round(30 * c / peak)) if peak else ""
+        lines.append(f"  {lo + b * width:6.3f}–{lo + (b + 1) * width:6.3f}  {c:4d} {bar}")
+    return lines
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--videos-dir", required=True, action="append",
-                     help="Kan gis flere ganger for å søke i flere mapper.")
+                    help="Kan gis flere ganger for å søke i flere mapper.")
     ap.add_argument("--parsed-dir", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--window", type=float, default=45.0,
+                    help="Søkevindu i sekunder på hver side av det lineære estimatet.")
+    ap.add_argument("--stride", type=int, default=5,
+                    help="Sammenlikn hver N-te frame. Lavere = mer nøyaktig, tregere.")
+    ap.add_argument("--min-score", type=float, default=0.50,
+                    help="Laveste likhetsscore som godtas. Under denne settes video_frame=null "
+                         "og prepare_dataset.py bruker rapportfotoet i stedet. FORELØPIG VERDI — "
+                         "sett den ut fra score-fordelingen og QA-arket, ikke fra magefølelse.")
+    ap.add_argument("--no-align", action="store_true",
+                    help="Skru av bildeforankringen og bruk kun den gamle lineære utregningen "
+                         "(til sammenlikning — ikke anbefalt for produksjon).")
     args = ap.parse_args()
 
     parsed_dir = Path(args.parsed_dir)
@@ -114,32 +141,105 @@ def main():
         duration = get_video_duration(video)
         if duration and addr in marker_by_addr and marker_by_addr[addr] > 0:
             hastighet = marker_by_addr[addr] / duration
-            print(f"{addr}: video={video.name} ({duration:.1f}s), IF@{marker_by_addr[addr]}m -> hastighet={hastighet:.4f} m/s")
+            print(f"{addr}: video={video.name} ({duration:.1f}s), IF@{marker_by_addr[addr]}m "
+                  f"-> hastighet={hastighet:.4f} m/s")
         else:
             hastighet = DEFAULT_HASTIGHET
-            print(f"{addr}: video={video.name if video else '(ingen)'}, ingen IF-markør -> bruker standard hastighet={hastighet} m/s")
+            print(f"{addr}: video={video.name}, ingen IF-markør -> standard hastighet={hastighet} m/s")
         hastighet_for[addr] = hastighet
 
-    updated = 0
+    by_addr = defaultdict(list)
     for f in findings:
-        addr = f["address"]
-        video = video_for.get(addr)
-        if video is None:
-            f["video_frame"] = None
-            continue
-        hastighet = hastighet_for[addr]
-        time_s = f["posisjon_m"] / hastighet
-        out_name = f"{addr.replace(' ', '_')}_{f['posisjon_m']}m.jpg".replace(",", "_")
-        out_path = frames_dir / out_name
-        if extract_frame_at(video, time_s, out_path):
-            f["video_frame"] = f"video_frames/{out_name}"
-            f["video_frame_time_s"] = round(time_s, 2)
-            updated += 1
-        else:
-            f["video_frame"] = None
+        f["video_frame"] = None
+        f["match_score"] = None
+        f["video_frame_time_s"] = None
+        if video_for.get(f["address"]) is not None:
+            by_addr[f["address"]].append(f)
 
-    (out_dir / "findings_with_video.json").write_text(json.dumps(findings, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n{updated}/{len(findings)} funn fikk et uttrukket videobilde. Skrevet til {out_dir / 'findings_with_video.json'}")
+    stats = Counter()
+    all_scores = []
+
+    for addr, addr_findings in by_addr.items():
+        video = video_for[addr]
+        hastighet = hastighet_for[addr]
+
+        targets = []
+        for f in addr_findings:
+            est = f["posisjon_m"] / hastighet
+            sig = None
+            if not args.no_align and f.get("image"):
+                thumb_path = parsed_dir / f["image"]
+                if thumb_path.exists():
+                    sig = signature(imread_unicode(thumb_path))
+                    if sig is None:
+                        stats["fasitfoto_ubrukelig"] += 1
+                else:
+                    stats["fasitfoto_mangler"] += 1
+            targets.append({"est_time_s": est, "signature": sig})
+
+        n_sig = sum(1 for t in targets if t["signature"] is not None)
+        print(f"\n{addr}: {len(targets)} funn ({n_sig} med fasitfoto å forankre mot) "
+              f"— søker ±{args.window:.0f}s, hver {args.stride}. frame")
+        results = align_findings_in_video(video, targets, args.window, args.stride)
+
+        for f, res in zip(addr_findings, results):
+            if res is None:
+                stats["ingen_frame"] += 1
+                continue
+            score = res["score"]
+            all_scores.append(score)
+            if score is not None and score < args.min_score:
+                # Dårlig treff: heller ingen videoframe enn feil videoframe.
+                # prepare_dataset.py faller da tilbake til rapportfotoet.
+                stats["forkastet_lav_score"] += 1
+                f["match_score"] = round(score, 4)
+                continue
+
+            # Filnavnet inneholder adressen, som ofte har æ/ø/å. Skrives med
+            # imwrite_unicode — cv2.imwrite feiler stille på slike stier på
+            # Windows og returnerer False, noe den gamle koden ikke sjekket.
+            out_name = f"{addr.replace(' ', '_')}_{f['posisjon_m']}m.jpg".replace(",", "_")
+            out_path = frames_dir / out_name
+            if not imwrite_unicode(out_path, res["frame"]):
+                print(f"  ADVARSEL: klarte ikke skrive {out_path}")
+                stats["skrivefeil"] += 1
+                continue
+
+            f["video_frame"] = f"video_frames/{out_name}"
+            f["video_frame_time_s"] = round(res["time_s"], 2)
+            f["match_score"] = round(score, 4) if score is not None else None
+            f["video_frame_est_time_s"] = round(f["posisjon_m"] / hastighet, 2)
+            stats["forankret" if score is not None else "lineaert_estimat"] += 1
+
+    with_frame = sum(1 for f in findings if f["video_frame"])
+    with_thumb = sum(1 for f in findings if not f["video_frame"] and f.get("image"))
+    without_any = sum(1 for f in findings if not f["video_frame"] and not f.get("image"))
+
+    (out_dir / "findings_with_video.json").write_text(
+        json.dumps(findings, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"\n{'=' * 66}")
+    print(f"{with_frame}/{len(findings)} funn fikk en videoframe")
+    print(f"{with_thumb}/{len(findings)} faller tilbake til rapportfotoet (fortsatt brukbare)")
+    print(f"{without_any}/{len(findings)} har verken videoframe eller foto — går tapt")
+    print("\nFordeling:")
+    for k, v in stats.most_common():
+        print(f"  {k:24s} {v}")
+
+    scored = [s for s in all_scores if s is not None]
+    if scored:
+        scored_sorted = sorted(scored)
+        med = scored_sorted[len(scored_sorted) // 2]
+        print(f"\nLikhetsscore (n={len(scored)}): min={min(scored):.3f} median={med:.3f} "
+              f"maks={max(scored):.3f}")
+        print(f"Terskel nå: {args.min_score}")
+        for line in histogram(scored):
+            print(line)
+        print("\nSett terskelen ut fra denne fordelingen OG QA-arket (qa_sheet.py) — "
+              "\nrørvegger likner på hverandre, så en score kan være høy uten at det er "
+              "\nsamme sted. Bildene er fasit, ikke tallet.")
+
+    print(f"\nSkrevet til {out_dir / 'findings_with_video.json'}")
 
 
 if __name__ == "__main__":

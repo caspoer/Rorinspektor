@@ -27,6 +27,7 @@ CLASS_MAP = {
     "skjot_forsk":      ("DJO", "Forskjøvet skjøt"),
     "apen_skjot":       ("DJL", "Åpen skjøt"),
     "mangelfull_skjot": ("JAB", "Skjøt (pakning mangler)"),
+    "pakning_synlig":   ("BAJ", "Synlig/innstikkende pakning"),
     "skjot_infiltr":    ("JAC", "Skjøt (infiltrasjon)"),
     "stikkledning":     ("LCA", "Stikkledning (tilkobling)"),
     "stikkl_forsk":     ("LCB", "Stikkledning (forskjøvet)"),
