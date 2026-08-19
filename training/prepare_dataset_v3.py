@@ -101,6 +101,29 @@ MAAL_STERK = 250        # report + app: ekte kode, grad og klokke
 MAAL_SVAK = 400         # zapit: kun mappe-label
 MAKS_OVERSAMPLE = 20    # tak, så ett enkelt bilde ikke kan dominere en batch
 
+# Råarkivet er delvis gitt lesbare mappenavn. Mapping-CSV-en beholder de
+# opprinnelige Zapit-kodene som den autoritative taksonomien, mens denne tabellen
+# oversetter kun de eksplisitt avklarte navneendringene. Legg ikke "gjetninger"
+# her: ukjente mapper skal fortsatt stoppe byggingen.
+#
+# Deformasjon var tidligere DF og DE; begge er allerede slått sammen til DAF i
+# mappingen, så DF er kun valgt som den kanoniske kilde-ID-en for aliaset.
+SOURCE_FOLDER_ALIASES = {
+    "Deformasjon": "DF",
+    "Forskjøvet_skjøt": "FS",
+    "Hindring": "HI",
+    "ME-Materialendring": "ME",
+    "Rust_Korrosjon": "KS",
+}
+
+# Disse inneholder ikke én dokumentert Zapit-kode per bilde og må aldri bli
+# tolket som en klasse bare fordi de ligger under råarkivet. Listen er bevisst
+# kort: alle andre ukjente mapper skal fortsatt gi hard feil ved bygging.
+EXCLUDED_SOURCE_FOLDERS = {
+    "Tilfeldige bilder fra rapporter",
+    "Usikkerkategori",
+}
+
 
 # --- Hjelpere -----------------------------------------------------------
 def kort_hash(s: str, n: int = 8) -> str:
@@ -154,6 +177,11 @@ def adressegruppe(adresse: str) -> str:
 def les_mapping(sti):
     with open(sti, newline="", encoding="utf-8") as f:
         return {rad["source_code"]: rad for rad in csv.DictReader(f)}
+
+
+def kildekode_for_mappe(mappenavn: str) -> str:
+    """Returner kanonisk Zapit-kode for et fysisk råmappenavn."""
+    return SOURCE_FOLDER_ALIASES.get(mappenavn, mappenavn)
 
 
 def som_bool(s) -> bool:
@@ -221,17 +249,37 @@ def bygg_zapit(mapping, zapit_dir, bilde_ut, cap):
     """Mappenivå-labels. Kode er ekte, grad og klokke finnes ikke — de
     maskeres derfor ut av tapet i stedet for å fylles med konstanter."""
     zapit_dir = Path(zapit_dir)
-    mapper = {p.name for p in zapit_dir.iterdir() if p.is_dir()}
-    mangler = mapper - set(mapping)
+    alle_mapper = {p.name for p in zapit_dir.iterdir() if p.is_dir()}
+    eksplisitt_utelatt = sorted(alle_mapper & EXCLUDED_SOURCE_FOLDERS)
+    mapper = alle_mapper - EXCLUDED_SOURCE_FOLDERS
+    if eksplisitt_utelatt:
+        print("Ekskluderer ikke-klassifiserte råmapper: " + ", ".join(eksplisitt_utelatt))
+    kilde_for_mappe = {navn: kildekode_for_mappe(navn) for navn in mapper}
+    mangler = {navn for navn, kode in kilde_for_mappe.items() if kode not in mapping}
     if mangler:
         raise SystemExit(
             f"FEIL: {len(mangler)} mapper i zapit_bilder mangler rad i mapping-CSV: "
             f"{sorted(mangler)}. Legg dem til (evt. include_in_training=false) først."
         )
 
+    # To mapper som begge peker på samme kanoniske kode betyr dobbelt rådata
+    # (for eksempel både gamle DF og nye Deformasjon). Ikke velg vilkårlig;
+    # stopp så brukeren kan velge hvilken kopi som er riktig.
+    mapper_per_kode = defaultdict(list)
+    for mappenavn, kildekode in kilde_for_mappe.items():
+        mapper_per_kode[kildekode].append(mappenavn)
+    doble = {kode: navn for kode, navn in mapper_per_kode.items() if len(navn) > 1}
+    if doble:
+        detaljer = "; ".join(f"{kode}: {sorted(navn)}" for kode, navn in sorted(doble.items()))
+        raise SystemExit(
+            "FEIL: både gammelt og nytt mappenavn finnes for samme kildekode: " + detaljer + ". "
+            "Flytt eller ekskluder duplikatene før trening, så bildet ikke får dobbel vekt."
+        )
+
     jobb_re = re.compile(r"([A-ZÆØÅ]{2}\d{3,6})", re.IGNORECASE)
     rader, teller, cappet = [], Counter(), {}
-    for kode_kilde in sorted(mapper):
+    for mappenavn in sorted(mapper):
+        kode_kilde = kilde_for_mappe[mappenavn]
         rad = mapping[kode_kilde]
         if not som_bool(rad.get("include_in_training")):
             continue
@@ -239,7 +287,7 @@ def bygg_zapit(mapping, zapit_dir, bilde_ut, cap):
         if not mal_kode:
             continue
 
-        bilder = sorted(p for p in (zapit_dir / kode_kilde).rglob("*")
+        bilder = sorted(p for p in (zapit_dir / mappenavn).rglob("*")
                         if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
         if cap and len(bilder) > cap:
             random.Random(42).shuffle(bilder)

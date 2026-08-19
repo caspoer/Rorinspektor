@@ -39,6 +39,8 @@ export default function Analyze() {
     ? !!settings.geminiApiKey
     : settings.aiProvider === 'yolo'
     ? !!settings.yoloServerUrl
+    : settings.aiProvider === 'vlm'
+    ? !!settings.vlmServerUrl
     : !!getApiKey()
 
   const handleFile = (file) => {
@@ -65,7 +67,8 @@ export default function Analyze() {
         return
       }
       setPhase('analyzing')
-      setBatchProgress({ cur: 0, total: Math.ceil(frames.length / 5) })
+      const batchSize = settings.aiProvider === 'vlm' ? 1 : settings.aiProvider === 'yolo' ? 10 : 5
+      setBatchProgress({ cur: 0, total: Math.ceil(frames.length / batchSize) })
       const findings = await analyzeFrames(frames, segOrJob, (cur, total) => {
         setBatchProgress({ cur, total })
       })
@@ -88,7 +91,13 @@ export default function Analyze() {
     ? (frameProgress.total > 0 ? (frameProgress.cur / frameProgress.total) * 100 : 0)
     : (batchProgress.total > 0 ? (batchProgress.cur / batchProgress.total) * 100 : 0)
 
-  const aiLabel = settings.aiProvider === 'gemini' ? 'Gemini AI' : settings.aiProvider === 'yolo' ? 'YOLO Server' : 'Claude AI'
+  const aiLabel = settings.aiProvider === 'gemini'
+    ? 'Gemini AI'
+    : settings.aiProvider === 'yolo'
+    ? 'YOLO Server'
+    : settings.aiProvider === 'vlm'
+    ? 'Lokal VLM'
+    : 'Claude AI'
 
   const phaseLabel = phase === 'extracting'
     ? `Trekker ut frames... ${frameProgress.cur}/${frameProgress.total}`
@@ -126,7 +135,7 @@ export default function Analyze() {
         {!hasApiKey && (
           <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ fontSize: 18 }}>⚠️</span>
-            <span>{settings.aiProvider === 'yolo' ? 'YOLO server-URL mangler.' : 'API-nøkkel mangler.'} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
+            <span>{settings.aiProvider === 'yolo' ? 'YOLO server-URL mangler.' : settings.aiProvider === 'vlm' ? 'VLM server-URL mangler.' : 'API-nøkkel mangler.'} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
           </div>
         )}
 

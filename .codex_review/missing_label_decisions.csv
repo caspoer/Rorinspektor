@@ -1,0 +1,37 @@
+image,decision,note
+AM0113_5896cd1f_d4d8f222.jpg,D,Usikker - manuell kontroll senere
+AM0113_7b374f4e_13db2dac.jpg,C,TK/ID 3 - tett boks rundt konturen av tilkoblingen på høyre side
+AM0113_a2af8100_69a69a42.jpg,B,Rust_Korrosjon/ID 7 - tett boks rundt partiet som ser verst ut på høyre rørvegg
+AM0422_7834cadb_42863e44.jpg,B,Rust_Korrosjon/ID 7 - tett boks rundt groveste parti primært på nedre venstre rørvegg
+AM0422_f192e48d_2bcb51c5.jpg,B,Rust_Korrosjon/ID 7 - tett boks rundt grov lys/oransje avleiring nederst i midten mot venstre
+AM0532_4c8df31c_8505b210.jpg,B2,Rust_Korrosjon/ID 7 - flere tette bokser rundt separate skadde partier; ikke hele røret
+AM0532_51af19b0_eb80c447.jpg,B2,Rust_Korrosjon/ID 7 - flere tette bokser rundt separate skadde partier; lys struktur ikke Hindring
+AM0532_64c55585_662f1c60.jpg,B1,Rust_Korrosjon/ID 7 - én boks over sammenhengende rustfelt fra første til siste synlige rust; ikke opprette vilkårlige delobservasjoner
+AM0532_94828df4_c01acfc5.jpg,B1,Rust_Korrosjon/ID 7 - én samlet boks rundt sammenhengende rustfelt fra første til siste synlige rust
+AM0532_bd383b6e_606f170d.jpg,B1,Rust_Korrosjon/ID 7 - én samlet boks rundt sammenhengende rustfelt; unngå instrumenttekst
+AM0532_be88fe9b_c5c976ca.jpg,D,Usikker - overeksponert og lav kontrast; rust og skadegrense kan ikke fastslås sikkert
+AM0974_3f4c30ea_700eb2fd.jpg,D,Usikker - overeksponering og kompresjons/bevegelsesartefakter; rust kan ikke avgrenses sikkert
+AM0974_da39a752_0f6a8b76.jpg,B1,Rust_Korrosjon/ID 7 - én samlet boks rundt sammenhengende brunlig/oransje skadefelt; unngå normal grå flate og tekst
+AM2412_cd4aaa04_caca0cec.jpg,B,RE/ID 5 - retningsendring; lav avlang boks langs selve overgangen fra første til siste tydelige del
+AM2412_df9edd2c_6b0c15f5.jpg,B,RE/ID 5 - smal boks langs buet retningsendring fra øvre høyre til nedre høyre
+AM2420_a4ea0ffd_85f2d8ff.jpg,D,Usikker - mulig diagonal retningsendring kan ikke skilles sikkert fra lys/refleks
+AM3235_17281f79_763d2212.jpg,B1,Rust_Korrosjon/ID 7 - én boks rundt tydelig rustfelt øverst venstre/midten; stopp før overeksponert høyreside
+AM3685_9934778e_778c7519.jpg,B,RE/ID 5 - tett boks rundt buet retningsendring øverst til høyre; ikke inkluder mørkt bunnspor
+AM3934_65ca83ef_beb676e4.jpg,A,Ingen observasjon - skal stå uten label
+AM3986_a516f8bf_2771d35c.jpg,B,RE/ID 5 - smal boks langs buet retningsendring på høyre side; ikke inkluder refleks eller mørk sirkelflate
+AM4405_75a7161e_f9dca037.jpg,B,RE/ID 5 - lav boks langs buet retningsendring nederst; ikke inkluder vann smuss eller løse avleiringer
+AM4709_7d079888_9ef3ca07.jpg,B,RE/ID 5 - tett boks kun rundt synlig buet retningsendring øverst til høyre; ikke ekstrapoler skjult del
+AM5838_a3775828_0ca4562b.jpg,B1,Rust_Korrosjon/ID 7 - én boks rundt sammenhengende grovt/skadd felt på rørveggen; lys struktur ikke Hindring
+AM6018_4c94982c_daf1b341.jpg,B,BMF/ID 11 (belegg med fett) - én samlet boks rundt sammenhengende fettbelegg; unngå glatt venstre flate og metadata
+AM6018_56b2d8f0_8c9d7868.jpg,A,Ingen observasjon - uskarphet og overeksponering skal ikke behandles som Hindring
+AM6018_675bb989_5395d144.jpg,D,Usikker - langstrakt struktur høyre side; må avklares om den reduserer fritt tverrsnitt eller er rørvegg/belegg
+AM6018_8381ab03_1d9629ae.jpg,D,Usikker - nederste strukturer må avklares som Hindring versus rørkant/belegg/kameranært materiale
+AM6018_8aa21654_57bd9145.jpg,A,Ingen observasjon - overflateforskjell og vannreflekser er ikke Hindring
+AM6018_8cc28883_97728b38.jpg,A,Ingen observasjon - langsgående overflateovergang er ikke Hindring
+AM6018_93085c18_d911fd66.jpg,A,Ingen observasjon - lyst område på høyre rørvegg er ikke Hindring
+AM6018_9e18bf14_163a75eb.jpg,A,Ingen observasjon - fri røråpning; uskarphet og overeksponering er ikke Hindring
+AM6018_aa94a4a8_4e372bf7.jpg,A,Ingen observasjon - vannreflekser smuss og flekkvis belegg er ikke Hindring
+AM6018_b6fad020_e1d10d5b.jpg,D,Usikker - mørk masse kan ikke skilles sikkert fra rørbunn vann eller kameranær uskarphet
+AM6029_459df7d6_84ca80ff.jpg,A,Ingen observasjon - strukturer og vannreflekser skal ikke behandles som Hindring
+AM6167_dde5284a_cdc15880.jpg,B1,Hindring/ID 6 - én tett boks rundt sentral mørk masse; ikke inkluder oransje rørvegg eller metadata
+AM6300_5b355b0b_3675208c.jpg,B,RE/ID 5 - tett boks rundt synlig buet retningsendring nederst til venstre; ikke ekstrapoler inn i uklar midte

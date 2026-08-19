@@ -1,0 +1,30 @@
+image,decision,note
+AM5300_bbb3688d_e0b39319.jpg,B,KM/ID 2 rundt synlig kum øverst og to separate TK/ID 3-bokser rundt tilkoblingene venstre og høyre; bekreftet
+AM5300_b2e8bf6f_63f0072a.jpg,B,Erstatt to overlappende KM-bokser med én KM/ID 2 rundt kummen og to TK/ID 3 rundt venstre og høyre tilkobling; bekreftet
+AM6306_ac69891e_4efbf1e7.jpg,B,KM/ID 2 - tynn horisontal boks rundt typisk kummønster/kumkant øverst; ikke inkluder grå flate eller instrumenttekst
+AM4715_c89cb19b_1f30b82d.jpg,B,RB/ID 4 (rørbrudd) - én boks rundt hele uregelmessige bruddåpningen; unngå instrumenttekst og normal rørvegg
+AM1112_9e080884_f59c7dd5.jpg,B,RE/ID 5 - stram boks rundt den synlige overgangen/retningsendringen i det mørkere sentrale feltet; ikke inkluder instrumenttekst eller uklart omkringliggende rørfelt
+AM8418_ea0be357_aa08f086.jpg,B,RE/ID 5 - én stram boks rundt den synlige buede overgangen i nedre/midtre del; utelat vanlig rørvegg forgrunnskant og instrumenttekst
+AM9179_2936a7ee_492c5c22.jpg,B2,KM/ID 2 + TK/ID 3 - én stram KM-boks rundt det karakteristiske kumområdet og én separat tett TK-boks rundt den mørke røråpningen til høyre/midt; utelat instrumenttekst
+AM0928_6fcb5ac1_5c1c4ba0.jpg,D,Usikker TK - ikke fastsett ny boks nå; beholdes til særskilt manuell kontroll
+AM0336_e6c8799b_5f1b37d5.jpg,TK+ME,TK-boks rundt tilkoblingen som kommer inn fra toppen og ned; mørkt sirkulært felt er fortsettelsen av hovedrøret og skal ikke merkes TK; ME-boks rundt materialovergangen til det mørke feltet; ME-ID avventes (neste ledige er 12)
+AM1389_96c56c8f_ec9a9131.jpg,B3,KM/ID 2 + to TK/ID 3 - én KM-boks rundt det karakteristiske kumområdet; én tett TK-boks rundt tydelig rund åpning i midten; én separat TK-boks rundt delvis synlig åpning til venstre; utelat instrumenttekst
+AM6018_be44d4de_0bfdd894.jpg,B2,BMF/ID 11 (belegg med fett) - erstatt Hindring; én tett boks rundt hele den sammenhengende lyse fettmassen i nedre del; utelat normal rørvegg og instrumenttekst
+AM1066_1bb73736_0c430ad3.jpg,B1,RE/ID 5 - bare retningsendring; én stram boks rundt den synlige overgangen/retningsendringen i midtfeltet; ingen ME-label; utelat mørkt normalfelt og kameratekst
+AM7600_86d406c2_7e9972fc.jpg,D,Kraftig uskarpt og overeksponert; mulig Hindring langs høyre side men avgrensning og type kan ikke bestemmes sikkert; ingen ny boks nå; særskilt kontroll
+AM7600_f59f3adc_a9f427cf.jpg,A,Ingen sikker observasjon; fjern eksisterende Hindring-label og behold bildet som negativt eksempel uten boks
+AM7600_5b96e5b9_c70f629c.jpg,B3,RE/ID 5 + ME (ID avventes) - hovedrøret endrer retning inn i det grønne røret; separat ME rundt materialovergangen mellom hvitt og grønt; stramme bokser uten instrumenttekst
+AM8924_46f9cc39_f07904dd.jpg,B,RE/ID 5 - én stram boks rundt den synlige buede overgangen i midtre/nedre del; utelat øvrig mørkt rørfelt og instrumenttekst
+AM1066_b0b9f512_54bc1714.jpg,B,RE/ID 5 - én stram boks rundt overgangen mellom synlig rørvegg til venstre og mørk fortsettelse mot høyre; utelat lys uregelmessig bit nederst og kameratekst
+AM8924_ae78713b_57f6f85b.jpg,B1,RE/ID 5 - hovedrøret endrer retning mot åpningen øverst til venstre; én stram boks rundt den synlige overgangen; ikke TK; utelat instrumenttekst
+AM8924_fc908110_af77bf11.jpg,B1,RE/ID 5 - hovedrøret endrer retning mot stor mørk åpning til høyre; én stram boks rundt overgangen; ikke TK; liten bue nederst merkes ikke separat; utelat instrumenttekst
+AM8932_413b4576_928446c4.jpg,B1,RE/ID 5 - bare retningsendring; én tett boks rundt den buede overgangen øverst; lyst ujevnt område merkes ikke som Rust_Korrosjon; utelat instrumenttekst
+AM8078_8a90cf26_7f84eb07.jpg,B2,KM/ID 2 + TK/ID 3 - én KM-boks rundt det karakteristiske kumområdet og én separat tett TK-boks rundt mørk rund åpning til venstre; ujevnt parti merkes ikke som Rust_Korrosjon; utelat instrumenttekst
+AM3944_e8180f20_6db95a33.jpg,B1,KM/ID 2 - bare kum; tynn stram boks rundt det karakteristiske kummønsteret øverst; ingen TK-boks rundt røråpningen; utelat instrumenttekst
+AM3106_1a363549_e6b9663d.jpg,TK,TK/ID 3 - erstatt RE; én stram boks rundt den synlige tilkoblingen som kommer inn fra venstre ved lys-mørk-overgangen; utelat all kameratekst
+AM2512_c0876b85_fc8c67e1.jpg,B1,RE/ID 5 - bare retningsendring; én stram boks rundt den buede overgangen fra høyre mot mørkt område til venstre; avskallet område merkes ikke som Rust_Korrosjon; utelat instrumenttekst
+AM3641_3e900126_4b30ede8.jpg,B,KM/ID 2 - KM er visuelt synlig i den karakteristiske ribbede strukturen; én stram boks rundt ribbemønsteret; ikke basert på kamerateksten og utelat tekstfeltet
+AM2540_e7f5833e_e56d4f15.jpg,B1,RE/ID 5 - hovedrøret endrer retning mot mørk åpning langs venstre bildekant; én stram boks rundt den synlige overgangen; ikke TK; utelat spredte prikker og instrumenttekst
+AM2825_3afb1c5f_de4a77b8.jpg,B1,RE/ID 5 - én stram boks rundt den sirkulære overgangen der røret endrer retning; ingen ME eller Forskjøvet-skjøt; utelat øvrig rørvegg og instrumenttekst
+AM2850_718f6d82_9705523b.jpg,B2+RE,RE/ID 5 + Rust_Korrosjon/ID 7 - én stram RE-boks rundt svingen mot venstre; separat Rust_Korrosjon-boks fra første til siste tydelige overflateangrep langs venstre/øvre rørvegg; utelat fri mørk åpning og instrumenttekst
+AM6018_808ae86c_c9750b0e.jpg,A,Ingen sikker observasjon; fjern eksisterende Hindring-label og behold bildet som negativt eksempel uten boks

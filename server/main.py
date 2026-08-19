@@ -16,6 +16,13 @@ from pydantic import BaseModel
 
 app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
 
+# Alle modell- og treningsfiler skal være knyttet til servermappen, ikke til
+# mappen brukeren tilfeldigvis stod i da start_server.bat ble kjørt.
+SERVER_DIR = Path(__file__).resolve().parent
+YOLO_MODEL_PATH = Path(
+    os.environ.get("YOLO_MODEL_PATH", str(SERVER_DIR / "best.pt"))
+).expanduser()
+
 # Denne serveren har ingen autentisering â€” hvem som helst med URL-en kan kalle
 # /analyze og /train. CORS begrenser kun hvilke nettsider en nettleser lar
 # kjÃ¸re JS lese svaret, ikke direkte kall (curl, servere, apper). Standard er
@@ -70,11 +77,26 @@ CLASS_MAP = {
 CLASS_NAMES = list(CLASS_MAP.keys())
 CLASS_TO_ID = {name: i for i, name in enumerate(CLASS_NAMES)}
 
+# Den nye, manuelt annoterte modellen er med hensikt en én-klassesmodell. Den
+# avgjør bare om det finnes en mulig observasjon, ikke hvilken WRC-type den er.
+# Ikke bruk en generell fallback her: ukjente klasser fra f.eks. COCO skal
+# fortsatt forkastes. Bare den eksplisitte modellen-klassen blir sendt til
+# menneskelig klassifisering i appen.
+GENERIC_OBSERVATION_CLASS = "observasjon"
+GENERIC_OBSERVATION = ("OBS", "Uavklart observasjon — velg type ved gjennomgang")
+
+
+def resolve_detection_class(cls_name: str):
+    """Returner app-klassifisering for kjente YOLO-klasser, ellers ``None``."""
+    if cls_name == GENERIC_OBSERVATION_CLASS:
+        return GENERIC_OBSERVATION
+    return CLASS_MAP.get(cls_name)
+
 MATERIAL_CLASSES = [
     "mat_plast", "mat_betong", "mat_leire", "mat_stojejern",
     "mat_stal", "mat_grp", "mat_asbest",
 ]
-MATERIAL_MODEL_PATH = Path(__file__).parent / "best_material.pt"
+MATERIAL_MODEL_PATH = SERVER_DIR / "best_material.pt"
 
 _model = None
 _material_model = None
@@ -106,7 +128,7 @@ def get_model():
     global _model
     if _model is None:
         from ultralytics import YOLO
-        path = "best.pt" if os.path.exists("best.pt") else "yolov8n.pt"
+        path = str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else "yolov8n.pt"
         _model = YOLO(path)
         print(f"[YOLO] Loaded model: {path}")
     return _model
@@ -221,7 +243,7 @@ class TrainRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "model": "best.pt" if os.path.exists("best.pt") else "yolov8n.pt (placeholder)",
+        "model": str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else "yolov8n.pt (placeholder)",
         "material_model": "best_material.pt" if MATERIAL_MODEL_PATH.exists() else None,
         "training": _training_state,
         "material_training": _material_training_state,
@@ -295,26 +317,23 @@ def analyze(req: AnalyzeRequest):
         img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
 
         results = yolo(img, verbose=False)
-        seen = set()
         for result in results:
-            for box in result.boxes:
+            for box_index, box in enumerate(result.boxes):
                 cls_id = int(box.cls[0])
                 conf = float(box.conf[0])
                 if conf < 0.35: continue
                 cls_name = yolo.names[cls_id]
-                if cls_name in seen: continue
-                seen.add(cls_name)
-
-                if cls_name not in CLASS_MAP:
+                resolved_class = resolve_detection_class(cls_name)
+                if resolved_class is None:
                     continue
-                kode, navn = CLASS_MAP[cls_name]
+                kode, navn = resolved_class
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
                 cy = ((y1 + y2) / 2) / img.height
                 klokke = estimate_klokke(cx, cy)
 
                 findings.append({
-                    "id": f"OBS-{int(frame.timeSeconds * 1000)}-{cls_id}",
+                    "id": f"OBS-{int(frame.timeSeconds * 1000)}-{cls_id}-{box_index}",
                     "kode": kode, "type": cls_name, "navn": navn,
                     "grad": confidence_to_grad(conf), "klokke": klokke, "merknad": "",
                     "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
@@ -446,7 +465,7 @@ def _run_training(entries, epochs: int):
             "started_at": time.time(), "finished_at": None, "error": None,
         })
 
-        root = Path("./training_run")
+        root = SERVER_DIR / "training_run"
         if root.exists(): shutil.rmtree(root)
 
         count = _prepare_dataset(entries, root)
@@ -458,7 +477,7 @@ def _run_training(entries, epochs: int):
 
         _training_state["phase"] = "training"
 
-        base = "best.pt" if os.path.exists("best.pt") else "yolov8n.pt"
+        base = str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else "yolov8n.pt"
         model = YOLO(base)
 
         def on_epoch_end(trainer):
@@ -469,13 +488,14 @@ def _run_training(entries, epochs: int):
         model.train(
             data=str(root / "data.yaml"),
             epochs=epochs, imgsz=640, batch=8,
-            project="./training_run", name="run",
+            project=str(root), name="run",
             exist_ok=True, verbose=False,
         )
 
-        best_path = Path("./training_run/run/weights/best.pt")
+        best_path = root / "run" / "weights" / "best.pt"
         if best_path.exists():
-            shutil.copy(best_path, "best.pt")
+            YOLO_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(best_path, YOLO_MODEL_PATH)
             reload_model()
 
         _training_state.update({"phase": "done", "running": False, "finished_at": time.time()})
@@ -555,7 +575,7 @@ def _run_material_training(entries, epochs: int):
             "started_at": time.time(), "finished_at": None, "error": None,
         })
 
-        root = Path("./material_training_run")
+        root = SERVER_DIR / "material_training_run"
         if root.exists(): shutil.rmtree(root)
 
         count = _prepare_material_dataset(entries, root)
@@ -578,11 +598,11 @@ def _run_material_training(entries, epochs: int):
         model.train(
             data=str(root),
             epochs=epochs, imgsz=224, batch=16,
-            project="./material_training_run", name="run",
+            project=str(root), name="run",
             exist_ok=True, verbose=False,
         )
 
-        best_path = Path("./material_training_run/run/weights/best.pt")
+        best_path = root / "run" / "weights" / "best.pt"
         if best_path.exists():
             shutil.copy(best_path, str(MATERIAL_MODEL_PATH))
             reload_material_model()

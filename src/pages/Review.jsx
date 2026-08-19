@@ -8,6 +8,7 @@ import { T } from '../theme.js'
 
 function FindingCard({ f, onUpdate }) {
   const obs = OBSERVATIONS.find(o => o.id === f.type || o.kode === f.kode)
+  const needsClassification = f.type === 'observasjon' && f.kode === 'OBS'
   const sevInfo = SEVERITY.find(s => s.grad === f.grad)
   const statusStyle = {
     confirmed: { border: T.success, label: '✓ Bekreftet', bg: T.successLight, color: T.success },
@@ -45,6 +46,22 @@ function FindingCard({ f, onUpdate }) {
       </div>
 
       <div style={{ padding: '0 14px 14px' }}>
+        {needsClassification && (
+          <div style={{ marginBottom: 12, padding: '10px', borderRadius: 8, background: '#FFF7ED', border: '1px solid #FED7AA' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#9A3412', marginBottom: 7 }}>VELG OBSERVASJONSTYPE FØR BEKREFTELSE</div>
+            <select
+              value=""
+              onChange={e => {
+                const selected = OBSERVATIONS.find(o => o.id === e.target.value)
+                if (selected) onUpdate({ type: selected.id, kode: selected.kode, navn: selected.navn, grad: selected.info ? 0 : f.grad })
+              }}
+              style={{ width: '100%', background: T.input, border: `1.5px solid ${T.inputBorder}`, borderRadius: 7, color: T.textPrimary, fontSize: 12, padding: '8px 10px', fontFamily: T.fontSans }}
+            >
+              <option value="" disabled>Velg riktig WRC-observasjon …</option>
+              {OBSERVATIONS.map(o => <option key={o.id} value={o.id}>{o.kode} — {o.navn}</option>)}
+            </select>
+          </div>
+        )}
         {!obs?.info && (
           <div style={{ marginBottom: 10 }}>
             <div style={{ fontSize: 10, fontWeight: 600, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 6 }}>ALVORLIGHETSGRAD</div>
@@ -95,8 +112,8 @@ function FindingCard({ f, onUpdate }) {
           <button onClick={() => onUpdate({ status: 'normal' })} style={{ flex: 1, padding: '9px 6px', border: '1.5px solid #059669', borderRadius: 8, background: f.status === 'normal' ? '#ECFDF5' : 'transparent', color: '#059669', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
             ~ Normalt
           </button>
-          <button onClick={() => onUpdate({ status: 'confirmed' })} style={{ flex: 2, padding: '9px 6px', border: 'none', borderRadius: 8, background: f.status === 'confirmed' ? 'linear-gradient(135deg, #065F46, #059669)' : T.input, color: f.status === 'confirmed' ? '#fff' : T.textBody, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-            ✓ Bekreft
+          <button disabled={needsClassification} onClick={() => onUpdate({ status: 'confirmed' })} style={{ flex: 2, padding: '9px 6px', border: 'none', borderRadius: 8, background: f.status === 'confirmed' ? 'linear-gradient(135deg, #065F46, #059669)' : T.input, color: f.status === 'confirmed' ? '#fff' : T.textBody, fontSize: 12, fontWeight: 700, cursor: needsClassification ? 'not-allowed' : 'pointer', opacity: needsClassification ? 0.55 : 1, fontFamily: T.fontSans }}>
+            {needsClassification ? 'Velg type først' : '✓ Bekreft'}
           </button>
         </div>
       </div>
