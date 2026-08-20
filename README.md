@@ -20,6 +20,9 @@ server/         FastAPI + Ultralytics YOLOv8 — valgfri selvhostet inferens-/tr
   main.py       /analyze (deteksjon), /train (+ /train-material), /health
   render.yaml   Render.com Blueprint-deploy (server/ som rootDir)
 
+app_server/     Node.js-appserver for innlogging, SQLite, opplasting, review-kø,
+                fryste datasettversjoner, modellregister og rapporthistorikk
+
 training_run/, runs/, server/runs/   Lokale treningskjøringer (ikke i git, se .gitignore)
 zapit_bilder/   ~9300 rå bilder sortert i mapper per skadekode (ikke i git)
 colab_yolo_training.ipynb   Tren YOLOv8 på GPU i Google Colab fra app-eksportert datasett
@@ -51,6 +54,28 @@ eller under Innstillinger i appen.
 
 For Android-bygg, se [ANDROID_BYGG.md](ANDROID_BYGG.md).
 For YOLO-serveren, se [server/README.md](server/README.md).
+
+## Delt Node.js-appserver
+
+Den delte arbeidsflyten for brukere, rapporthistorikk, Zapit-review og
+reproduserbare datasettversjoner kjøres separat fra Vite-klienten:
+
+```powershell
+npm run app-server
+```
+
+Viktige servervariabler:
+
+- `APP_DB_PATH`: SQLite-databasen. Standard er `app_data/rorinspektor.sqlite`.
+- `APP_STORAGE_DIR`: opplastede videoer, bilder, modeller og rapporter.
+- `APP_BACKUP_DIR`: varig mappe for databasebackuper. Standard er `backups`
+  ved siden av `APP_DB_PATH`.
+- `APP_ALLOWED_ORIGINS`: kommaseparerte nettleser-origin som får bruke API-et.
+
+Ved import av en ny review-kø tar serveren automatisk én full databasebackup
+før køen opprettes, og en ny backup rett før kontrollert cutover. Begge
+registreres med SHA-256 og størrelse. Cutover blokkeres dersom backupen fra før
+importen mangler eller ikke består integritetskontrollen.
 
 ## Status på egentrent YOLO-modell
 

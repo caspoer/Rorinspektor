@@ -31,6 +31,20 @@ export function openDatabase(dbPath) {
   if (!reviewQueueItemColumns.has('suggested_decision')) {
     db.exec("ALTER TABLE review_queue_items ADD COLUMN suggested_decision TEXT NOT NULL DEFAULT ''")
   }
+  const reviewQueueColumns = new Set(db.prepare('PRAGMA table_info(review_queues)').all().map(column => column.name))
+  const reviewQueueMigrations = {
+    import_backup_name: "TEXT NOT NULL DEFAULT ''",
+    import_backup_sha256: "TEXT NOT NULL DEFAULT ''",
+    import_backup_size_bytes: 'INTEGER NOT NULL DEFAULT 0',
+    import_backup_created_at: "TEXT NOT NULL DEFAULT ''",
+    cutover_backup_name: "TEXT NOT NULL DEFAULT ''",
+    cutover_backup_sha256: "TEXT NOT NULL DEFAULT ''",
+    cutover_backup_size_bytes: 'INTEGER NOT NULL DEFAULT 0',
+    cutover_backup_created_at: "TEXT NOT NULL DEFAULT ''",
+  }
+  for (const [column, definition] of Object.entries(reviewQueueMigrations)) {
+    if (!reviewQueueColumns.has(column)) db.exec(`ALTER TABLE review_queues ADD COLUMN ${column} ${definition}`)
+  }
   const segmentColumns = new Set(db.prepare('PRAGMA table_info(segments)').all().map(column => column.name))
   const segmentMigrations = {
     inspection_method: "TEXT NOT NULL DEFAULT ''",

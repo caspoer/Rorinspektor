@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { basename, extname, resolve } from 'node:path'
+import { backup as backupDatabase } from 'node:sqlite'
+import { basename, dirname, extname, resolve } from 'node:path'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
@@ -210,7 +211,19 @@ function mapReviewQueue(row) {
     sourceSha256: row.source_sha256,
     status: row.status,
     createdAt: row.created_at,
+    importBackup: row.import_backup_name ? {
+      fileName: row.import_backup_name,
+      sha256: row.import_backup_sha256,
+      sizeBytes: Number(row.import_backup_size_bytes),
+      createdAt: row.import_backup_created_at,
+    } : null,
     cutoverAt: row.cutover_at,
+    cutoverBackup: row.cutover_backup_name ? {
+      fileName: row.cutover_backup_name,
+      sha256: row.cutover_backup_sha256,
+      sizeBytes: Number(row.cutover_backup_size_bytes),
+      createdAt: row.cutover_backup_created_at,
+    } : null,
     itemCount: row.item_count == null ? undefined : Number(row.item_count),
     pendingCount: row.pending_count == null ? undefined : Number(row.pending_count),
     reviewedCount: row.reviewed_count == null ? undefined : Number(row.reviewed_count),
@@ -434,6 +447,7 @@ function route(pathname, pattern) {
 export function createAppServer({
   dbPath = resolve('app_data', 'rorinspektor.sqlite'),
   storageDir = resolve('app_data', 'uploads'),
+  backupDir,
   allowedOrigins = ['http://localhost:5173'],
   secureCookies = false,
   sessionTtlMs = 12 * 60 * 60 * 1000,
@@ -442,8 +456,37 @@ export function createAppServer({
   const db = openDatabase(dbPath)
   const uploads = resolve(storageDir)
   const tempUploads = resolve(uploads, '.tmp')
+  const backups = resolve(backupDir || resolve(dirname(dbPath), 'backups'))
   mkdirSync(tempUploads, { recursive: true })
+  mkdirSync(backups, { recursive: true })
   const origins = new Set(allowedOrigins)
+
+  async function createVerifiedDatabaseBackup(prefix, identity, timestamp) {
+    const identityFingerprint = createHash('sha256').update(identity).digest('hex').slice(0, 12)
+    const timeKey = timestamp.replace(/[^0-9]/g, '').slice(0, 17)
+    const fileName = `${prefix}-${timeKey}-${identityFingerprint}-${randomUUID()}.sqlite`
+    const backupPath = resolve(backups, fileName)
+    await backupDatabase(db, backupPath)
+    return {
+      fileName,
+      sha256: await sha256File(backupPath),
+      sizeBytes: statSync(backupPath).size,
+      createdAt: timestamp,
+    }
+  }
+
+  async function assertRecordedBackup(backup, label) {
+    if (!backup?.fileName || !backup.sha256 || !backup.createdAt || !Number.isSafeInteger(backup.sizeBytes) || backup.sizeBytes <= 0) {
+      throw new HttpError(409, `${label} mangler eller er ufullstendig.`)
+    }
+    if (basename(backup.fileName) !== backup.fileName) throw new HttpError(409, `${label} har ugyldig filnavn.`)
+    const backupPath = resolve(backups, backup.fileName)
+    if (!existsSync(backupPath)) throw new HttpError(409, `${label} finnes ikke på serveren.`)
+    const sizeBytes = statSync(backupPath).size
+    if (sizeBytes !== backup.sizeBytes || await sha256File(backupPath) !== backup.sha256) {
+      throw new HttpError(409, `${label} består ikke integritetskontrollen.`)
+    }
+  }
 
   function corsHeaders(req) {
     const origin = req.headers.origin
@@ -1061,12 +1104,17 @@ export function createAppServer({
         const schemaVersion = Number(body.schemaVersion)
         if (!Number.isSafeInteger(schemaVersion) || schemaVersion < 1) throw new HttpError(400, 'Ugyldig versjon for importmanifestet.')
         const id = optionalText(body.id, 160) || randomUUID()
+        const name = requireText(body.name, 'Kønavn', 300)
+        const sourceName = requireText(body.sourceName, 'Kildenavn', 500)
+        if (db.prepare('SELECT 1 FROM review_queues WHERE id=?').get(id)) throw new HttpError(409, 'Review-køens ID er allerede i bruk.')
         const timestamp = nowIso()
+        const importBackup = await createVerifiedDatabaseBackup('review-import', sourceSha256, timestamp)
         db.prepare(`INSERT INTO review_queues
-          (id, created_by_user_id, name, schema_version, source_name, source_sha256, status, created_at, cutover_at)
-          VALUES (?, ?, ?, ?, ?, ?, 'active', ?, '')`)
-          .run(id, user.id, requireText(body.name, 'Kønavn', 300), schemaVersion,
-            requireText(body.sourceName, 'Kildenavn', 500), sourceSha256, timestamp)
+          (id, created_by_user_id, name, schema_version, source_name, source_sha256, status, created_at,
+           import_backup_name, import_backup_sha256, import_backup_size_bytes, import_backup_created_at, cutover_at)
+          VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, '')`)
+          .run(id, user.id, name, schemaVersion, sourceName, sourceSha256, timestamp,
+            importBackup.fileName, importBackup.sha256, importBackup.sizeBytes, importBackup.createdAt)
         return sendJson(res, 201, { queue: mapReviewQueue(db.prepare('SELECT * FROM review_queues WHERE id=?').get(id)), idempotent: false }, headers)
       }
 
@@ -1195,11 +1243,30 @@ export function createAppServer({
           FROM review_queue_items WHERE review_queue_id=? GROUP BY source_image_sha256 HAVING COUNT(*)>1 LIMIT 1`).get(queue.id)
         if (duplicateImage) throw new HttpError(409, 'Samme bildefingeravtrykk finnes flere ganger i importen.')
 
+        await assertRecordedBackup({
+          fileName: queue.import_backup_name,
+          sha256: queue.import_backup_sha256,
+          sizeBytes: Number(queue.import_backup_size_bytes),
+          createdAt: queue.import_backup_created_at,
+        }, 'Databasens backup fra før importen')
+
         if (queue.cutover_at) {
           return sendJson(res, 200, { queue: mapReviewQueue(queue), counts: actual, idempotent: true }, headers)
         }
         const timestamp = nowIso()
-        db.prepare("UPDATE review_queues SET cutover_at=? WHERE id=? AND cutover_at=''").run(timestamp, queue.id)
+        const backup = await createVerifiedDatabaseBackup('review-cutover', queue.id, timestamp)
+        const updated = db.prepare(`UPDATE review_queues
+          SET cutover_at=?, cutover_backup_name=?, cutover_backup_sha256=?,
+              cutover_backup_size_bytes=?, cutover_backup_created_at=?
+          WHERE id=? AND cutover_at=''`)
+          .run(timestamp, backup.fileName, backup.sha256, backup.sizeBytes, backup.createdAt, queue.id)
+        if (Number(updated.changes) !== 1) {
+          const concurrentQueue = db.prepare('SELECT * FROM review_queues WHERE id=?').get(queue.id)
+          if (concurrentQueue?.cutover_at) {
+            return sendJson(res, 200, { queue: mapReviewQueue(concurrentQueue), counts: actual, idempotent: true }, headers)
+          }
+          throw new Error('Cutover kunne ikke registreres etter fullført databasebackup.')
+        }
         return sendJson(res, 200, {
           queue: mapReviewQueue(db.prepare('SELECT * FROM review_queues WHERE id=?').get(queue.id)),
           counts: actual,
@@ -1600,6 +1667,7 @@ export function startFromEnvironment() {
   const app = createAppServer({
     dbPath: process.env.APP_DB_PATH || resolve('app_data', 'rorinspektor.sqlite'),
     storageDir: process.env.APP_STORAGE_DIR || resolve('app_data', 'uploads'),
+    backupDir: process.env.APP_BACKUP_DIR || undefined,
     allowedOrigins,
     secureCookies: process.env.APP_SECURE_COOKIES === 'true',
     maxUploadBytes: Number(process.env.APP_MAX_UPLOAD_BYTES || DEFAULT_UPLOAD_LIMIT),

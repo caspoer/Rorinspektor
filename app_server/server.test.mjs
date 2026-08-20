@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
 import { createAppServer } from './server.mjs'
@@ -330,6 +331,16 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
 
   result = await readResponse(await api('/api/review-queues', {
     method: 'POST', body: {
+      name: '', schemaVersion: 1,
+      sourceName: 'ugyldig.csv', sourceSha256: reviewSourceSha256,
+    },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /Kønavn mangler/i)
+  assert.deepEqual(await readdir(join(root, 'backups')), [])
+
+  result = await readResponse(await api('/api/review-queues', {
+    method: 'POST', body: {
       name: 'Zapit TK/RE kontrollkø', schemaVersion: 1,
       sourceName: 'zapit_tk_re_review_queue.csv', sourceSha256: reviewSourceSha256,
     },
@@ -337,6 +348,19 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 201)
   assert.equal(result.payload.idempotent, false)
   assert.equal(result.payload.queue.cutoverAt, '')
+  assert.ok(result.payload.queue.importBackup)
+  assert.match(result.payload.queue.importBackup.fileName, /^review-import-[0-9]+-[a-f0-9]{12}-[a-f0-9-]+\.sqlite$/)
+  const importBackup = result.payload.queue.importBackup
+  const importBackupPath = join(root, 'backups', importBackup.fileName)
+  const importBackupBytes = await readFile(importBackupPath)
+  assert.equal(importBackup.sizeBytes, importBackupBytes.length)
+  assert.equal(importBackup.sha256, createHash('sha256').update(importBackupBytes).digest('hex').toUpperCase())
+  const importBackupDb = new DatabaseSync(importBackupPath, { readOnly: true })
+  try {
+    assert.equal(Number(importBackupDb.prepare('SELECT COUNT(*) AS count FROM review_queues').get().count), 0)
+  } finally {
+    importBackupDb.close()
+  }
   const reviewQueueId = result.payload.queue.id
 
   result = await readResponse(await api('/api/review-queues', {
@@ -348,6 +372,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.idempotent, true)
   assert.equal(result.payload.queue.id, reviewQueueId)
+  assert.deepEqual(result.payload.queue.importBackup, importBackup)
 
   const reviewItemImport = {
     reviewId: 'ZAP-TEST-001', imageFileId: reviewImageFileId, inspectionGroup: '#AM-TEST-REVIEW',
@@ -408,23 +433,55 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.deepEqual(result.payload.details.actual, {
     itemCount: 1, pendingCount: 1, inspectionGroupCount: 1, observationBundleCount: 1,
   })
+  const backupsBeforeCutover = (await readdir(join(root, 'backups'))).filter(name => name.endsWith('.sqlite'))
+  assert.deepEqual(backupsBeforeCutover, [importBackup.fileName])
 
   const cutoverBody = {
     confirmed: true, expectedItemCount: 1, expectedPendingCount: 1,
     expectedInspectionGroupCount: 1, expectedObservationBundleCount: 1,
   }
+  await writeFile(importBackupPath, Buffer.from('manipulert backup'))
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
+    method: 'POST', body: cutoverBody,
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /integritetskontrollen/i)
+  assert.equal(app.db.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(reviewQueueId).cutover_at, '')
+  const backupsAfterRejectedCutover = (await readdir(join(root, 'backups'))).filter(name => name.endsWith('.sqlite'))
+  assert.deepEqual(backupsAfterRejectedCutover, [importBackup.fileName])
+  await writeFile(importBackupPath, importBackupBytes)
+
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
     method: 'POST', body: cutoverBody,
   }))
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.idempotent, false)
   assert.ok(result.payload.queue.cutoverAt)
+  assert.ok(result.payload.queue.cutoverBackup)
+  assert.match(result.payload.queue.cutoverBackup.fileName, /^review-cutover-[0-9]+-[a-f0-9]{12}-[a-f0-9-]+\.sqlite$/)
+  assert.equal(result.payload.queue.cutoverBackup.createdAt, result.payload.queue.cutoverAt)
+  const cutoverBackup = result.payload.queue.cutoverBackup
+  const cutoverBackupPath = join(root, 'backups', cutoverBackup.fileName)
+  const cutoverBackupBytes = await readFile(cutoverBackupPath)
+  assert.equal(cutoverBackup.sizeBytes, cutoverBackupBytes.length)
+  assert.equal(cutoverBackup.sha256, createHash('sha256').update(cutoverBackupBytes).digest('hex').toUpperCase())
+  const backupDb = new DatabaseSync(cutoverBackupPath, { readOnly: true })
+  try {
+    const backedUpQueue = backupDb.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(reviewQueueId)
+    assert.equal(backedUpQueue.cutover_at, '')
+    assert.equal(Number(backupDb.prepare('SELECT COUNT(*) AS count FROM review_queue_items WHERE review_queue_id=?').get(reviewQueueId).count), 1)
+  } finally {
+    backupDb.close()
+  }
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
     method: 'POST', body: cutoverBody,
   }))
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.idempotent, true)
+  assert.deepEqual(result.payload.queue.cutoverBackup, cutoverBackup)
+  const persistedBackupDatabases = (await readdir(join(root, 'backups'))).filter(name => name.endsWith('.sqlite'))
+  assert.deepEqual(persistedBackupDatabases.sort(), [importBackup.fileName, cutoverBackup.fileName].sort())
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
     method: 'POST', body: { ...reviewItemImport, reviewId: 'ZAP-TEST-AFTER-CUTOVER' },

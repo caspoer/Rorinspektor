@@ -177,7 +177,15 @@ CREATE TABLE IF NOT EXISTS review_queues (
   source_sha256 TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
   created_at TEXT NOT NULL,
-  cutover_at TEXT NOT NULL
+  import_backup_name TEXT NOT NULL DEFAULT '',
+  import_backup_sha256 TEXT NOT NULL DEFAULT '',
+  import_backup_size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (import_backup_size_bytes >= 0),
+  import_backup_created_at TEXT NOT NULL DEFAULT '',
+  cutover_at TEXT NOT NULL,
+  cutover_backup_name TEXT NOT NULL DEFAULT '',
+  cutover_backup_sha256 TEXT NOT NULL DEFAULT '',
+  cutover_backup_size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (cutover_backup_size_bytes >= 0),
+  cutover_backup_created_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS review_queue_items (

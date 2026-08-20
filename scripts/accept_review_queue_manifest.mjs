@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { mkdtemp } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
 import { createAppServer } from '../app_server/server.mjs'
 import { commitManifest, prepareManifest } from './import_review_queue_manifest.mjs'
@@ -46,7 +47,29 @@ if (!manifestPath) {
     })
     assert.equal(result.idempotent, false)
     assert.ok(result.queue.cutoverAt)
+    assert.ok(result.queue.importBackup)
+    assert.ok(result.queue.cutoverBackup)
     assert.deepEqual(result.counts, manifest.counts)
+
+    const verifyBackupFile = async metadata => {
+      const bytes = await readFile(join(artifactRoot, 'backups', metadata.fileName))
+      assert.equal(bytes.length, metadata.sizeBytes)
+      assert.equal(createHash('sha256').update(bytes).digest('hex').toUpperCase(), metadata.sha256)
+      return join(artifactRoot, 'backups', metadata.fileName)
+    }
+    const importBackupPath = await verifyBackupFile(result.queue.importBackup)
+    const cutoverBackupPath = await verifyBackupFile(result.queue.cutoverBackup)
+    const importBackupDb = new DatabaseSync(importBackupPath, { readOnly: true })
+    const cutoverBackupDb = new DatabaseSync(cutoverBackupPath, { readOnly: true })
+    try {
+      assert.equal(Number(importBackupDb.prepare('SELECT COUNT(*) AS count FROM review_queues').get().count), 0)
+      const backedUpQueue = cutoverBackupDb.prepare('SELECT cutover_at FROM review_queues').get()
+      assert.equal(backedUpQueue.cutover_at, '')
+      assert.equal(Number(cutoverBackupDb.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count), manifest.counts.itemCount)
+    } finally {
+      importBackupDb.close()
+      cutoverBackupDb.close()
+    }
 
     const dbCounts = app.db.prepare(`SELECT
       COUNT(*) AS item_count,
@@ -72,6 +95,8 @@ if (!manifestPath) {
       sourceCsvSha256: manifest.sourceCsvSha256,
       counts: normalizedCounts,
       cutoverAt: queue.cutover_at,
+      importBackup: result.queue.importBackup,
+      cutoverBackup: result.queue.cutoverBackup,
       finalLog: logs.at(-1),
       realDatabaseChanged: false,
     }, null, 2))
