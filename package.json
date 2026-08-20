@@ -9,6 +9,7 @@
     "test:app-server": "node --test app_server/server.test.mjs",
     "test:review-import": "node --test scripts/import_review_queue_manifest.test.mjs",
     "test:review-manifest-builder": "python -m unittest scripts.test_build_review_queue_manifest",
+    "accept:review-manifest": "node scripts/accept_review_queue_manifest.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
