@@ -1,0 +1,29 @@
+{
+  "videos": [
+    {
+      "group": "VID001",
+      "source_video": "D:\\Ny mappe (2)\\Solvikveien_1A.mp4",
+      "source_sha256": "7B607E1B2CA764E21BC9B1DECA4DF8942343A2ED8D78097051F3557DC6C1ABE7",
+      "fps": 30.0,
+      "frame_count": 6598,
+      "duration_seconds": 219.93333333333334,
+      "width": 1280,
+      "height": 720,
+      "extracted_frames": 73
+    },
+    {
+      "group": "VID002",
+      "source_video": "D:\\Ny mappe (2)\\Stigningen_11_.mp4",
+      "source_sha256": "104018F3991EF6B6EA2E2750DAA6950808733BCDAD8655B83AECC128448B7572",
+      "fps": 30.0,
+      "frame_count": 11362,
+      "duration_seconds": 378.73333333333335,
+      "width": 1280,
+      "height": 720,
+      "extracted_frames": 126
+    }
+  ],
+  "total_frames": 199,
+  "review_only": true,
+  "split_rule": "All frames from a group must remain in one inspection split."
+}

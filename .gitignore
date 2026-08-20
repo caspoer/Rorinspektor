@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Lokal database, sesjoner og opplastede kunde-/inspeksjonsfiler
+/app_data/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -1,0 +1,173 @@
+import base64
+import csv
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from dataset_preparation import (
+    DatasetPreparationError,
+    SPLITS,
+    prepare_tk_re_dataset,
+    split_for_group,
+    validate_frozen_manifest,
+)
+
+
+def image_url(red: int, green: int, blue: int) -> str:
+    image = Image.new("RGB", (64, 48), (red % 256, green % 256, blue % 256))
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def group_for(split: str, seed: int, suffix: str) -> str:
+    for index in range(10_000):
+        group = f"{suffix}-{index}"
+        if split_for_group(group, seed) == split:
+            return group
+    raise AssertionError(f"fant ingen gruppe for {split}")
+
+
+def valid_entries(seed: int = 20260820):
+    groups = {
+        split: group_for(split, seed, f"inspection-{split}")
+        for split in SPLITS
+    }
+    split_counts = {"train": 14, "val": 3, "test": 3}
+    entries = []
+    serial = 0
+    for class_index, class_name in enumerate(("stikkledning", "retningsendring")):
+        for split, count in split_counts.items():
+            for _ in range(count):
+                serial += 1
+                entries.append({
+                    "image_url": image_url(serial, class_index * 70, serial * 3),
+                    "observation_type": class_name,
+                    "bbox": {"cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.2},
+                    "group_id": groups[split],
+                    "verified": True,
+                })
+    for split_index, (split, count) in enumerate(split_counts.items()):
+        for _ in range(count):
+            serial += 1
+            entries.append({
+                "image_url": image_url(serial, 210 + split_index, serial * 5),
+                "observation_type": "normal",
+                "group_id": groups[split],
+                "verified": True,
+                "negative_confirmed": True,
+            })
+    return entries
+
+
+class DatasetPreparationTests(unittest.TestCase):
+    def test_writes_leak_free_two_class_dataset_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary = prepare_tk_re_dataset(valid_entries(), root)
+
+            self.assertEqual(summary["class_counts"], {
+                "retningsendring": 20,
+                "stikkledning": 20,
+            })
+            self.assertEqual(summary["unique_images"], 60)
+            self.assertEqual(summary["confirmed_negatives"], 20)
+            self.assertEqual(set(summary["splits"]), set(SPLITS))
+            self.assertTrue(all(summary["splits"][split]["groups"] >= 1 for split in SPLITS))
+            self.assertIn("test: images/test", (root / "data.yaml").read_text(encoding="utf-8"))
+
+            with (root / "split_manifest.csv").open(newline="", encoding="utf-8") as handle:
+                rows = list(csv.DictReader(handle))
+            group_splits = {}
+            for row in rows:
+                previous = group_splits.setdefault(row["group"], row["split"])
+                self.assertEqual(previous, row["split"])
+            self.assertEqual(len(rows), 60)
+            self.assertEqual(
+                json.loads((root / "dataset_summary.json").read_text(encoding="utf-8"))["split_seed"],
+                20260820,
+            )
+
+            manifest = {
+                "splitSeed": summary["split_seed"],
+                "trainingSeed": 42,
+                "taxonomyVersion": summary["taxonomy_version"],
+                "classMap": {"0": "stikkledning", "1": "retningsendring"},
+                "classCounts": summary["class_counts"],
+                "confirmedNegatives": summary["confirmed_negatives"],
+                "groupSplit": summary["group_split"],
+                "splits": {
+                    split: {
+                        "images": values["images"],
+                        "groups": values["groups"],
+                        "negatives": values["confirmed_negatives"],
+                        "classes": values["classes"],
+                    }
+                    for split, values in summary["splits"].items()
+                },
+            }
+            validate_frozen_manifest(summary, manifest, summary["split_seed"])
+            manifest["classCounts"] = {"stikkledning": 21, "retningsendring": 20}
+            with self.assertRaisesRegex(DatasetPreparationError, "klassetall"):
+                validate_frozen_manifest(summary, manifest, summary["split_seed"])
+
+    def test_positive_without_explicit_box_is_rejected_not_invented(self):
+        entries = valid_entries()
+        entries[0]["bbox"] = None
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(DatasetPreparationError, "mangler eksplisitt boks"):
+                prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_large_and_pixel_thin_boxes_are_rejected(self):
+        for bbox, message in (
+            ({"cx": 0.5, "cy": 0.5, "w": 0.8, "h": 0.8}, "for stor"),
+            ({"cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.01}, "under fire"),
+        ):
+            entries = valid_entries()
+            entries[0]["bbox"] = bbox
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(DatasetPreparationError, message):
+                    prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_unconfirmed_normal_is_not_used_as_negative(self):
+        entries = valid_entries()
+        entries[-1]["negative_confirmed"] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(DatasetPreparationError, "normalbilder: 19/20"):
+                prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_exact_duplicate_annotations_are_merged_into_one_image(self):
+        entries = valid_entries()
+        duplicate = dict(entries[0])
+        entries.append(duplicate)
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = prepare_tk_re_dataset(entries, Path(tmp))
+            self.assertEqual(summary["unique_images"], 60)
+            self.assertEqual(summary["class_counts"]["stikkledning"], 20)
+
+    def test_classes_under_twenty_are_rejected(self):
+        entries = [entry for entry in valid_entries() if entry["observation_type"] != "stikkledning"]
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(DatasetPreparationError, "stikkledning=0"):
+                prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_identical_image_cannot_be_normal_and_positive(self):
+        entries = valid_entries()
+        entries.append({
+            "image_url": entries[0]["image_url"],
+            "observation_type": "normal",
+            "group_id": entries[0]["group_id"],
+            "verified": True,
+            "negative_confirmed": True,
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(DatasetPreparationError, "både normal og TK/RE"):
+                prepare_tk_re_dataset(entries, Path(tmp))
+
+
+if __name__ == "__main__":
+    unittest.main()

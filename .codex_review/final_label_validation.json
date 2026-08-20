@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "manifest_images": 352,
+  "excluded_images": 9,
+  "training_candidate_images": 343,
+  "labeled_images": 305,
+  "intentional_empty_images": 38,
+  "missing_label_files": 0,
+  "boxes": 339,
+  "class_counts": {
+    "KM": 27,
+    "TK": 27,
+    "RB": 6,
+    "RE": 232,
+    "Hindring": 8,
+    "Rust_Korrosjon": 26,
+    "VN": 1,
+    "Forskjøvet-skjøt": 2,
+    "BMF": 6,
+    "ME": 4
+  },
+  "applied": {
+    "backed_up": 337,
+    "unchanged_review_files": 195,
+    "missing_review_positive_files": 21,
+    "missing_review_empty_files": 8
+  },
+  "errors": [],
+  "warnings": [
+    "AM0336_ea1a1eca_9b62f516.txt:1: unusually broad box area=0.709",
+    "AM0336_f680e40f_f14fea5c.txt:1: unusually broad box area=0.636",
+    "AM0532_64c55585_662f1c60.txt:1: unusually broad box area=0.639",
+    "AM0532_94828df4_c01acfc5.txt:1: unusually broad box area=0.639",
+    "AM0532_bd383b6e_606f170d.txt:1: unusually broad box area=0.639",
+    "AM0790_5d03991b_1563e32c.txt:1: unusually broad box area=0.797",
+    "AM0852_8985d3dc_805a5f6d.txt:1: unusually broad box area=0.601",
+    "AM2963_0245e1b1_c680e1b7.txt:1: unusually broad box area=0.702",
+    "AM3014_e6bad290_3e67c0b1.txt:1: unusually broad box area=0.965",
+    "AM3236_07bb191d_0244e889.txt:1: unusually broad box area=0.788"
+  ],
+  "backup": "D:\\rorinspektor\\.codex_review\\labels_before_final_merge_20260819",
+  "exclusions": "D:\\rorinspektor\\.codex_review\\training_exclusions.csv"
+}

@@ -1,0 +1,70 @@
+[
+  {
+    "id": "near_same_group_001",
+    "kind": "near_same_group",
+    "members": [
+      "AM2412_732722a7_42140332.jpg",
+      "AM2412_c9c4b025_5dd4704f.jpg"
+    ],
+    "canonical": "AM2412_732722a7_42140332.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM2412_c9c4b025_5dd4704f.jpg"
+    ],
+    "label_hashes": {
+      "AM2412_732722a7_42140332.jpg": "1DF14CAFBD2FB71ECCEBC5978D1FE7DB564F90D9511323B55C8F8F7EE4F0AC3B",
+      "AM2412_c9c4b025_5dd4704f.jpg": "B59D03E3D2320FF47B7CD5AFAEDD992CD66D3FF6015B4C8DAA917E879278E978"
+    }
+  },
+  {
+    "id": "near_same_group_002",
+    "kind": "near_same_group",
+    "members": [
+      "AM3685_08b3a899_4b6b012a.jpg",
+      "AM3685_af4187d9_3f61c479.jpg"
+    ],
+    "canonical": "AM3685_08b3a899_4b6b012a.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM3685_af4187d9_3f61c479.jpg"
+    ],
+    "label_hashes": {
+      "AM3685_08b3a899_4b6b012a.jpg": "E759AC5B20C40299F59603E4B853EE0D28B45091D66E078EE57E1AB2F3A71519",
+      "AM3685_af4187d9_3f61c479.jpg": "5AFD3445460AC274DEA25351CA957A2C156619D4627B03257BC8D17CCCB68BE6"
+    }
+  },
+  {
+    "id": "near_same_group_003",
+    "kind": "near_same_group",
+    "members": [
+      "AM5300_b2e8bf6f_63f0072a.jpg",
+      "AM5300_bbb3688d_e0b39319.jpg"
+    ],
+    "canonical": "AM5300_b2e8bf6f_63f0072a.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM5300_bbb3688d_e0b39319.jpg"
+    ],
+    "label_hashes": {
+      "AM5300_b2e8bf6f_63f0072a.jpg": "0BD7CF6A1E3CBE0A248A86819DD28187558F6CEA87E8E0BDEC36FA46914F09E3",
+      "AM5300_bbb3688d_e0b39319.jpg": "FCC25E3B2AE396E7AE62E0946CF19BA67AF1FAA7D84CF7D7F3CE059A3CA3FF1D"
+    }
+  },
+  {
+    "id": "near_same_group_004",
+    "kind": "near_same_group",
+    "members": [
+      "AM5694_5cbafdb9_320b63e7.jpg",
+      "AM5694_668002fc_ae8d2831.jpg"
+    ],
+    "canonical": "AM5694_668002fc_ae8d2831.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM5694_5cbafdb9_320b63e7.jpg"
+    ],
+    "label_hashes": {
+      "AM5694_5cbafdb9_320b63e7.jpg": "E8E67D112BC1CA29C961905FA96F6D5226EDC21256557F7DF85296177B2E645E",
+      "AM5694_668002fc_ae8d2831.jpg": "E3C7C97913DFA5880C52E96E8D2A66ABD52A03C40B19CF01899769767AB68D72"
+    }
+  }
+]

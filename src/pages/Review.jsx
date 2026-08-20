@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
@@ -130,15 +130,13 @@ export default function Review() {
   const reportPath = `/report/${actualJobId}`
 
   const [job] = useState(() => getJob(actualJobId))
-  const [findings, setFindings] = useState([])
+  const [findings, setFindings] = useState(() => {
+    const raw = sessionStorage.getItem(findingsKey)
+    return raw ? JSON.parse(raw).map(f => ({ ...f, status: 'pending', klokke: f.klokke || '12' })) : []
+  })
   const [finishing, setFinishing] = useState(false)
 
   const seg = segId ? (job?.segmenter || []).find(s => s.id === segId) : null
-
-  useEffect(() => {
-    const raw = sessionStorage.getItem(findingsKey)
-    if (raw) setFindings(JSON.parse(raw).map(f => ({ ...f, status: 'pending', klokke: f.klokke || '12' })))
-  }, [findingsKey])
 
   const updateFinding = (i, patch) => {
     setFindings(prev => {
@@ -168,10 +166,12 @@ export default function Review() {
       image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
       observation_type: f.type, kode: f.kode, label: f.navn,
       description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
+      bbox: f.bbox || null,
       confidence: f.confidence,
       rortype: seg ? seg.material : job?.rortype,
       dimensjon: seg ? seg.dim : job?.dim,
       source_file: seg ? seg.navn : job?.ledId,
+      group_id: actualJobId,
       verified: true,
     })))
 
@@ -183,7 +183,9 @@ export default function Review() {
       rortype: seg ? seg.material : job?.rortype,
       dimensjon: seg ? seg.dim : job?.dim,
       source_file: seg ? seg.navn : job?.ledId,
+      group_id: actualJobId,
       verified: true,
+      negative_confirmed: true,
     })))
 
     sessionStorage.removeItem(findingsKey)

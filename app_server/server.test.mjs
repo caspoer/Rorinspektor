@@ -1,0 +1,725 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { createAppServer } from './server.mjs'
+import { buildReportSnapshot, REPORT_REVIEW_CHECKLIST, REPORT_REVIEW_CHECKLIST_VERSION } from '../src/lib/reportSnapshot.js'
+
+const ORIGIN = 'http://localhost:5173'
+const OBSERVATION_JPEG_BASE64 = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAeACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDwKtfw34S1jxddm30jT5r6RfvlAAicEjc5wq52nGSM4wKyK+y/hbpFno/gDQls7dLcXFnFcy7eskropZiepJP5AADgAVHHvGE+EMvhXoUlOpUfLG/wqyu27Wb9Fa/ddfN4W4fjxBipUqs+WEFd23fSy6L1d/Q+bbj4IeN7a3lmfQnKRqXIjuIXYgDPCq5JPsASa4m4t5bS4lgnieGeJikkcilWRgcEEHkEHtX3lXzz+0/pFna6loeoQ26RXl2syXEq8GQJ5ezPYkBiM9cYHQDH59wP4oY3iHNoZVmNCCdRS5ZQurOMXL3lKUtGk9U97adV9ZxNwThspwEsdhKsmoWupWd02lo0l1a36dTxCiiiv6PPyAK9B+HPxn1b4f2/2Ewpqelbi4tpXKtGSDny352gkgkEEcHGCSa8+oryM0ynA51hZYPMKSqU30ffumrNPzTTO/BY/E5bWWIwk3Ca6r8mtmvJ6Hu1x+1LK1vKIPDaRzlSI3kvS6q2OCVEYJGe2Rn1FeQeKvFWo+Mtam1PU5vNuJOFVeEiQdEQdlGf1JOSSTkUV4uS8IZHw9VlWyzDKE2rN3lJ27JybaXe1rno5jn+Z5tBU8bWcorW1klf0ilf5hRRRX2J8+f/2Q=='
+
+function splitForTest(group, seed) {
+  const bucket = BigInt(`0x${createHash('sha256').update(`${seed}:${group}`).digest('hex')}`) % 100n
+  if (bucket < 70n) return 'train'
+  if (bucket < 85n) return 'val'
+  return 'test'
+}
+
+function inspectionGroupsForSplit(split, seed, count) {
+  const groups = []
+  for (let index = 0; groups.length < count; index += 1) {
+    const group = `AM-FREEZE-${split.toUpperCase()}-${String(index).padStart(4, '0')}`
+    if (splitForTest(group, seed) === split) groups.push(group)
+  }
+  return groups
+}
+
+async function readResponse(response) {
+  const text = await response.text()
+  const payload = text ? JSON.parse(text) : null
+  return { response, payload }
+}
+
+test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'rorinspektor-api-'))
+  const app = createAppServer({
+    dbPath: join(root, 'test.sqlite'),
+    storageDir: join(root, 'uploads'),
+    allowedOrigins: [ORIGIN],
+    maxUploadBytes: 1024 * 1024,
+  })
+
+  await new Promise((resolve, reject) => {
+    app.server.once('error', reject)
+    app.server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = app.server.address()
+  const baseUrl = `http://127.0.0.1:${address.port}`
+  let cookie = ''
+
+  t.after(async () => {
+    await app.close()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  async function api(path, { method = 'GET', body, headers = {}, raw = false } = {}) {
+    const requestHeaders = { origin: ORIGIN, ...headers }
+    if (cookie) requestHeaders.cookie = cookie
+    let requestBody = body
+    if (body !== undefined && !raw) {
+      requestHeaders['content-type'] = 'application/json'
+      requestBody = JSON.stringify(body)
+    }
+    const response = await fetch(`${baseUrl}${path}`, { method, headers: requestHeaders, body: requestBody })
+    const setCookie = response.headers.get('set-cookie')
+    if (setCookie) cookie = setCookie.split(';', 1)[0]
+    return response
+  }
+
+  let result = await readResponse(await api('/api/health'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.requiresBootstrap, true)
+
+  result = await readResponse(await api('/api/auth/bootstrap', {
+    method: 'POST',
+    body: { email: 'admin@example.no', fullName: 'Testadministrator', password: 'SikkerTest123!' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.user.role, 'admin')
+  const adminUserId = result.payload.user.id
+  assert.match(cookie, /^ri_session=/)
+
+  result = await readResponse(await api('/api/auth/me'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.user.email, 'admin@example.no')
+
+  result = await readResponse(await api('/api/users', {
+    method: 'POST',
+    body: { email: 'inspektor@example.no', fullName: 'Testinspektør', password: 'InspektorTest123!', role: 'inspector' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.user.role, 'inspector')
+
+  result = await readResponse(await api('/api/jobs', {
+    method: 'POST',
+    body: { id: 'JOB-TEST-001', oppdragNr: 'TEST-001', addr: 'Testveien 1', kunde: 'Testkunde', dato: '2026-08-20' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.job.id, 'JOB-TEST-001')
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/segments', {
+    method: 'POST',
+    body: { id: 'SEG-001', navn: 'Kum A til Kum B', fraKum: 'A', tilKum: 'B', dim: 160, standard: 'RIN' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.segment.id, 'SEG-001')
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/observations', {
+    method: 'POST',
+    body: {
+      id: 'OBS-001', segmentId: 'SEG-001', type: 'TK', kode: 'TK', navn: 'Tilkobling',
+      avstand: 4.2, confidence: 0.83, status: 'confirmed', bbox: { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 },
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.deepEqual(result.payload.observation.bbox, { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 })
+
+  const syncedJob = {
+    id: 'JOB-TEST-001', oppdragNr: 'TEST-001', vaarRef: 'KUNDE-001', addr: 'Testveien 1', kunde: 'Testkunde',
+    firma: 'Testinspeksjon AS', operatør: 'Testadministrator', dato: '2026-08-20', status: 'aktiv',
+    segmenter: [
+      {
+        id: 'SEG-001', navn: 'Kum A til Kum B', fraKum: 'A', tilKum: 'B', retning: 'Medstrøms', ledId: 'LED-001',
+        dim: 160, material: 'PVC', rorBruk: 'Spillvann', forarbeid: 'Høytrykkspylt', kameratype: 'Stakekamera',
+        lengde: 12.5, standard: 'Norsk Vann 234/2018', inspeksjonsmetode: 'Rørinspeksjon med stakekamera',
+        inspeksjonsformal: 'Tilstandskontroll', lengdeReferanse: 'Senter kumlokk', rorform: 'Sirkulær',
+        lagringsmedium: 'Digital video', lagringsreferanse: 'kontroll.mp4',
+        obs: [{ id: 'OBS-001', type: 'TK', kode: 'TK', navn: 'Tilkobling', avstand: 4.2, klokke: '3', status: 'confirmed', bbox: { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 } }],
+      },
+      {
+        id: 'SEG-002', navn: 'Kum B til Kum C', fraKum: 'B', tilKum: 'C', retning: 'Medstrøms', ledId: 'LED-002',
+        dim: 200, material: 'Betong', rorBruk: 'Spillvann', forarbeid: 'Høytrykkspylt', lengde: 18,
+        standard: 'Norsk Vann 234/2018', inspeksjonsmetode: 'Rørinspeksjon med stakekamera',
+        inspeksjonsformal: 'Tilstandskontroll', lengdeReferanse: 'Senter kumlokk',
+        obs: [{ id: 'OBS-002', type: 'RE', kode: 'RE', navn: 'Retningsendring', avstand: 8.4, klokke: '12', status: 'confirmed' }],
+      },
+    ],
+  }
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/sync', { method: 'POST', body: { job: syncedJob, replaceChildren: true } }))
+  assert.equal(result.response.status, 200)
+  assert.deepEqual(result.payload.synced, { segments: 2, observations: 2 })
+
+  syncedJob.segmenter = syncedJob.segmenter.slice(0, 1)
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/sync', { method: 'POST', body: { job: syncedJob, replaceChildren: true } }))
+  assert.equal(result.response.status, 200)
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001'))
+  assert.equal(result.payload.job.segmenter.length, 1)
+  assert.equal(result.payload.observations.length, 1)
+
+  const videoBytes = Buffer.from('test-video-bytes')
+  result = await readResponse(await api('/api/uploads?jobId=JOB-TEST-001&segmentId=SEG-001&kind=video&filename=kontroll.mp4', {
+    method: 'POST', raw: true, body: videoBytes, headers: { 'content-type': 'video/mp4' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.file.byteSize, videoBytes.length)
+  assert.equal(result.payload.file.sha256, createHash('sha256').update(videoBytes).digest('hex').toUpperCase())
+  const fileId = result.payload.file.id
+
+  const rangedFile = await api(`/api/files/${fileId}`, { headers: { range: 'bytes=0-3' } })
+  assert.equal(rangedFile.status, 206)
+  assert.equal(rangedFile.headers.get('content-range'), `bytes 0-3/${videoBytes.length}`)
+  assert.deepEqual(Buffer.from(await rangedFile.arrayBuffer()), videoBytes.subarray(0, 4))
+
+  const observationImageBytes = Buffer.from(OBSERVATION_JPEG_BASE64, 'base64')
+  result = await readResponse(await api('/api/uploads?jobId=JOB-TEST-001&segmentId=SEG-001&observationId=OBS-001&kind=image&filename=observasjon.jpg', {
+    method: 'POST', raw: true, body: observationImageBytes, headers: { 'content-type': 'image/jpeg' },
+  }))
+  assert.equal(result.response.status, 201)
+  const observationImageFileId = result.payload.file.id
+  assert.equal(result.payload.file.sha256, createHash('sha256').update(observationImageBytes).digest('hex').toUpperCase())
+
+  syncedJob.segmenter[0].obs[0].grad = 3
+  syncedJob.segmenter[0].obs[0].sourceFileId = observationImageFileId
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/sync', { method: 'POST', body: { job: syncedJob, replaceChildren: true } }))
+  assert.equal(result.response.status, 200)
+
+  const reportSnapshot = buildReportSnapshot(syncedJob, 'Faglig kontrollert vurdering for testoppdraget.', '2026-08-20T12:00:00.000Z')
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/reports', {
+    method: 'POST',
+    body: { standard: 'Norsk Vann 234/2018', title: 'Gammelt skjema', summary: reportSnapshot.summary, content: { ...reportSnapshot, schemaVersion: 1 } },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /rapportsnapshot versjon 2/i)
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/reports', {
+    method: 'POST',
+    body: { standard: 'Norsk Vann 234/2018', title: 'Feil oppdrag', summary: reportSnapshot.summary, content: { ...reportSnapshot, job: { ...reportSnapshot.job, id: 'JOB-ANNEN' } } },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /Oppdrags-ID/i)
+
+  const invalidReportSnapshot = {
+    ...reportSnapshot,
+    segments: reportSnapshot.segments.map((segment, index) => index === 0 ? { ...segment, lengthReference: '' } : segment),
+  }
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/reports', {
+    method: 'POST',
+    body: { standard: 'Norsk Vann 234/2018', title: 'Ufullstendig rapport', summary: invalidReportSnapshot.summary, content: invalidReportSnapshot },
+  }))
+  assert.equal(result.response.status, 201)
+  const invalidReportId = result.payload.report.id
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/reports', {
+    method: 'POST',
+    body: { standard: 'Norsk Vann 234/2018', title: 'Testinspeksjon', summary: reportSnapshot.summary, content: reportSnapshot },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.report.status, 'draft')
+  const reportId = result.payload.report.id
+
+  const pdfBytes = Buffer.from('%PDF-1.4 test')
+  result = await readResponse(await api('/api/uploads?jobId=JOB-TEST-001&kind=report_pdf&filename=rapport.pdf', {
+    method: 'POST', raw: true, body: pdfBytes, headers: { 'content-type': 'application/pdf' },
+  }))
+  assert.equal(result.response.status, 201)
+  const reportFileId = result.payload.file.id
+
+  result = await readResponse(await api(`/api/reports/${reportId}/artifacts`, {
+    method: 'POST', body: { fileId: reportFileId, kind: 'pdf' },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.report.pdfFileId, reportFileId)
+
+  result = await readResponse(await api(`/api/reports/${invalidReportId}/artifacts`, {
+    method: 'POST', body: { fileId: reportFileId, kind: 'pdf' },
+  }))
+  assert.equal(result.response.status, 200)
+
+  const checklist = Object.fromEntries(REPORT_REVIEW_CHECKLIST.map(item => [item.id, true]))
+  result = await readResponse(await api(`/api/reports/${invalidReportId}/approve`, {
+    method: 'POST', body: { confirmed: true, checklistVersion: REPORT_REVIEW_CHECKLIST_VERSION, checklist },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /ikke komplett nok/i)
+  assert.ok(result.payload.details.some(detail => detail.includes('referansepunkt for lengde')))
+
+  result = await readResponse(await api(`/api/reports/${reportId}/approve`, {
+    method: 'POST', body: { confirmed: true, checklistVersion: REPORT_REVIEW_CHECKLIST_VERSION, checklist: {} },
+  }))
+  assert.equal(result.response.status, 400)
+
+  result = await readResponse(await api(`/api/reports/${reportId}/approve`, {
+    method: 'POST', body: { confirmed: true, checklistVersion: REPORT_REVIEW_CHECKLIST_VERSION, checklist },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.report.status, 'approved')
+  assert.ok(result.payload.report.approvedAt)
+  assert.notEqual(result.payload.report.pdfFileId, reportFileId)
+  assert.match(result.payload.report.approvalSnapshotSha256, /^[A-F0-9]{64}$/)
+  assert.match(result.payload.report.approvedPdfSha256, /^[A-F0-9]{64}$/)
+  assert.equal(result.payload.report.content.review.status, 'approved')
+  assert.equal(result.payload.report.content.review.approvedBy.fullName, 'Testadministrator')
+  assert.equal(result.payload.pdfArtifact.sha256, result.payload.report.approvedPdfSha256)
+  const approvedPdfFileId = result.payload.report.pdfFileId
+
+  result = await readResponse(await api(`/api/reports/${reportId}/approve`, {
+    method: 'POST', body: { confirmed: true, checklistVersion: REPORT_REVIEW_CHECKLIST_VERSION, checklist },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /Bare et rapportutkast/i)
+
+  const approvedPdf = await api(`/api/files/${approvedPdfFileId}`)
+  assert.equal(approvedPdf.status, 200)
+  const approvedPdfBytes = Buffer.from(await approvedPdf.arrayBuffer())
+  assert.equal(approvedPdfBytes.subarray(0, 4).toString('ascii'), '%PDF')
+  assert.ok(approvedPdfBytes.length > observationImageBytes.length)
+
+  result = await readResponse(await api('/api/datasets', {
+    method: 'POST',
+    body: {
+      name: 'TK/RE intern fasit', semanticVersion: '2026.08.20-test', sourceFingerprint: 'SHA256:TEST',
+      splitSeed: 42, trainingSeed: 42, classMap: { 0: 'stikkledning', 1: 'retningsendring' },
+      splitManifest: { strategy: 'inspection_group', train: 0.7, val: 0.15, test: 0.15 }, status: 'draft',
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.dataset.splitManifest.strategy, 'inspection_group')
+  const datasetId = result.payload.dataset.id
+
+  const datasetImageBytes = Buffer.from('synthetic-dataset-image')
+  result = await readResponse(await api('/api/uploads?kind=dataset_image&filename=AM-TEST-001.jpg', {
+    method: 'POST', raw: true, body: datasetImageBytes, headers: { 'content-type': 'image/jpeg' },
+  }))
+  assert.equal(result.response.status, 201)
+  const datasetImageFileId = result.payload.file.id
+
+  result = await readResponse(await api(`/api/datasets/${datasetId}/items`, {
+    method: 'POST',
+    body: {
+      clientEntryId: 'LOCAL-ENTRY-001', imageFileId: datasetImageFileId,
+      inspectionGroup: 'AM-TEST-001', sourceImagePath: 'images/test.jpg', sourceLabelPath: 'labels/test.txt',
+      split: 'train', isNegative: false, reviewStatus: 'approved',
+      annotations: [{ className: 'stikkledning', bbox: { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 } }],
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.item.inspectionGroup, 'AM-TEST-001')
+  assert.equal(result.payload.item.imageFileId, datasetImageFileId)
+  assert.equal(result.payload.item.imageSha256, createHash('sha256').update(datasetImageBytes).digest('hex').toUpperCase())
+
+  result = await readResponse(await api('/api/datasets'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.datasets[0].itemCount, 1)
+  assert.equal(result.payload.datasets[0].approvedCount, 1)
+
+  result = await readResponse(await api(`/api/datasets/${datasetId}/items`))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.items.length, 1)
+  assert.equal(result.payload.items[0].clientEntryId, 'LOCAL-ENTRY-001')
+  assert.equal(result.payload.items[0].imageUrl, `/api/files/${datasetImageFileId}`)
+
+  const reviewImageBytes = Buffer.from('independent-review-image')
+  result = await readResponse(await api('/api/uploads?kind=dataset_image&filename=ZAP-TEST-001.jpg', {
+    method: 'POST', raw: true, body: reviewImageBytes, headers: { 'content-type': 'image/jpeg' },
+  }))
+  assert.equal(result.response.status, 201)
+  const reviewImageFileId = result.payload.file.id
+  const reviewImageSha256 = createHash('sha256').update(reviewImageBytes).digest('hex').toUpperCase()
+  const reviewSourceSha256 = createHash('sha256').update('zapit-review-queue-test').digest('hex').toUpperCase()
+
+  result = await readResponse(await api('/api/uploads?kind=dataset_image&filename=ZAP-TEST-001-rerun.jpg', {
+    method: 'POST', raw: true, body: reviewImageBytes, headers: { 'content-type': 'image/jpeg' },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.file.id, reviewImageFileId)
+  assert.equal(result.payload.file.sha256, reviewImageSha256)
+
+  result = await readResponse(await api('/api/review-queues', {
+    method: 'POST', body: {
+      name: 'Zapit TK/RE kontrollkø', schemaVersion: 1,
+      sourceName: 'zapit_tk_re_review_queue.csv', sourceSha256: reviewSourceSha256,
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.idempotent, false)
+  assert.equal(result.payload.queue.cutoverAt, '')
+  const reviewQueueId = result.payload.queue.id
+
+  result = await readResponse(await api('/api/review-queues', {
+    method: 'POST', body: {
+      name: 'Samme import på nytt', schemaVersion: 1,
+      sourceName: 'zapit_tk_re_review_queue.csv', sourceSha256: reviewSourceSha256,
+    },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.idempotent, true)
+  assert.equal(result.payload.queue.id, reviewQueueId)
+
+  const reviewItemImport = {
+    reviewId: 'ZAP-TEST-001', imageFileId: reviewImageFileId, inspectionGroup: '#AM-TEST-REVIEW',
+    observationBundle: '#AM-TEST-REVIEW::abc123', sourceImagePath: 'images/ZAP-TEST-001.jpg',
+    sourceImageSha256: reviewImageSha256, allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'EXCLUDE'],
+    boxRule: 'TK-boksen dekker bare tilkoblingspunktet.', decision: 'PENDING', annotations: [],
+  }
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: reviewItemImport,
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.item.reviewId, 'ZAP-TEST-001')
+  assert.equal(result.payload.item.revision, 0)
+  const reviewQueueItemId = result.payload.item.id
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: reviewItemImport,
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.idempotent, true)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: { ...reviewItemImport, reviewId: 'ZAP-TEST-DUPLICATE' },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /samme SHA-256/i)
+
+  const tkBox = { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 }
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}`, {
+    method: 'PATCH', body: { revision: 0, decision: 'TKx1', annotations: [{ className: 'stikkledning', bbox: tkBox }] },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /cutover/i)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
+    method: 'POST', body: {
+      confirmed: true, expectedItemCount: 2, expectedPendingCount: 1,
+      expectedInspectionGroupCount: 1, expectedObservationBundleCount: 1,
+    },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.deepEqual(result.payload.details.actual, {
+    itemCount: 1, pendingCount: 1, inspectionGroupCount: 1, observationBundleCount: 1,
+  })
+
+  const cutoverBody = {
+    confirmed: true, expectedItemCount: 1, expectedPendingCount: 1,
+    expectedInspectionGroupCount: 1, expectedObservationBundleCount: 1,
+  }
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
+    method: 'POST', body: cutoverBody,
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.idempotent, false)
+  assert.ok(result.payload.queue.cutoverAt)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
+    method: 'POST', body: cutoverBody,
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.idempotent, true)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: { ...reviewItemImport, reviewId: 'ZAP-TEST-AFTER-CUTOVER' },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /etter cutover/i)
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}`, {
+    method: 'PATCH', body: { revision: 0, decision: 'TKx2', annotations: [{ className: 'stikkledning', bbox: tkBox }] },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /nøyaktig to TK-bokser/i)
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}`, {
+    method: 'PATCH', body: { revision: 7, decision: 'TKx1', annotations: [{ className: 'stikkledning', bbox: tkBox }] },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /annen bruker/i)
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}`, {
+    method: 'PATCH', body: {
+      revision: 0, decision: 'TKx1', annotations: [{ className: 'stikkledning', bbox: tkBox }],
+      reviewerNote: 'Operatørbekreftet selvstendig sidegren.',
+    },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.item.decision, 'TKx1')
+  assert.equal(result.payload.item.revision, 1)
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {
+    method: 'POST', body: { datasetVersionId: datasetId },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.idempotent, false)
+  assert.equal(result.payload.datasetItem.clientEntryId, 'ZAP-TEST-001')
+  assert.equal(result.payload.datasetItem.reviewStatus, 'approved')
+  assert.equal(result.payload.datasetItem.annotations[0].metadata.reviewQueueId, reviewQueueId)
+  const promotedDatasetItemId = result.payload.datasetItem.id
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {
+    method: 'POST', body: { datasetVersionId: datasetId },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.idempotent, true)
+
+  result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}`, {
+    method: 'PATCH', body: {
+      revision: 2, decision: 'TKx1', annotations: [{ className: 'stikkledning', bbox: tkBox }],
+      reviewerNote: 'Forsøk på endring etter promotering.',
+    },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /promotert.*låst/i)
+
+  result = await readResponse(await api(`/api/datasets/${datasetId}/items`, {
+    method: 'POST', body: {
+      clientEntryId: 'ZAP-TEST-001', imageFileId: reviewImageFileId, inspectionGroup: '#AM-TEST-REVIEW',
+      sourceImagePath: 'zapit/ZAP-TEST-001.jpg', reviewStatus: 'approved', isNegative: false,
+      annotations: [{ className: 'stikkledning', bbox: tkBox }],
+    },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /promotert fra vurderingskøen/i)
+
+  result = await readResponse(await api(`/api/dataset-items/${promotedDatasetItemId}`, { method: 'DELETE' }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /promotert fra vurderingskøen/i)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/export`))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.items.length, 1)
+  assert.equal(result.payload.items[0].decision, 'TKx1')
+  assert.ok(result.payload.items[0].promotedDatasetItemId)
+
+  result = await readResponse(await api(`/api/datasets/${datasetId}/freeze`, {
+    method: 'POST', body: { confirmed: true },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /Minst 20 bokser/)
+
+  result = await readResponse(await api(`/api/datasets/${datasetId}/models`, {
+    method: 'POST', body: { name: 'skal-avvises', seed: 42 },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /frosset datasettversjon/)
+
+  result = await readResponse(await api('/api/datasets', {
+    method: 'POST',
+    body: {
+      name: 'Ugyldig direkte frysing', semanticVersion: '2026.08.20-invalid', sourceFingerprint: 'SHA256:INVALID',
+      splitSeed: 42, trainingSeed: 42, classMap: { 0: 'stikkledning', 1: 'retningsendring' }, splitManifest: {}, status: 'frozen',
+    },
+  }))
+  assert.equal(result.response.status, 400)
+
+  result = await readResponse(await api('/api/datasets', {
+    method: 'POST',
+    body: {
+      name: 'Duplikatkontroll', semanticVersion: '2026.08.20-duplicate-test', sourceFingerprint: 'mutable:duplicate',
+      splitSeed: 42, trainingSeed: 42, classMap: { 0: 'stikkledning', 1: 'retningsendring' }, splitManifest: {}, status: 'draft',
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  const duplicateDatasetId = result.payload.dataset.id
+  const duplicateDigest = createHash('sha256').update('same-image').digest('hex').toUpperCase()
+  const insertDuplicate = app.db.prepare(`
+    INSERT INTO dataset_items
+      (id, dataset_version_id, client_entry_id, inspection_group, source_image_path, image_sha256,
+       is_negative, review_status, annotations_json, created_at)
+    VALUES (?, ?, ?, 'AM-DUPLICATE', ?, ?, 0, 'approved', ?, '2026-08-20T12:00:00.000Z')
+  `)
+  const duplicateAnnotation = JSON.stringify([{ className: 'stikkledning', bbox: { cx: 0.5, cy: 0.5, w: 0.2, h: 0.2 } }])
+  insertDuplicate.run('DUPLICATE-001', duplicateDatasetId, 'DUPLICATE-001', 'images/duplicate-1.jpg', duplicateDigest, duplicateAnnotation)
+  insertDuplicate.run('DUPLICATE-002', duplicateDatasetId, 'DUPLICATE-002', 'images/duplicate-2.jpg', duplicateDigest, duplicateAnnotation)
+
+  result = await readResponse(await api(`/api/datasets/${duplicateDatasetId}/freeze`, {
+    method: 'POST', body: { confirmed: true },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /identiske bilder/)
+
+  const freezeSeed = 20260820
+  result = await readResponse(await api('/api/datasets', {
+    method: 'POST',
+    body: {
+      name: 'Kontrollert TK/RE-fasit', semanticVersion: '2026.08.20-freeze-test', sourceFingerprint: 'mutable:test',
+      splitSeed: freezeSeed, trainingSeed: 42, classMap: { 0: 'stikkledning', 1: 'retningsendring' }, splitManifest: {}, status: 'draft',
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  const frozenDatasetId = result.payload.dataset.id
+  assert.equal(result.payload.dataset.taxonomyVersion, 'fp-tk-re-v1')
+  const insertDatasetFile = app.db.prepare(`
+    INSERT INTO files
+      (id, owner_user_id, kind, original_name, stored_name, content_type, byte_size, sha256, created_at)
+    VALUES (?, ?, 'dataset_image', ?, ?, 'image/jpeg', ?, ?, ?)
+  `)
+  const insertDatasetItem = app.db.prepare(`
+    INSERT INTO dataset_items
+      (id, dataset_version_id, image_file_id, client_entry_id, inspection_group, source_image_path,
+       source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'approved', ?, ?)
+  `)
+  let seededItemIndex = 0
+  let tamperFilePath = ''
+  let tamperOriginalBytes = null
+  for (const split of ['train', 'val', 'test']) {
+    for (const group of inspectionGroupsForSplit(split, freezeSeed, 7)) {
+      for (const kind of ['stikkledning', 'retningsendring', 'normal']) {
+        seededItemIndex += 1
+        const id = `FREEZE-ITEM-${String(seededItemIndex).padStart(3, '0')}`
+        const isNegative = kind === 'normal'
+        const annotations = isNegative ? [] : [{ className: kind, bbox: { cx: 0.5, cy: 0.5, w: 0.2, h: 0.2 } }]
+        const imageBytes = Buffer.from(`${group}:${kind}`)
+        const digest = createHash('sha256').update(imageBytes).digest('hex').toUpperCase()
+        const fileId = `FREEZE-FILE-${String(seededItemIndex).padStart(3, '0')}`
+        const storedName = `${fileId}.jpg`
+        await writeFile(join(root, 'uploads', storedName), imageBytes)
+        if (!tamperFilePath) {
+          tamperFilePath = join(root, 'uploads', storedName)
+          tamperOriginalBytes = imageBytes
+        }
+        insertDatasetFile.run(fileId, adminUserId, `${id}.jpg`, storedName, imageBytes.length, digest, '2026-08-20T12:00:00.000Z')
+        insertDatasetItem.run(
+          id, frozenDatasetId, fileId, id, group, `images/${id}.jpg`, isNegative ? '' : `labels/${id}.txt`,
+          digest, isNegative ? 1 : 0, JSON.stringify(annotations), '2026-08-20T12:00:00.000Z',
+        )
+      }
+    }
+  }
+  assert.equal(seededItemIndex, 63)
+
+  await writeFile(tamperFilePath, Buffer.alloc(tamperOriginalBytes.length, 88))
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/freeze`, {
+    method: 'POST', body: { confirmed: true },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /endrede bytes på disk/i)
+  await writeFile(tamperFilePath, tamperOriginalBytes)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/freeze`, {
+    method: 'POST', body: { confirmed: true },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.dataset.status, 'frozen')
+  assert.match(result.payload.dataset.sourceFingerprint, /^SHA256:[A-F0-9]{64}$/)
+  const frozenFingerprint = result.payload.dataset.sourceFingerprint
+  assert.equal(result.payload.manifest.taxonomyVersion, 'fp-tk-re-v1')
+  assert.deepEqual(result.payload.manifest.classCounts, { stikkledning: 21, retningsendring: 21 })
+  assert.equal(result.payload.manifest.confirmedNegatives, 21)
+  for (const split of ['train', 'val', 'test']) {
+    assert.deepEqual(result.payload.manifest.splits[split], {
+      images: 21, groups: 7, negatives: 7, classes: { stikkledning: 7, retningsendring: 7 },
+    })
+  }
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/items`))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.items.length, 63)
+  assert.ok(result.payload.items.every(item => item.split === splitForTest(item.inspectionGroup, freezeSeed)))
+  const frozenItemId = result.payload.items[0].id
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/items`, { method: 'POST', body: {} }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /frosset datasett/)
+
+  result = await readResponse(await api(`/api/dataset-items/${frozenItemId}`, { method: 'DELETE' }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /frosset datasett/)
+
+  const modelWeightsBytes = Buffer.from('synthetic-best-pt-checkpoint')
+  result = await readResponse(await api('/api/uploads?kind=model&filename=best.pt', {
+    method: 'POST', raw: true, body: modelWeightsBytes, headers: { 'content-type': 'application/octet-stream' },
+  }))
+  assert.equal(result.response.status, 201)
+  const weightsFileId = result.payload.file.id
+
+  result = await readResponse(await api('/api/uploads?kind=other&filename=subtype-report.json', {
+    method: 'POST', raw: true, body: Buffer.from('{"TK":"0/6","groups":4}'), headers: { 'content-type': 'application/json' },
+  }))
+  assert.equal(result.response.status, 201)
+  const subtypeReportFileId = result.payload.file.id
+
+  result = await readResponse(await api('/api/uploads?kind=other&filename=tk-miss-visual-report.zip', {
+    method: 'POST', raw: true, body: Buffer.from('synthetic visual TK miss report'), headers: { 'content-type': 'application/zip' },
+  }))
+  assert.equal(result.response.status, 201)
+  const visualMissReportFileId = result.payload.file.id
+
+  const modelRegistration = {
+    name: 'baseline-epoke-38', seed: 42, bestEpoch: 38, validationThreshold: 0.15784055,
+    taxonomyVersion: 'fp-tk-re-v1', classMap: { 0: 'stikkledning', 1: 'retningsendring' },
+    weightsFileId, subtypeReportFileId, visualMissReportFileId,
+    thresholdSelection: { split: 'validation', frozen: true, diagnosticThreshold: 0.001, diagnosticOnly: true },
+    subtypeEvaluation: {
+      groupsEvaluated: 4,
+      classes: { TK: { matches: 0, groundTruth: 6 }, RE: { matches: 10, groundTruth: 25 } },
+    },
+    metrics: { officialMeasurement: true },
+    environment: { gpu: 'test-gpu', cuda: 'test-cuda', pytorch: 'test-pytorch', ultralytics: 'test-ultralytics' },
+    status: 'baseline',
+  }
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, seed: 43 },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /treningsseed/i)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, classMap: { 0: 'retningsendring', 1: 'stikkledning' } },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /klassekart/i)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, environment: { ...modelRegistration.environment, cuda: '' } },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /cuda/i)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, thresholdSelection: { ...modelRegistration.thresholdSelection, split: 'test' } },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /validering/i)
+
+  const weightsFile = app.db.prepare('SELECT stored_name FROM files WHERE id=?').get(weightsFileId)
+  const weightsPath = join(root, 'uploads', weightsFile.stored_name)
+  await writeFile(weightsPath, Buffer.alloc(modelWeightsBytes.length, 88))
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: modelRegistration,
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /endrede bytes på disk/i)
+  await writeFile(weightsPath, modelWeightsBytes)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: modelRegistration,
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.model.bestEpoch, 38)
+  assert.equal(result.payload.model.validationThreshold, 0.15784055)
+  assert.equal(result.payload.model.artifactManifest.dataset.fingerprint, frozenFingerprint)
+  assert.equal(result.payload.model.artifactManifest.dataset.splitSeed, freezeSeed)
+  assert.equal(result.payload.model.artifactManifest.dataset.trainingSeed, 42)
+  assert.equal(result.payload.model.artifactManifest.checkpoint.filename, 'best.pt')
+  assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.TK.matches, 0)
+  assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.TK.groundTruth, 6)
+  assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.groupsEvaluated, 4)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.models.length, 1)
+  assert.equal(result.payload.models[0].weightsFileId, weightsFileId)
+  assert.equal(result.payload.models[0].subtypeReportFileId, subtypeReportFileId)
+  assert.equal(result.payload.models[0].visualMissReportFileId, visualMissReportFileId)
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.job.segmenter.length, 1)
+  assert.equal(result.payload.observations.length, 1)
+  assert.equal(result.payload.files.length, 4)
+  assert.equal(result.payload.files.filter(file => file.kind === 'report_pdf').length, 2)
+  assert.equal(result.payload.reports.length, 2)
+  assert.equal(result.payload.reports[0].status, 'approved')
+  assert.match(result.payload.reports[0].approvedPdfSha256, /^[A-F0-9]{64}$/)
+
+  result = await readResponse(await api('/api/auth/logout', { method: 'POST', body: {} }))
+  assert.equal(result.response.status, 200)
+
+  result = await readResponse(await api('/api/auth/me'))
+  assert.equal(result.response.status, 401)
+})

@@ -10,9 +10,16 @@ import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
+from dataset_preparation import (
+    TRAINING_CLASSES,
+    TRAINING_TAXONOMY_VERSION,
+    prepare_tk_re_dataset,
+    validate_frozen_manifest,
+)
 
 app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
 
@@ -110,6 +117,13 @@ _training_state = {
     "finished_at": None,
     "error": None,
     "samples": 0,
+    "dataset_summary": None,
+    "dataset_version_id": None,
+    "dataset_fingerprint": None,
+    "run_id": None,
+    "artifact_dir": None,
+    "best_epoch": None,
+    "validation_threshold": None,
 }
 
 _material_training_state = {
@@ -163,42 +177,6 @@ def estimate_klokke(x: float, y: float) -> str:
     return str(hour) if hour > 0 else "12"
 
 
-# Avvikstyper der klokkestillingen (plasseringen) er meningsfull. For disse
-# genererer vi en boks plassert ved klokka nÃ¥r brukeren ikke har tegnet en selv,
-# sÃ¥ YOLO lÃ¦rer Ã¥ plassere avviket riktig rundt rÃ¸rveggen.
-POSITIONAL_TYPES = {
-    "stikkledning", "stikkl_forsk", "stikkl_skadet",   # tilkoblinger (LCA/LCB/LCD)
-    "retningsendring",                                  # BDB
-    "sprekk_lang", "sprekk_tverr",                      # CRL/CRC
-    "hinder_fast", "hinder_avleiret", "fremmedlegeme",  # OBA/OBB/OBC
-    "skjot_forsk",                                      # DJO
-}
-
-
-def parse_klokke(position) -> Optional[int]:
-    """Hent timetallet ut av en posisjonsstreng som 'kl. 3' â†’ 3."""
-    if not position:
-        return None
-    import re
-    m = re.search(r"(\d{1,2})", str(position))
-    if not m:
-        return None
-    h = int(m.group(1))
-    return h if 1 <= h <= 12 else None
-
-
-def klokke_to_bbox(hour: int, radius: float = 0.30, size: float = 0.34):
-    """Konverter klokkestilling til en normalisert boks plassert rundt rÃ¸rveggen.
-    12 = topp, 3 = hÃ¸yre, 6 = bunn, 9 = venstre. Senter av bildet er rÃ¸rets midte."""
-    angle = math.radians((hour % 12) * 30)
-    cx = 0.5 + radius * math.sin(angle)
-    cy = 0.5 - radius * math.cos(angle)
-    half = size / 2
-    cx = min(max(cx, half), 1 - half)
-    cy = min(max(cy, half), 1 - half)
-    return cx, cy, size, size
-
-
 def confidence_to_grad(conf: float) -> int:
     if conf >= 0.80: return 5
     if conf >= 0.65: return 4
@@ -232,11 +210,26 @@ class DatasetEntry(BaseModel):
     severity: Optional[int] = 3
     bbox: Optional[BBox] = None   # normalisert avgrensningsboks (YOLO-format)
     position: Optional[str] = None  # f.eks. "kl. 3" â€” klokkestilling
+    source_file: Optional[str] = None
+    group_id: Optional[str] = None
+    inspection_group: Optional[str] = None
+    verified: bool = False
+    negative_confirmed: bool = False
 
 
 class TrainRequest(BaseModel):
     entries: List[DatasetEntry]
     epochs: Optional[int] = 50
+    seed: int = 42
+    split_seed: int
+    minimum_class_boxes: int = 20
+    maximum_class_ratio: float = 3.0
+    minimum_confirmed_negatives: int = 20
+    dataset_version_id: str
+    dataset_fingerprint: str
+    dataset_status: str
+    taxonomy_version: str
+    split_manifest: dict
 
 
 @app.get("/health")
@@ -330,6 +323,8 @@ def analyze(req: AnalyzeRequest):
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
                 cy = ((y1 + y2) / 2) / img.height
+                bw = (x2 - x1) / img.width
+                bh = (y2 - y1) / img.height
                 klokke = estimate_klokke(cx, cy)
 
                 findings.append({
@@ -338,6 +333,7 @@ def analyze(req: AnalyzeRequest):
                     "grad": confidence_to_grad(conf), "klokke": klokke, "merknad": "",
                     "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
                     "frameBase64": frame.base64Jpeg,
+                    "bbox": {"cx": cx, "cy": cy, "w": bw, "h": bh},
                     "confidence": round(conf * 100), "status": "pending",
                 })
 
@@ -372,108 +368,127 @@ def analyze(req: AnalyzeRequest):
 
 
 def _prepare_dataset(entries, root: Path):
-    """Convert app dataset entries to YOLO directory structure."""
-    from PIL import Image
-    import random
+    """Compatibility wrapper for the strict two-class app dataset builder."""
+    return prepare_tk_re_dataset(entries, root)
 
-    images_train = root / "images" / "train"
-    images_val = root / "images" / "val"
-    labels_train = root / "labels" / "train"
-    labels_val = root / "labels" / "val"
 
-    for d in (images_train, images_val, labels_train, labels_val):
-        d.mkdir(parents=True, exist_ok=True)
-
-    valid = []
-    background = []
-    for e in entries:
-        if not e.image_url or not e.image_url.startswith("data:image"):
-            continue
-        if e.observation_type == "normal":
-            background.append(e)
-        elif e.observation_type in CLASS_TO_ID:
-            valid.append(e)
-
-    if not valid:
-        return 0
-
-    random.shuffle(valid)
-    split = max(1, int(len(valid) * 0.8))
-    train_set = valid[:split]
-    val_set = valid[split:] if len(valid) > 1 else valid[:1]
-
-    def write_pair(entries_list, img_dir, lbl_dir, bg_list=None, bg_offset=0):
-        for i, e in enumerate(entries_list):
-            try:
-                b64 = e.image_url.split(",", 1)[1]
-                img_bytes = base64.b64decode(b64)
-                img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-                img_path = img_dir / f"img_{i:05d}.jpg"
-                img.save(img_path, "JPEG", quality=85)
-                cls_id = CLASS_TO_ID[e.observation_type]
-                # Prioritet: 1) brukerens tegnede boks, 2) boks generert fra
-                # klokkestilling (posisjonelle typer), 3) hele bildet.
-                hour = parse_klokke(e.position)
-                if e.bbox:
-                    cx = min(max(e.bbox.cx, 0.0), 1.0)
-                    cy = min(max(e.bbox.cy, 0.0), 1.0)
-                    bw = min(max(e.bbox.w, 0.0), 1.0)
-                    bh = min(max(e.bbox.h, 0.0), 1.0)
-                elif hour is not None and e.observation_type in POSITIONAL_TYPES:
-                    cx, cy, bw, bh = klokke_to_bbox(hour)
-                else:
-                    cx, cy, bw, bh = 0.5, 0.5, 0.9, 0.9
-                lbl_path = lbl_dir / f"img_{i:05d}.txt"
-                lbl_path.write_text(f"{cls_id} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n")
-            except Exception as ex:
-                print(f"[train] Skipped entry {i}: {ex}")
-        # Write background (normal) images with empty labels
-        if bg_list:
-            for j, e in enumerate(bg_list):
-                try:
-                    b64 = e.image_url.split(",", 1)[1]
-                    img_bytes = base64.b64decode(b64)
-                    img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-                    img_path = img_dir / f"bg_{bg_offset + j:05d}.jpg"
-                    img.save(img_path, "JPEG", quality=85)
-                    lbl_path = lbl_dir / f"bg_{bg_offset + j:05d}.txt"
-                    lbl_path.write_text("")  # empty = background, no annotations
-                except Exception as ex:
-                    print(f"[train] Skipped background {j}: {ex}")
-
-    bg_split = max(1, int(len(background) * 0.8)) if background else 0
-    write_pair(train_set, images_train, labels_train, background[:bg_split], 0)
-    write_pair(val_set, images_val, labels_val, background[bg_split:], 0)
-
-    yaml = root / "data.yaml"
-    yaml.write_text(
-        f"path: {root.absolute()}\n"
-        f"train: images/train\n"
-        f"val: images/val\n"
-        f"nc: {len(CLASS_NAMES)}\n"
-        f"names: {json.dumps(CLASS_NAMES)}\n"
+def _write_training_metadata(path: Path, metadata: dict):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    temporary.replace(path)
 
-    return len(valid)
+
+def _runtime_environment() -> dict:
+    import platform
+    import sys
+    import torch
+    import ultralytics
+
+    gpu_names = [
+        torch.cuda.get_device_name(index)
+        for index in range(torch.cuda.device_count())
+    ] if torch.cuda.is_available() else []
+    return {
+        "python": sys.version,
+        "platform": platform.platform(),
+        "gpu": gpu_names,
+        "cuda_available": torch.cuda.is_available(),
+        "cuda": torch.version.cuda,
+        "pytorch": torch.__version__,
+        "ultralytics": ultralytics.__version__,
+    }
 
 
-def _run_training(entries, epochs: int):
+def _checkpoint_epoch(best_path: Path) -> Optional[int]:
+    try:
+        import torch
+        checkpoint = torch.load(best_path, map_location="cpu", weights_only=False)
+        epoch = checkpoint.get("epoch") if isinstance(checkpoint, dict) else None
+        return int(epoch) + 1 if epoch is not None else None
+    except Exception:
+        return None
+
+
+def _run_training(
+    entries,
+    epochs: int,
+    training_seed: int,
+    split_seed: int,
+    minimum_class_boxes: int,
+    maximum_class_ratio: float,
+    minimum_confirmed_negatives: int,
+    dataset_version_id: str,
+    dataset_fingerprint: str,
+    split_manifest: dict,
+):
     global _training_state
+    safe_dataset_id = "".join(
+        character if character.isalnum() or character in "-_" else "_"
+        for character in dataset_version_id
+    )[:80] or "dataset"
+    run_id = (
+        f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}_"
+        f"{safe_dataset_id}_{dataset_fingerprint.removeprefix('SHA256:')[:12]}"
+    )
+    root = SERVER_DIR / "training_runs" / run_id
+    metadata_path = root / "training_metadata.json"
+    metadata = {
+        "schema_version": 1,
+        "status": "preparing",
+        "run_id": run_id,
+        "dataset": {
+            "version_id": dataset_version_id,
+            "fingerprint": dataset_fingerprint,
+            "taxonomy_version": TRAINING_TAXONOMY_VERSION,
+            "split_seed": split_seed,
+            "split_manifest": split_manifest,
+        },
+        "training": {
+            "epochs_requested": epochs,
+            "seed": training_seed,
+            "image_size": 640,
+            "batch": 8,
+            "deterministic": True,
+            "minimum_class_boxes": minimum_class_boxes,
+            "maximum_class_ratio": maximum_class_ratio,
+            "minimum_confirmed_negatives": minimum_confirmed_negatives,
+            "class_map": {index: name for index, name in enumerate(TRAINING_CLASSES)},
+        },
+        "started_at_unix": time.time(),
+        "validation_threshold": None,
+    }
     try:
         _training_state.update({
             "running": True, "phase": "preparing", "epoch": 0, "total_epochs": epochs,
             "started_at": time.time(), "finished_at": None, "error": None,
+            "dataset_summary": None, "dataset_version_id": dataset_version_id,
+            "dataset_fingerprint": dataset_fingerprint, "run_id": run_id,
+            "artifact_dir": str(root), "best_epoch": None,
+            "validation_threshold": None,
         })
+        _write_training_metadata(metadata_path, metadata)
 
-        root = SERVER_DIR / "training_run"
-        if root.exists(): shutil.rmtree(root)
-
-        count = _prepare_dataset(entries, root)
-        _training_state["samples"] = count
-        if count < 4:
-            raise RuntimeError(f"For lite data: {count} prÃ¸ver (trenger minst 4)")
+        summary = prepare_tk_re_dataset(
+            entries,
+            root,
+            seed=split_seed,
+            minimum_class_boxes=max(20, minimum_class_boxes),
+            maximum_class_ratio=maximum_class_ratio,
+            minimum_confirmed_negatives=max(20, minimum_confirmed_negatives),
+        )
+        validate_frozen_manifest(summary, split_manifest, split_seed)
+        _training_state["samples"] = summary["unique_images"]
+        _training_state["dataset_summary"] = summary
+        metadata["dataset"]["prepared_summary"] = summary
 
         from ultralytics import YOLO
+
+        metadata["environment"] = _runtime_environment()
+        metadata["status"] = "training"
+        _write_training_metadata(metadata_path, metadata)
 
         _training_state["phase"] = "training"
 
@@ -485,22 +500,47 @@ def _run_training(entries, epochs: int):
 
         model.add_callback("on_train_epoch_end", on_epoch_end)
 
-        model.train(
+        results = model.train(
             data=str(root / "data.yaml"),
             epochs=epochs, imgsz=640, batch=8,
             project=str(root), name="run",
             exist_ok=True, verbose=False,
+            seed=training_seed, deterministic=True,
         )
 
         best_path = root / "run" / "weights" / "best.pt"
+        best_epoch = _checkpoint_epoch(best_path) if best_path.exists() else None
         if best_path.exists():
             YOLO_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(best_path, YOLO_MODEL_PATH)
             reload_model()
 
-        _training_state.update({"phase": "done", "running": False, "finished_at": time.time()})
+        metrics = {}
+        for key, value in (getattr(results, "results_dict", {}) or {}).items():
+            try:
+                metrics[str(key)] = float(value)
+            except (TypeError, ValueError):
+                metrics[str(key)] = str(value)
+        metadata.update({
+            "status": "done",
+            "finished_at_unix": time.time(),
+            "best_epoch": best_epoch,
+            "best_weights": str(best_path) if best_path.exists() else None,
+            "active_weights": str(YOLO_MODEL_PATH) if best_path.exists() else None,
+            "metrics": metrics,
+        })
+        _write_training_metadata(metadata_path, metadata)
+        _training_state.update({
+            "phase": "done", "running": False, "finished_at": time.time(),
+            "best_epoch": best_epoch,
+        })
 
     except Exception as e:
+        metadata.update({"status": "error", "error": str(e), "finished_at_unix": time.time()})
+        try:
+            _write_training_metadata(metadata_path, metadata)
+        except Exception:
+            pass
         _training_state.update({
             "phase": "error", "running": False, "error": str(e), "finished_at": time.time(),
         })
@@ -511,14 +551,62 @@ def train(req: TrainRequest, background_tasks: BackgroundTasks):
     if _training_state["running"]:
         return {"status": "already_running", "state": _training_state}
 
+    dataset_version_id, fingerprint = _validate_training_provenance(req)
+
     epochs = max(10, min(req.epochs or 50, 200))
-    background_tasks.add_task(_run_training, req.entries, epochs)
+    background_tasks.add_task(
+        _run_training,
+        req.entries,
+        epochs,
+        req.seed,
+        req.split_seed,
+        req.minimum_class_boxes,
+        req.maximum_class_ratio,
+        req.minimum_confirmed_negatives,
+        dataset_version_id,
+        fingerprint,
+        req.split_manifest,
+    )
 
     return {
         "status": "started",
         "samples_received": len(req.entries),
         "epochs": epochs,
+        "seed": req.seed,
+        "split_seed": req.split_seed,
+        "classes": list(TRAINING_CLASSES),
+        "minimum_class_boxes": max(20, req.minimum_class_boxes),
+        "minimum_confirmed_negatives": max(20, req.minimum_confirmed_negatives),
+        "dataset_version_id": dataset_version_id,
+        "dataset_fingerprint": fingerprint,
     }
+
+
+def _validate_training_provenance(req: TrainRequest) -> tuple[str, str]:
+    dataset_version_id = req.dataset_version_id.strip()
+    fingerprint = req.dataset_fingerprint.strip().upper()
+    fingerprint_hex = fingerprint.removeprefix("SHA256:")
+    if req.dataset_status != "frozen":
+        raise HTTPException(status_code=409, detail="Datasettversjonen er ikke fryst.")
+    if not dataset_version_id:
+        raise HTTPException(status_code=400, detail="Datasettversjon-ID mangler.")
+    if not fingerprint.startswith("SHA256:") or len(fingerprint_hex) != 64 or any(
+        character not in "0123456789ABCDEF" for character in fingerprint_hex
+    ):
+        raise HTTPException(status_code=400, detail="Datasettets SHA-256-fingeravtrykk er ugyldig.")
+    if req.taxonomy_version != TRAINING_TAXONOMY_VERSION:
+        raise HTTPException(status_code=409, detail="Treningsserveren støtter ikke datasettets taksonomiversjon.")
+    if req.split_manifest.get("taxonomyVersion") != req.taxonomy_version:
+        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik taksonomiversjon.")
+    if req.split_manifest.get("trainingSeed") != req.seed:
+        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik treningsseed.")
+    if req.split_manifest.get("splitSeed") != req.split_seed:
+        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik split-seed.")
+    class_map = req.split_manifest.get("classMap") or {}
+    ordered_classes = [class_map.get(str(index), class_map.get(index)) for index in range(len(TRAINING_CLASSES))]
+    if ordered_classes != list(TRAINING_CLASSES):
+        raise HTTPException(status_code=409, detail="Splitmanifestets klassekart støttes ikke av TK/RE-treningen.")
+    return dataset_version_id, fingerprint
 
 
 @app.get("/training-status")

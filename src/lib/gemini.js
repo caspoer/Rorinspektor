@@ -95,7 +95,8 @@ async function geminiRequest(key, body, retries = 4) {
     }
     if (res.status === 400) throw new Error('Gemini API feil (400). Sjekk at API-nøkkelen er gyldig og at Gemini API er aktivert.')
     if (res.status === 401 || res.status === 403) throw new Error('Gemini API-nøkkel ugyldig. Sjekk nøkkelen i Innstillinger.')
-    throw new Error(`Gemini API feil: ${res.status}`)
+    const detail = errText.trim().slice(0, 300)
+    throw new Error(`Gemini API feil: ${res.status}${detail ? ` – ${detail}` : ''}`)
   }
 }
 

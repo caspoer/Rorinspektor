@@ -1,0 +1,36 @@
+[
+  {
+    "id": "near_same_group_001",
+    "kind": "near_same_group",
+    "members": [
+      "AM3685_08b3a899_4b6b012a.jpg",
+      "AM3685_af4187d9_3f61c479.jpg"
+    ],
+    "canonical": "AM3685_08b3a899_4b6b012a.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM3685_af4187d9_3f61c479.jpg"
+    ],
+    "label_hashes": {
+      "AM3685_08b3a899_4b6b012a.jpg": "FAAB05E1D4090F5CE17A1A94B0466F42B7E7A70A43F124730CAF9F4D887CF281",
+      "AM3685_af4187d9_3f61c479.jpg": "BC6B2B8906B66D0260C222BADC6F40FCECD7D0C663E4802FC7FE8E66B94A4830"
+    }
+  },
+  {
+    "id": "near_same_group_002",
+    "kind": "near_same_group",
+    "members": [
+      "AM5694_5cbafdb9_320b63e7.jpg",
+      "AM5694_668002fc_ae8d2831.jpg"
+    ],
+    "canonical": "AM5694_668002fc_ae8d2831.jpg",
+    "automatic_removals": [],
+    "review_removal_candidates": [
+      "AM5694_5cbafdb9_320b63e7.jpg"
+    ],
+    "label_hashes": {
+      "AM5694_5cbafdb9_320b63e7.jpg": "A3FF0960FD54A22B6D5F218EAFD350B7B4D5240D28B8A1ECB0185E780DFD40FD",
+      "AM5694_668002fc_ae8d2831.jpg": "DDC8C13E637338B8E65BC4C7E5F812C9E9DEB47C22DB885A3F2D9FD47A2141C0"
+    }
+  }
+]

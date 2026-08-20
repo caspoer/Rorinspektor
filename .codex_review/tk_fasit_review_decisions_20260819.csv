@@ -1,0 +1,24 @@
+image,decision,fp_treatment,detail
+AM0336_ea1a1eca_9b62f516.jpg,B1,positive,TK-boks strammet til tilkoblingen fra toppen på høyre side; mørkt hovedrør nederst til venstre utelatt
+AM1068_d7d27b3c_29332ee5.jpg,D,exclude,TK-boks fjernet; for uklart til å brukes som positivt eller sikkert negativt FP-eksempel
+AM0336_d794281d_364aa21d.jpg,D,exclude,TK-boks fjernet; for uklart til å brukes som positivt eller sikkert negativt FP-eksempel
+AM0336_e6c8799b_5f1b37d5.jpg,B1,positive,Tidligere eksplisitt brukersvar beholdt; TK ovenfra og separat ME på mørk hovedrørsfortsettelse
+AM0974_51946ac6_7b3fd7a5.jpg,A,negative,TK-boks fjernet; bildet beholdes som negativt FP-eksempel
+AM3685_b5f4a72d_c05d598d.jpg,D,exclude,TK-boks fjernet; for uklart til å brukes som positivt eller sikkert negativt FP-eksempel
+AM0323_9dd11f7f_29c6643b.jpg,B1_after_B2,positive,Bruker avklarte at tilkoblingen kommer fra venstre; gammel boks på mørk hovedrørsfortsettelse erstattet med x=0.290000 y=0.585000 w=0.580000 h=0.830000
+AM1065_c7cde10b_86793910.jpg,B1_after_B2,positive,Bruker avklarte at tilkoblingen kommer fra høyre; gammel bred boks på lys rørvegg erstattet med stram boks rundt overgangskonturen x=0.619792 y=0.520833 w=0.156250 h=0.819444
+AM1389_81221c7a_fa30af54.jpg,A,negative_for_TK,Bruker avklarte at den sentrale runde åpningen er rørets videreføring og ikke TK; TK-rad fjernet mens KM-rad klasse 2 er beholdt
+AM1389_96c56c8f_ec9a9131.jpg,D1_D2,exclude,Begge eksisterende TK-kandidater ble vurdert som for uklare; begge TK-rader fjernet mens KM-rad klasse 2 er beholdt; bildet ekskluderes fra trening og evaluering
+AM1969_5f03d3b4_c4d85680.jpg,B1,positive,Bruker avklarte at den synlige tilkoblingen er en TK inne i en kum; eksisterende TK-boks klasse 3 og KM-boks klasse 2 beholdes
+AM3106_1a363549_e6b9663d.jpg,A_RE,re_positive,Bruker avklarte at området ikke er TK men RE; eksisterende boks beholdt med samme koordinater og endret fra klasse 3 til RE klasse 5; bildet beholdes i datasettet
+AM3986_9a48abb1_953e1bb6.jpg,B1_after_B2,positive,Bruker bekreftet TK; gammel boks som lå for langt ned ble erstattet med godkjent V2-boks rundt mørk innløpsåpning og synlig kant x=0.500000 y=0.350000 w=0.820000 h=0.540000
+AM5009_056d278d_0f75688b.jpg,B1,positive,Bruker bekreftet at eksisterende venstresidige boks er TK; koordinater og klasse 3 beholdes uendret
+AM5300_b2e8bf6f_63f0072a.jpg,1B1_2RE,tk_and_re_positive,Bruker bekreftet venstre boks TK #1 som TK klasse 3 og klassifiserte høyre boks TK #2 som RE; høyre boks beholdt med samme koordinater og endret til klasse 5; KM klasse 2 beholdt
+AM5300_bbb3688d_e0b39319.jpg,same_as_previous_1B1_2RE,tk_and_re_positive,Bruker bekreftet samme behandling på separat nærliggende ramme; venstre boks TK #1 beholdt som klasse 3 og høyre boks TK #2 endret til RE klasse 5 med samme koordinater; KM klasse 2 beholdt
+AM6018_ff3b5013_3efd00b7.jpg,A,negative_for_TK_RE,Bruker avklarte at det lille innrammede området inne i den mørke sirkulære strukturen ikke er TK eller RE; eneste labelrad fjernet og bildet beholdes som eksplisitt negativt eksempel
+AM8078_8a90cf26_7f84eb07.jpg,RE,re_positive,Bruker klassifiserte den venstre mørke sirkulære strukturen som RE; eksisterende boks beholdt med samme koordinater og endret fra TK klasse 3 til RE klasse 5; KM klasse 2 beholdt
+AM9179_2936a7ee_492c5c22.jpg,A,negative_for_TK_RE,Bruker avklarte at den mørke runde åpningen på høyre side ikke er TK eller RE; TK-rad fjernet mens KM-rad klasse 2 beholdes; bildet beholdes som negativt TK/RE-eksempel
+AM0113_5769cf83_fbb168c2.jpg,B1,positive,Bruker bekreftet den smale eksisterende boksen litt til venstre for midten som TK; klasse 3 og koordinater x=0.34335950 y=0.40399653 w=0.15957112 h=0.26132117 beholdes uendret
+AM0113_71b86d03_0d28bd21.jpg,D,exclude,Bruker vurderte det mørke området øverst litt til høyre for midten som for uklart til sikker TK-fasit eller negativfasit; eneste TK-rad fjernet og hele bildet ekskluderes fra trening validering og test
+AM0113_7b374f4e_13db2dac.jpg,B1_after_B2,positive,Bruker bekreftet TK og godkjente forslagboksen som forlenger gammel boks oppover og helt til høyre bildekant mens venstre og nedre kant i hovedsak beholdes x=0.835000 y=0.460000 w=0.330000 h=0.820000
+AM0113_9e3e9b23_fc043e3d.jpg,1B1_2B1_after_2B2,positive,Bruker beholdt smal TK #1 uendret og godkjente ny TK #2-boks med samme høyresidige avgrensning som forrige ramme; endelig #2 x=0.835000 y=0.460000 w=0.330000 h=0.820000

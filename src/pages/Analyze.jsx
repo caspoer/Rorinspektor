@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob } from '../lib/storage.js'
+import { getJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
 import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
@@ -74,7 +74,7 @@ export default function Analyze() {
       })
       try {
         sessionStorage.setItem(findingsKey, JSON.stringify(findings))
-      } catch (quotaErr) {
+      } catch {
         // Storage quota exceeded — strip images and retry
         const slim = findings.map(f => ({ ...f, frameBase64: null }))
         sessionStorage.setItem(findingsKey, JSON.stringify(slim))
@@ -112,8 +112,6 @@ export default function Analyze() {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
     transition: 'all 0.15s',
   })
-
-  const segOrJob = seg || job
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>

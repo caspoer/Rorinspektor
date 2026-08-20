@@ -1,8 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import BBoxDrawer from '../components/BBoxDrawer.jsx'
-import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSettings } from '../lib/storage.js'
+import {
+  deleteFromDataset,
+  freezeActiveDataset,
+  getActiveDatasetVersion,
+  getDataset,
+  getFrameInterval,
+  getFrozenTrainingDataset,
+  getSettings,
+  saveToDataset,
+} from '../lib/storage.js'
+import { useAuth } from '../lib/auth-context.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER, isInfoType } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { startTraining, getTrainingStatus, startMaterialTraining, getMaterialTrainingStatus } from '../lib/yolo.js'
@@ -11,7 +22,7 @@ import { T } from '../theme.js'
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
 const YOLO_CLASSES = OBSERVATIONS.map((o, i) => ({ id: i, kode: o.kode, navn: o.navn, ikon: o.ikon, farge: o.farge }))
 
-const emptyAnnotation = () => ({ type: 'normal', kode: 'NORMAL', grad: 3, klokke: '12', merknad: '' })
+const emptyAnnotation = () => ({ type: 'normal', kode: 'NORMAL', grad: 3, klokke: '12', merknad: '', reviewed: false })
 
 const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp,image/bmp,image/*'
 
@@ -37,7 +48,10 @@ function imageFileToBase64(file, maxW = 640) {
 }
 
 export default function Dataset() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const [entries, setEntries] = useState([])
+  const [datasetVersion, setDatasetVersion] = useState(() => getActiveDatasetVersion())
   const [filter, setFilter] = useState('all')
   const [showClassModal, setShowClassModal] = useState(false)
 
@@ -66,6 +80,8 @@ export default function Dataset() {
   // Bulk image import state
   const imageRef = useRef()
   const [importCategory, setImportCategory] = useState('normal')
+  const [importGroup, setImportGroup] = useState('')
+  const [confirmNormalImport, setConfirmNormalImport] = useState(false)
   const [importGrad, setImportGrad] = useState(3)
   const [importing, setImporting] = useState(false)
   const [importProgress, setImportProgress] = useState({ cur: 0, total: 0 })
@@ -74,12 +90,29 @@ export default function Dataset() {
   // YOLO training state
   const [trainStatus, setTrainStatus] = useState(null)
   const [trainMsg, setTrainMsg] = useState('')
+  const [freezeMsg, setFreezeMsg] = useState('')
+  const [freezing, setFreezing] = useState(false)
   const [matTrainStatus, setMatTrainStatus] = useState(null)
   const [matTrainMsg, setMatTrainMsg] = useState('')
 
   const reload = async () => setEntries(await getDataset())
 
-  useEffect(() => { reload() }, [])
+  useEffect(() => {
+    let active = true
+    getDataset().then(dataset => {
+      if (active) setEntries(dataset)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const handleDatasetChanged = () => {
+      setDatasetVersion(getActiveDatasetVersion())
+      getDataset().then(setEntries)
+    }
+    window.addEventListener('ri:dataset-changed', handleDatasetChanged)
+    return () => window.removeEventListener('ri:dataset-changed', handleDatasetChanged)
+  }, [])
 
   useEffect(() => {
     if (!getSettings().yoloServerUrl) return
@@ -95,10 +128,34 @@ export default function Dataset() {
   const handleTrain = async () => {
     setTrainMsg('')
     try {
-      const result = await startTraining(entries, 50)
+      if (datasetVersion?.status !== 'frozen') throw new Error('Kontroller og frys datasettversjonen før trening.')
+      const frozen = await getFrozenTrainingDataset()
+      const result = await startTraining(frozen.entries, 50, frozen.dataset)
       setTrainMsg(`✓ Trening startet (${result.samples_received} prøver, ${result.epochs} epoker)`)
     } catch (err) {
       setTrainMsg('✕ ' + err.message)
+    }
+  }
+
+  const handleFreeze = async () => {
+    setFreezeMsg('')
+    const confirmed = window.confirm(
+      'Fryse denne datasettversjonen? Alle bilder må være ferdig gjennomgått. Etter frysing kan bokser, klasser og split ikke endres.'
+    )
+    if (!confirmed) return
+    setFreezing(true)
+    try {
+      const result = await freezeActiveDataset()
+      setDatasetVersion(result.dataset)
+      setEntries(result.entries)
+      setFreezeMsg(
+        `✓ Fryst: TK ${result.manifest.classCounts.stikkledning}, RE ${result.manifest.classCounts.retningsendring}, ` +
+        `${result.manifest.confirmedNegatives} normalbilder.`
+      )
+    } catch (error) {
+      setFreezeMsg(`✕ ${error.message}`)
+    } finally {
+      setFreezing(false)
     }
   }
 
@@ -124,20 +181,32 @@ export default function Dataset() {
   }
 
   const exportYOLO = () => {
-    const lines = filtered.map(entry => {
-      const cls = YOLO_CLASSES.find(c => c.kode === entry.kode)
-      return `${cls ? cls.id : 0} 0.5 0.5 1.0 1.0`
-    })
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
+    const manifest = filtered
+      .filter(entry => entry.image_url?.startsWith('data:image'))
+      .map(entry => ({
+        id: entry.id,
+        inspection_group: entry.group_id || entry.inspection_group || entry.source_file || '',
+        source_file: entry.source_file || '',
+        class_name: entry.observation_type,
+        class_id: entry.observation_type === 'stikkledning' ? 0 : entry.observation_type === 'retningsendring' ? 1 : null,
+        bbox: entry.bbox || null,
+        verified: entry.verified === true,
+        negative_confirmed: entry.negative_confirmed === true,
+      }))
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `ror_yolo_labels_${Date.now()}.txt`
+    a.download = `ror_yolo_box_manifest_${Date.now()}.json`
     a.click()
   }
 
   const handleDelete = async (id) => {
-    await deleteFromDataset(id)
-    await reload()
+    try {
+      await deleteFromDataset(id)
+      await reload()
+    } catch (error) {
+      setFreezeMsg(`✕ ${error.message}`)
+    }
   }
 
   const saveMaterialFrame = async (frameIdx, matId) => {
@@ -166,6 +235,16 @@ export default function Dataset() {
   const handleImportImages = async (files) => {
     const list = Array.from(files || [])
     if (list.length === 0) return
+    if (!importGroup.trim()) {
+      setImportMsg('✕ Oppgi inspeksjonsgruppe før import. Gruppen brukes til lekkasjefri train/val/test-splitt.')
+      if (imageRef.current) imageRef.current.value = ''
+      return
+    }
+    if (importCategory === 'normal' && !confirmNormalImport) {
+      setImportMsg('✕ Bekreft uttrykkelig at alle valgte bilder er kontrollert og uten TK/RE.')
+      if (imageRef.current) imageRef.current.value = ''
+      return
+    }
     setImporting(true)
     setImportMsg('')
     setImportProgress({ cur: 0, total: list.length })
@@ -195,7 +274,9 @@ export default function Dataset() {
           rortype: '',
           dimensjon: '',
           source_file: list[i].name || 'opplastet',
+          group_id: importGroup.trim(),
           verified: true,
+          negative_confirmed: isNormal,
         })
         ok++
       } catch (err) {
@@ -238,7 +319,7 @@ export default function Dataset() {
 
   const updateAnnotation = (frameIdx, field, value) => {
     setAnnotations(prev => {
-      const ann = { ...prev[frameIdx], [field]: value }
+      const ann = { ...prev[frameIdx], [field]: value, reviewed: true }
       if (field === 'type') {
         const obs = OBSERVATIONS.find(o => o.id === value)
         if (obs) ann.kode = obs.kode
@@ -253,6 +334,10 @@ export default function Dataset() {
     const isNormal = ann.type === 'normal'
     const isInfo = !isNormal && isInfoType(ann.type)
     const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
+    if (['stikkledning', 'retningsendring'].includes(ann.type) && !ann.bbox) {
+      alert('TK og RE må ha en eksplisitt boks. Marker selve tilkoblingspunktet eller overgangen først.')
+      return
+    }
     await saveToDataset({
       image_url: `data:image/jpeg;base64,${frame.base64Jpeg}`,
       observation_type: isNormal ? 'normal' : ann.type,
@@ -266,7 +351,9 @@ export default function Dataset() {
       rortype: '',
       dimensjon: '',
       source_file: trainingVideo?.name || '',
+      group_id: trainingVideo?.name || '',
       verified: true,
+      negative_confirmed: isNormal,
     })
     setSavedCount(c => c + 1)
     await reload()
@@ -282,7 +369,7 @@ export default function Dataset() {
   const saveAllAnnotated = async () => {
     const toSave = trainingFrames
       .map((_, i) => i)
-      .filter(i => !dismissed[i] && annotations[i]?.type)
+      .filter(i => !dismissed[i] && annotations[i]?.type && annotations[i]?.reviewed === true)
     for (const i of toSave) await saveFrame(i)
   }
 
@@ -320,6 +407,15 @@ export default function Dataset() {
         <div style={{ marginBottom: 20 }}>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Treningsdatasett</h1>
           <p style={{ fontSize: 13, color: T.textMuted }}>{entries.length} verifiserte observasjoner · For YOLO8-trening</p>
+          {datasetVersion && (
+            <p style={{ fontSize: 11, color: datasetVersion.status === 'frozen' ? T.success : T.textMuted, marginTop: 4 }}>
+              Versjon {datasetVersion.semanticVersion} · {datasetVersion.status === 'frozen' ? 'fryst og skrivebeskyttet' : 'utkast'}
+            </p>
+          )}
+          <button onClick={() => navigate('/dataset/review-queue')}
+            style={{ marginTop: 10, padding: '9px 12px', border: `1px solid ${T.accentBorder}`, borderRadius: 9, background: T.accentLight, color: T.accent, fontSize: 12, fontWeight: 750, cursor: 'pointer', fontFamily: T.fontSans }}>
+            Åpne TK/RE-vurderingskø →
+          </button>
         </div>
 
         {/* ── YOLO TRENING ── */}
@@ -327,8 +423,19 @@ export default function Dataset() {
           <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 8 }}>YOLO TRENING (SERVER)</div>
             <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 12, marginTop: 0 }}>
-              Send datasettet til serveren og la den trene en YOLOv8-modell automatisk i bakgrunnen.
+              Trener kun de interne FP-klassene TK og RE. Serveren krever minst 20 verifiserte bokser per klasse,
+              eksplisitt bekreftede normalbilder og en fast 70/15/15-splitt per inspeksjonsgruppe.
             </p>
+
+            {datasetVersion?.status !== 'frozen' && ['admin', 'inspector'].includes(user?.role) && (
+              <button onClick={handleFreeze} disabled={freezing}
+                style={{ width: '100%', padding: '11px', marginBottom: 10, border: `1px solid ${T.accentBorder}`, borderRadius: 10,
+                  background: freezing ? T.border : T.accentLight, color: freezing ? T.textMuted : T.accent,
+                  fontSize: 13, fontWeight: 700, cursor: freezing ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+                {freezing ? 'Kontrollerer datasettet…' : '🔒 Kontroller og frys datasettversjon'}
+              </button>
+            )}
+            {freezeMsg && <div style={{ marginBottom: 10, fontSize: 12, color: freezeMsg.startsWith('✓') ? T.success : T.danger }}>{freezeMsg}</div>}
 
             {trainStatus && trainStatus.phase !== 'idle' && (
               <div style={{ background: trainStatus.phase === 'error' ? T.dangerLight : trainStatus.phase === 'done' ? T.successLight : T.accentLight, border: `1px solid ${trainStatus.phase === 'error' ? T.dangerBorder : trainStatus.phase === 'done' ? T.successBorder : T.accentBorder}`, borderRadius: 8, padding: '10px 12px', marginBottom: 10, fontSize: 12 }}>
@@ -338,17 +445,19 @@ export default function Dataset() {
                   {trainStatus.phase === 'done' && '✓ Trening fullført — ny modell er aktiv'}
                   {trainStatus.phase === 'error' && `✕ Feil: ${trainStatus.error}`}
                 </div>
-                {trainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{trainStatus.samples} prøver</div>}
+              {trainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{trainStatus.samples} unike bilder</div>}
               </div>
             )}
 
             <button onClick={handleTrain}
-              disabled={trainStatus?.running}
+              disabled={trainStatus?.running || datasetVersion?.status !== 'frozen'}
               style={{ width: '100%', padding: '12px', border: 'none', borderRadius: 10,
-                background: trainStatus?.running ? T.border : 'linear-gradient(135deg,#7C3AED,#6D28D9)',
-                color: trainStatus?.running ? T.textMuted : '#fff',
-                fontSize: 14, fontWeight: 700, cursor: trainStatus?.running ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
-              {trainStatus?.running ? 'Trening pågår...' : `🚀 Tren YOLO med ${entries.filter(e => !e.observation_type?.startsWith('mat_')).length} prøver`}
+                background: trainStatus?.running || datasetVersion?.status !== 'frozen' ? T.border : 'linear-gradient(135deg,#7C3AED,#6D28D9)',
+                color: trainStatus?.running || datasetVersion?.status !== 'frozen' ? T.textMuted : '#fff',
+                fontSize: 14, fontWeight: 700, cursor: trainStatus?.running || datasetVersion?.status !== 'frozen' ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+              {trainStatus?.running ? 'Trening pågår...'
+                : datasetVersion?.status !== 'frozen' ? 'Frys datasettet før trening'
+                : `🚀 Tren TK/RE (${entries.filter(e => ['stikkledning', 'retningsendring'].includes(e.observation_type) && e.bbox).length} bokser)`}
             </button>
 
             {trainMsg && <div style={{ marginTop: 8, fontSize: 12, color: trainMsg.startsWith('✓') ? T.success : T.danger }}>{trainMsg}</div>}
@@ -393,7 +502,7 @@ export default function Dataset() {
 
           <div style={{ marginBottom: 12 }}>
             <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 5 }}>KATEGORI FOR DISSE BILDENE</label>
-            <select value={importCategory} onChange={e => setImportCategory(e.target.value)}
+            <select value={importCategory} onChange={e => { setImportCategory(e.target.value); setConfirmNormalImport(false) }}
               style={{ width: '100%', padding: '10px 12px', background: T.input, border: `1.5px solid ${T.inputBorder}`, borderRadius: 8, color: T.textPrimary, fontSize: 13, fontFamily: T.fontSans, cursor: 'pointer' }}>
               <option value="normal">~ Normalt rør (ingen avvik)</option>
               <optgroup label="Avvik">
@@ -404,6 +513,21 @@ export default function Dataset() {
               </optgroup>
             </select>
           </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 5 }}>INSPEKSJONSGRUPPE</label>
+            <input value={importGroup} onChange={e => setImportGroup(e.target.value)}
+              placeholder="F.eks. AM0113 eller Solvikveien_1A"
+              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', background: T.input, border: `1.5px solid ${T.inputBorder}`, borderRadius: 8, color: T.textPrimary, fontSize: 13, fontFamily: T.fontSans }} />
+            <div style={{ marginTop: 4, fontSize: 10, color: T.textMuted }}>Alle bilder fra samme inspeksjon må bruke nøyaktig samme gruppe.</div>
+          </div>
+
+          {importCategory === 'normal' && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 12, padding: 10, border: `1px solid ${T.successBorder}`, borderRadius: 8, background: T.successLight, color: T.textBody, fontSize: 12, cursor: 'pointer' }}>
+              <input type="checkbox" checked={confirmNormalImport} onChange={e => setConfirmNormalImport(e.target.checked)} />
+              <span>Jeg har kontrollert alle valgte bilder: de inneholder verken TK eller RE. Umerkede bilder regnes aldri automatisk som negative.</span>
+            </label>
+          )}
 
           {/* Grade selector only for defect categories */}
           {importCategory !== 'normal' && !importCategory.startsWith('mat_') && !isInfoType(importCategory) && (
@@ -561,7 +685,7 @@ export default function Dataset() {
                                     initialBox: ann.bbox || null,
                                   })}
                                   style={{ width: '100%', padding: '7px', marginBottom: 6, border: `1px dashed ${ann.bbox ? '#EF4444' : T.border}`, borderRadius: 8, background: ann.bbox ? '#FEF2F2' : T.input, color: ann.bbox ? '#EF4444' : T.textMuted, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                                  {ann.bbox ? '✓ Område markert — endre' : '✏️ Marker område (valgfritt)'}
+                                  {ann.bbox ? '✓ Område markert — endre' : ['stikkledning', 'retningsendring'].includes(ann.type) ? '✏️ Marker område (påkrevd for TK/RE)' : '✏️ Marker område'}
                                 </button>
                                 <button onClick={() => saveFrame(i)}
                                   style={{ width: '100%', padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
@@ -611,7 +735,7 @@ export default function Dataset() {
             </button>
             <button onClick={exportYOLO}
               style={{ padding: '12px', border: '1.5px solid #DDD6FE', borderRadius: 10, background: '#F5F3FF', color: '#7C3AED', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-              ↓ YOLO .txt
+              ↓ Boksmanifest
             </button>
             <button onClick={() => { setShowManualModal(true); setManualForm(emptyAnnotation()) }}
               style={{ padding: '12px', border: `1.5px solid ${T.successBorder}`, borderRadius: 10, background: T.successLight, color: T.success, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
@@ -676,16 +800,20 @@ export default function Dataset() {
               const matInfo = isMaterial ? MATERIAL_KLASSER.find(m => m.id === entry.observation_type) : null
               const info = isNormal ? { ikon: '~', farge: '#059669' } : isMaterial ? { ikon: '🔬', farge: '#0891B2' } : obsInfo(entry.observation_type)
               const borderColor = isNormal ? '#059669' : isMaterial ? '#0891B2' : T.border
+              const displayedAnnotations = entry.annotations?.length
+                ? entry.annotations
+                : (entry.bbox ? [{ className: entry.observation_type, bbox: entry.bbox }] : [])
+              const entryLocked = datasetVersion?.status === 'frozen' || entry.lockedFromReviewQueue
               return (
                 <div key={entry.id || i} style={{ background: T.card, border: `1px solid ${borderColor}`, borderLeft: (isNormal || isMaterial) ? `3px solid ${borderColor}` : undefined, borderRadius: 10, overflow: 'hidden', boxShadow: T.shadow }}>
                   {entry.image_url ? (
                     <div style={{ position: 'relative' }}>
                       <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }} />
-                      {entry.bbox && (
-                        <div style={{ position: 'absolute', border: '2px solid #EF4444', boxSizing: 'border-box', pointerEvents: 'none',
-                          left: `${(entry.bbox.cx - entry.bbox.w / 2) * 100}%`, top: `${(entry.bbox.cy - entry.bbox.h / 2) * 100}%`,
-                          width: `${entry.bbox.w * 100}%`, height: `${entry.bbox.h * 100}%` }} />
-                      )}
+                      {displayedAnnotations.map((annotation, annotationIndex) => annotation.bbox && (
+                        <div key={`${entry.id}-box-${annotationIndex}`} style={{ position: 'absolute', border: `2px solid ${annotation.className === 'retningsendring' ? '#F59E0B' : '#EF4444'}`, boxSizing: 'border-box', pointerEvents: 'none',
+                          left: `${(annotation.bbox.cx - annotation.bbox.w / 2) * 100}%`, top: `${(annotation.bbox.cy - annotation.bbox.h / 2) * 100}%`,
+                          width: `${annotation.bbox.w * 100}%`, height: `${annotation.bbox.h * 100}%` }} />
+                      ))}
                     </div>
                   ) : (
                     <div style={{ height: 80, background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: T.textMuted }}>📷</div>
@@ -696,7 +824,9 @@ export default function Dataset() {
                         <span style={{ fontSize: 14 }}>{info.ikon}</span>
                         <span style={{ fontSize: 11, fontWeight: 700, color: isNormal ? '#059669' : isMaterial ? '#0891B2' : T.textPrimary, fontFamily: T.font }}>{entry.kode || entry.label}</span>
                       </div>
-                      <button onClick={() => handleDelete(entry.id)} style={{ background: 'none', border: 'none', color: T.textMuted, cursor: 'pointer', fontSize: 14, padding: 2 }}>✕</button>
+                      <button onClick={() => handleDelete(entry.id)} disabled={entryLocked}
+                        title={entry.lockedFromReviewQueue ? 'Promotert fra vurderingskøen og låst' : datasetVersion?.status === 'frozen' ? 'Datasettversjonen er fryst' : 'Slett'}
+                        style={{ background: 'none', border: 'none', color: T.textMuted, cursor: entryLocked ? 'not-allowed' : 'pointer', opacity: entryLocked ? 0.45 : 1, fontSize: 14, padding: 2 }}>✕</button>
                     </div>
                     <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {entry.description || entry.source_file || '—'}
@@ -709,12 +839,17 @@ export default function Dataset() {
                             : <span style={{ fontSize: 11, color: sevColor(entry.severity), fontWeight: 700 }}>Grad {entry.severity}</span>}
                           <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.font }}>{entry.confidence}%</span>
                         </div>
-                        {entry.image_url && (
+                        {entry.image_url && !entryLocked && displayedAnnotations.length <= 1 && (
                           <button
                             onClick={() => setBboxEditor({ mode: 'entry', id: entry.id, entry, src: entry.image_url, label: entry.label, initialBox: entry.bbox || null })}
                             style={{ width: '100%', marginTop: 6, padding: '5px', border: `1px dashed ${entry.bbox ? '#EF4444' : T.border}`, borderRadius: 6, background: entry.bbox ? '#FEF2F2' : T.input, color: entry.bbox ? '#EF4444' : T.textMuted, fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
                             {entry.bbox ? '✓ Boks — endre' : '✏️ Marker område'}
                           </button>
+                        )}
+                        {entry.lockedFromReviewQueue && (
+                          <div style={{ marginTop: 6, padding: '5px 7px', border: `1px solid ${T.accentBorder}`, borderRadius: 6, background: T.accentLight, color: T.accent, fontSize: 9.5, fontWeight: 750 }}>
+                            Låst fasit fra vurderingskø · {displayedAnnotations.length} boks{displayedAnnotations.length === 1 ? '' : 'er'}
+                          </div>
                         )}
                       </>
                     )}

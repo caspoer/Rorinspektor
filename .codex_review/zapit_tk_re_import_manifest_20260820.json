@@ -1,0 +1,1892 @@
+{
+  "schemaVersion": 1,
+  "queueVersion": "zapit_tk_re_review_queue_v2_20260820",
+  "sourceCsvSha256": "726596a727ff03131d94a242209f65ee39a80f4e893102d494d04612403877b2",
+  "items": [
+    {
+      "reviewId": "ZAP-0001",
+      "inspectionGroup": "#AM0098",
+      "observationBundle": "#AM0098::53e0b5ccc0",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0098_Tveterveien 19, Vestby_Tveterveien_19__53e0b5ccc0__midt_minus30s.jpg",
+      "sourceImageSha256": "6774a0b3793915edb4ee73f64ea10b88b4024ab9ed634a5a920453d46e544e03",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0002",
+      "inspectionGroup": "#AM0098",
+      "observationBundle": "#AM0098::53e0b5ccc0",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0098_Tveterveien 19, Vestby_Tveterveien_19__53e0b5ccc0__midt_pluss30s.jpg",
+      "sourceImageSha256": "4b74d0a01f09e106a192acf950b74f39bfe330411d13ff51390fd0bd651788fb",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0003",
+      "inspectionGroup": "#AM0113",
+      "observationBundle": "#AM0113::1afda7fe49",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0113_Hareveien 28D, Tårnåsen_Hareveien_28D (2)__1afda7fe49__midt_pluss30s.jpg",
+      "sourceImageSha256": "83c2d8ba4ea23b4fdd87660e10d0b90c75189747686818e3bc68129a6f40e957",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "REx1",
+      "annotations": [
+        {
+          "structure": "RE",
+          "boxesYolo": "RE@(0.302604,0.425000,0.509375,0.741667)"
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: REx1. Én tett RE-boks rundt den synlige hovedløpsovergangen; gammel TK-kildeboks erstattes."
+    },
+    {
+      "reviewId": "ZAP-0004",
+      "inspectionGroup": "#AM0136",
+      "observationBundle": "#AM0136::192558a9db",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0136_Kongsvingervegen 19a, Kløfta_Kongsvingervegen_19a (7)__192558a9db__midt_minus30s.jpg",
+      "sourceImageSha256": "73f6a174472e17a908eff6570e526bbc0f0671a4c029ec0404736992d18063c8",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: EXCLUDE. Ingen tydelig lokal TK-åpning eller avgrensbar RE-overgang; gamle kildebokser fjernes og bildet importeres ikke som negativt eksempel."
+    },
+    {
+      "reviewId": "ZAP-0005",
+      "inspectionGroup": "#AM0136",
+      "observationBundle": "#AM0136::192558a9db",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0136_Kongsvingervegen 19a, Kløfta_Kongsvingervegen_19a (7)__192558a9db__midt_pluss30s.jpg",
+      "sourceImageSha256": "45dc5553d69a9d379319c213598d0ab93c8cc84e9090b9cc491b378fb7173ea7",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: EXCLUDE. Ingen tydelig lokal TK-åpning eller avgrensbar RE-overgang; gamle kildebokser fjernes og bildet importeres ikke som negativt eksempel."
+    },
+    {
+      "reviewId": "ZAP-0006",
+      "inspectionGroup": "#AM0136",
+      "observationBundle": "#AM0136::bc5221e86b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0136_Kongsvingervegen 19a, Kløfta_Kongsvingervegen_19a__bc5221e86b__midt.jpg",
+      "sourceImageSha256": "b86992a7efbc3b6a8e99fbf864646b665661486d8ea2fab2ed508087f5ecaf44",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0007",
+      "inspectionGroup": "#AM0136",
+      "observationBundle": "#AM0136::bc5221e86b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0136_Kongsvingervegen 19a, Kløfta_Kongsvingervegen_19a__bc5221e86b__midt_minus30s.jpg",
+      "sourceImageSha256": "dac3866f6df3a16bd1a8ed0f3fb7b9ac838e4985fb38eba3c7fefe21562eb48f",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0008",
+      "inspectionGroup": "#AM0136",
+      "observationBundle": "#AM0136::bc5221e86b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0136_Kongsvingervegen 19a, Kløfta_Kongsvingervegen_19a__bc5221e86b__midt_pluss30s.jpg",
+      "sourceImageSha256": "d2ef92413b7095d32e76efd3d62b66d2ef66ce1088c0b2f26cd2fc03cb9b9e9d",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0009",
+      "inspectionGroup": "#AM0154",
+      "observationBundle": "#AM0154::d8a37397c7",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__d8a37397c7__midt_pluss30s.jpg",
+      "sourceImageSha256": "d1fc8e5cac14a78bd0b1e1ddd758d1c24c9e9bfb383102e27324c599877ba110",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: EXCLUDE. Ingen tydelig lokal TK-åpning eller avgrensbar RE-overgang; gammel kildeboks fjernes og bildet importeres ikke som negativt eksempel."
+    },
+    {
+      "reviewId": "ZAP-0010",
+      "inspectionGroup": "#AM0174",
+      "observationBundle": "#AM0174::c264b66fad",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__c264b66fad__midt_minus30s.jpg",
+      "sourceImageSha256": "979fdb3d860e983c02586161ed2c5290368041de40acfcfcb1e97f21dd8e0315",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: EXCLUDE. Motivet er for uklart eller ikke entydig nok til en pålitelig TK/RE-fasit; kildeboksen fjernes og bildet importeres ikke som negativt eksempel."
+    },
+    {
+      "reviewId": "ZAP-0011",
+      "inspectionGroup": "#AM0174",
+      "observationBundle": "#AM0174::9e1d8af698",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__9e1d8af698__midt.jpg",
+      "sourceImageSha256": "e5034e9a2cda01c05858c074ff04c534289b241f1bb0bc31ad036a3b9ab72f4a",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0012",
+      "inspectionGroup": "#AM0207",
+      "observationBundle": "#AM0207::c9f8775b8b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt.jpg",
+      "sourceImageSha256": "4140bb6f70168ab91b01d48c08fd57b8ed6f5d018712b1ece7c82a32a976b960",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0013",
+      "inspectionGroup": "#AM0207",
+      "observationBundle": "#AM0207::c9f8775b8b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt_pluss30s.jpg",
+      "sourceImageSha256": "672c7f3b9d44eb53a56555cd762e91d8e50aa23836ff64a8a119d0d62915db2b",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0014",
+      "inspectionGroup": "#AM0262",
+      "observationBundle": "#AM0262::dfec3e9969",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__dfec3e9969__midt_pluss30s.jpg",
+      "sourceImageSha256": "e08435d145802fb965cccfaa1fc2711ef2343efd72263bb5185603f84fca0a2d",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "TKx1",
+      "annotations": [
+        {
+          "structure": "TK",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Brukeravgjørelse 2026-08-20: TKx1. Casper bekreftet på skjermdump: den runde, rustfargede åpningen på midt_pluss30s-rammen (0,00m) er en reell tilkobling, avgrenset til et strammere område enn den opprinnelige kildeboksen (0.767,0.244,0.462,0.460), som også dekket mye av den korroderte veggen rundt. midt_minus30s-rammen (7,70m) er kun nabokontekst, ingen egen observasjon der. Eksakte redraw-koordinater ikke oppgitt ennå — boks trenger innstramming i tegneverktøy før den brukes i trening."
+    },
+    {
+      "reviewId": "ZAP-0015",
+      "inspectionGroup": "#AM0262",
+      "observationBundle": "#AM0262::e8d98ecf8a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt.jpg",
+      "sourceImageSha256": "4610682cb26f92476ea9f0c15ab8b11b63935df3bacb53135a005f95b61c0435",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0016",
+      "inspectionGroup": "#AM0262",
+      "observationBundle": "#AM0262::e8d98ecf8a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt_minus30s.jpg",
+      "sourceImageSha256": "88336a0f524d092288cf18b8dc5301e53cb73ccd01f00488841c4e7bc7d380ac",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0017",
+      "inspectionGroup": "#AM0262",
+      "observationBundle": "#AM0262::e8d98ecf8a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt_pluss30s.jpg",
+      "sourceImageSha256": "220d055ff4f39d249afc0ac20f30f17ac0a1d2c852d816d54b45883118b914ed",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0018",
+      "inspectionGroup": "#AM0323",
+      "observationBundle": "#AM0323::a7d4fe4e6f",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0323_Røsslyngveien 16, Sofiemyr_R_sslyngveien_16 (2)__a7d4fe4e6f__midt.jpg",
+      "sourceImageSha256": "86dcd9448ac1f00d9e9e3e0b0739ced207f172055c01c336403e935e4b1995b5",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0019",
+      "inspectionGroup": "#AM0323",
+      "observationBundle": "#AM0323::7bd7145750",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0323_Røsslyngveien 16, Sofiemyr_R_sslyngveien_16__7bd7145750__midt_pluss30s.jpg",
+      "sourceImageSha256": "73ba45d8acd4c23968ae2d461d50b2d27f5b110046b326430f9bc6ba923cf6ae",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0020",
+      "inspectionGroup": "#AM0344",
+      "observationBundle": "#AM0344::87830e8a34",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__87830e8a34__midt_minus30s.jpg",
+      "sourceImageSha256": "08a9a92bcd704d568b1fdf09df42db5de377f26bde059fc7c7192ad1539a7f62",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0021",
+      "inspectionGroup": "#AM0345",
+      "observationBundle": "#AM0345::55e4b99701",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0345_Prost Christies vei 14A, Hosle_Prost_Christies_vei_14A__55e4b99701__midt_pluss30s.jpg",
+      "sourceImageSha256": "20593a384230426ddf91d01ceca30fdbe62d5e2daed526e1ed671bf4df775d1a",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0022",
+      "inspectionGroup": "#AM0405",
+      "observationBundle": "#AM0405::8c954a3dd3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt.jpg",
+      "sourceImageSha256": "7a8d60f3fd1779952d6d8fe7475ab6840230b7fabb56c692e155b3eb7e67929a",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0023",
+      "inspectionGroup": "#AM0405",
+      "observationBundle": "#AM0405::8c954a3dd3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_minus30s.jpg",
+      "sourceImageSha256": "cd0e87f2241277ba494a451412b1689fee5568afc3b7251e4323ff66fb0addd8",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0024",
+      "inspectionGroup": "#AM0405",
+      "observationBundle": "#AM0405::8c954a3dd3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_pluss30s.jpg",
+      "sourceImageSha256": "ac6f3f9677f68a4aedb8396ddfa1414ae3c4a2d519a159bf58062b1494d1c71c",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0025",
+      "inspectionGroup": "#AM0447",
+      "observationBundle": "#AM0447::0f74f7dd3e",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt_pluss30s.jpg",
+      "sourceImageSha256": "41d640cfd252028c5c328c97b2a94fd10092412834e1a87eb28ea414ca12ffa9",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0026",
+      "inspectionGroup": "#AM0447",
+      "observationBundle": "#AM0447::1e3e3b5fe8",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt.jpg",
+      "sourceImageSha256": "37c37df1d9249a97afdccf0bc0dfb4e1b5ec394a4afe8b61f5484c99f5894da3",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0027",
+      "inspectionGroup": "#AM0447",
+      "observationBundle": "#AM0447::1e3e3b5fe8",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt_minus30s.jpg",
+      "sourceImageSha256": "07a3aad083f3a64d40c85afb2c64f31fc2cc744ef1a4b4359d0a13f3fcc9282e",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0028",
+      "inspectionGroup": "#AM0470",
+      "observationBundle": "#AM0470::4e104f40d3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0470_Waldemar Thranes gate 84, Oslo_Waldemar_Thranes_gate_84__4e104f40d3__midt_minus30s.jpg",
+      "sourceImageSha256": "a3b6205929dd977a17dc6dc7675855bc83f2b81d0c057ac6c2816b8587d8ef19",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0029",
+      "inspectionGroup": "#AM0471",
+      "observationBundle": "#AM0471::67f2adbe67",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__67f2adbe67__midt_pluss30s.jpg",
+      "sourceImageSha256": "1321daeae53d8603910b4a338bb90a0516119b5df3e96db4f40927bd13a448b2",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0030",
+      "inspectionGroup": "#AM0556",
+      "observationBundle": "#AM0556::3261ea12a2",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__3261ea12a2__midt_minus30s.jpg",
+      "sourceImageSha256": "ba05e74aa58a4aae2d3952d3797d330d3c11f2b8f3f153f265dfc6367ff3d7f8",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0031",
+      "inspectionGroup": "#AM0556",
+      "observationBundle": "#AM0556::c16415f23c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt.jpg",
+      "sourceImageSha256": "4c8646e8d04cd213b499c2be808c7a17ddcc1e45bc0a345c1b8f4512a4446844",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0032",
+      "inspectionGroup": "#AM0556",
+      "observationBundle": "#AM0556::c16415f23c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt_minus30s.jpg",
+      "sourceImageSha256": "cbff5e5eaaf36e3e49fd51fd5d8350ec7bfb98f76d8d235b1a3c60749e5635bb",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0033",
+      "inspectionGroup": "#AM0634",
+      "observationBundle": "#AM0634::dc6fa79122",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0634_Tåsenveien 53, Oslo_T_senveien_53_Oslo_0870 (2)__dc6fa79122__midt_minus30s.jpg",
+      "sourceImageSha256": "2a6842c42d3778459ac76496a45609c804ae3bd300167c649cf4bb5ff201d238",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0034",
+      "inspectionGroup": "#AM0669",
+      "observationBundle": "#AM0669::ece8cf2e8a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0669_Industriveien 22A, Skedsmokorset_Industriveien_22A (2)__ece8cf2e8a__midt.jpg",
+      "sourceImageSha256": "166a07565b43b18af0444fddefd77330e4e0ef0f26e5809743410d432efaebed",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0035",
+      "inspectionGroup": "#AM0750",
+      "observationBundle": "#AM0750::c10f36d3c1",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt_pluss30s.jpg",
+      "sourceImageSha256": "5c2ec8b8e73ea12dae6f6a05b42f049a34b5a7a1773541bddf98e6a06fca361c",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0036",
+      "inspectionGroup": "#AM0788",
+      "observationBundle": "#AM0788::e679e33fbf",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44 (3)__e679e33fbf__midt_pluss30s.jpg",
+      "sourceImageSha256": "41ef6b442296330cab56dd7b7b93b237a16b47c6e4792959a170ed07f358ef5f",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0037",
+      "inspectionGroup": "#AM0788",
+      "observationBundle": "#AM0788::e495d108b5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__e495d108b5__midt.jpg",
+      "sourceImageSha256": "d0947bccf98d335a8bddb1c0c0251cacf5477e574c82995e11b5dcfa71cff536",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0038",
+      "inspectionGroup": "#AM0788",
+      "observationBundle": "#AM0788::e495d108b5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__e495d108b5__midt_minus30s.jpg",
+      "sourceImageSha256": "9297b194ea51ed7cc823dc0ddcd90ca87b6c1dd75b4cbef80fedc613f87fbde5",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0039",
+      "inspectionGroup": "#AM0790",
+      "observationBundle": "#AM0790::56d413df80",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_pluss30s.jpg",
+      "sourceImageSha256": "c615a44c62bf0a18173af3702214d83b9e7bf179653bfdeff38b93b58319a3de",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0040",
+      "inspectionGroup": "#AM0795",
+      "observationBundle": "#AM0795::c5718a7907",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0795_Stålverkskroken 20, 0661 Oslo_St_lverkskroken_20__c5718a7907__midt.jpg",
+      "sourceImageSha256": "e2409250b7897263204492651ab7175fa09d63dd744d79676b63bc5ad899fecd",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0041",
+      "inspectionGroup": "#AM0852",
+      "observationBundle": "#AM0852::3cbdcfb693",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0852_Lysneveien 47, Ski_Lysneveien_47__3cbdcfb693__midt_pluss30s.jpg",
+      "sourceImageSha256": "01a2154604527b702e685f951758fb90dbe541f00a8cf027036c364e3b5cc5c5",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0042",
+      "inspectionGroup": "#AM0880",
+      "observationBundle": "#AM0880::97707adbcc",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt.jpg",
+      "sourceImageSha256": "d377860bf718545bf3564ee6b61dbfd192b8a8777360e6e1f6be6b46afa22484",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0043",
+      "inspectionGroup": "#AM0880",
+      "observationBundle": "#AM0880::97707adbcc",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt_pluss30s.jpg",
+      "sourceImageSha256": "a7e12065c2747b75833fa52555d6dd94f9aed6ffee20c801b511efcb01c05eda",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0044",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::b743adfa20",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (2)__b743adfa20__midt.jpg",
+      "sourceImageSha256": "cef3179e5bc13ad27675cd96532150e03ce73ec80675688253f60f3f584f1dec",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0045",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::b743adfa20",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (2)__b743adfa20__midt_minus30s.jpg",
+      "sourceImageSha256": "af9b2ccc464ed9391e11316af0db0e7e8465f2dd0ff8e565f79af7e2ac75c16a",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0046",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::c0ac668dbd",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (3)__c0ac668dbd__midt.jpg",
+      "sourceImageSha256": "e5047667c0b60c430bd6e04e9fae01038e359a59957204de125a8cc2b5549b30",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0047",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::c0ac668dbd",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (3)__c0ac668dbd__midt_minus30s.jpg",
+      "sourceImageSha256": "ee0ccd07b1791aad5824a7f5eb83e975f19af095f75fe08f0bc9c4672ba5dba0",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0048",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::c0ac668dbd",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (3)__c0ac668dbd__midt_pluss30s.jpg",
+      "sourceImageSha256": "6f26425fe6ef340307462a1c6ece363653145bebb5bde9a73b075745ec9afe2b",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0049",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::f3c8c07e8a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (4)__f3c8c07e8a__midt_pluss30s.jpg",
+      "sourceImageSha256": "5a615eab17b482187465987a5e2d0c2502f74409b2d3cfe5269f8445dce2d379",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0050",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::66d81aaa27",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (5)__66d81aaa27__midt.jpg",
+      "sourceImageSha256": "7fb813fb4ac0a38d43c6881d83e3d501de1ca43d613c8511b6b5692d3500181c",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0051",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::66d81aaa27",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (5)__66d81aaa27__midt_minus30s.jpg",
+      "sourceImageSha256": "3baba1eec58e7597abdc5764c62483b7d82889aff5c60d87c3ae521e7e540e55",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0052",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::66d81aaa27",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (5)__66d81aaa27__midt_pluss30s.jpg",
+      "sourceImageSha256": "7ff2d1f14c447c3c5e22c4c5ff5b54e6f525350b2d1d86ce18b08fd3652a3956",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0053",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::840dca9940",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (6)__840dca9940__midt.jpg",
+      "sourceImageSha256": "1e529a61385e0e4b485e847972547b2d764e50a72c72dce3904be2c8f7f8e262",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0054",
+      "inspectionGroup": "#AM0882",
+      "observationBundle": "#AM0882::d9b9e16b15",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0882_Nissetunet 1, Rasta, Lørenskog_Nissetunet_1 (6)__d9b9e16b15__midt_minus30s.jpg",
+      "sourceImageSha256": "215cc09835c38b7e72e9a21562482196d2eac5248e80f41cac7977cc89b65600",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0055",
+      "inspectionGroup": "#AM0887",
+      "observationBundle": "#AM0887::6620215a9f",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__6620215a9f__midt.jpg",
+      "sourceImageSha256": "da93cf52448c1181d88cb58cd972da5f8fc7c83fb86fe1f668bfc47f10c88694",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0056",
+      "inspectionGroup": "#AM1012",
+      "observationBundle": "#AM1012::b0abead4fc",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1012_Ullevålsveien 58, 0454 Oslo_Ullev_lsveien_58 (3)__b0abead4fc__midt.jpg",
+      "sourceImageSha256": "19d613423d680d4c8b704364a76e5b139e4bfe1b95cc6d993d70bd413823d541",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0057",
+      "inspectionGroup": "#AM1012",
+      "observationBundle": "#AM1012::b0abead4fc",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1012_Ullevålsveien 58, 0454 Oslo_Ullev_lsveien_58 (3)__b0abead4fc__midt_pluss30s.jpg",
+      "sourceImageSha256": "c21bf433994c4fbf399564a60ce30a39ed7821f6a07e118ff37001bac408c145",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0058",
+      "inspectionGroup": "#AM1029",
+      "observationBundle": "#AM1029::bfa7496121",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1029_Gamle Strømsvei 87, Strømmen_Gamle_Str_msvei_87 (2)__bfa7496121__midt_pluss30s.jpg",
+      "sourceImageSha256": "896a122a31e20543a3af114a6e4633e0e845aaf25a472f53d5e230c730671f21",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0059",
+      "inspectionGroup": "#AM1050",
+      "observationBundle": "#AM1050::97d2b68af3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt_pluss30s.jpg",
+      "sourceImageSha256": "a7ff71978153535ef38519129b55d857fbfbd123e634d1707c805fd489746c13",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0060",
+      "inspectionGroup": "#AM1050",
+      "observationBundle": "#AM1050::d12f2ec773",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt.jpg",
+      "sourceImageSha256": "abf5c26f53e5f45dc748ae34cfeb7f71d1c66e066b1f2df679d58e1141e8d2d0",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0061",
+      "inspectionGroup": "#AM1050",
+      "observationBundle": "#AM1050::d12f2ec773",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt_minus30s.jpg",
+      "sourceImageSha256": "2031525602925f8e9754273024773c7a83a0f649590ac0ebb1bbb008503a89e3",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0062",
+      "inspectionGroup": "#AM1056",
+      "observationBundle": "#AM1056::93af41dbe5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt.jpg",
+      "sourceImageSha256": "f34fd85c01ad852d29565dcf3b4df3b7047aea32a4054609a4f7569e129efd35",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0063",
+      "inspectionGroup": "#AM1056",
+      "observationBundle": "#AM1056::93af41dbe5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_minus30s.jpg",
+      "sourceImageSha256": "ab9583cc1caddb4b3ae38f5821d8457d1c3f1c34f9f713f0e04a4fde9815dbc8",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0064",
+      "inspectionGroup": "#AM1056",
+      "observationBundle": "#AM1056::93af41dbe5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_pluss30s.jpg",
+      "sourceImageSha256": "c599bf36ae4a83fd12d5ab4eb0999545dfc2e6755ff0fe283214b6de245d966f",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0065",
+      "inspectionGroup": "#AM1065",
+      "observationBundle": "#AM1065::79fa627877",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1065_Sundgata 32, Hokksund_Sundgata_32__79fa627877__midt.jpg",
+      "sourceImageSha256": "565dcd8ccf26ec6b601d76f1df856cd6bf606e90be539cca8cb1af4002b871d1",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0066",
+      "inspectionGroup": "#AM1065",
+      "observationBundle": "#AM1065::79fa627877",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1065_Sundgata 32, Hokksund_Sundgata_32__79fa627877__midt_minus30s.jpg",
+      "sourceImageSha256": "6a6a7efe2b56eb9174cd6836a96366a8a2d9c2f99bf0794e7ce7cdd8801e03eb",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0067",
+      "inspectionGroup": "#AM1112",
+      "observationBundle": "#AM1112::574bfb1d8d",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1112_Søndre gate 6, Oslo_S_ndre_gate_6__574bfb1d8d__midt.jpg",
+      "sourceImageSha256": "3b827222b6cda905a5018f640c37ca8951ad73a01a0209a7c44510c25d9d663f",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0068",
+      "inspectionGroup": "#AM1169",
+      "observationBundle": "#AM1169::6af02abbcb",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1169_Semsmoveien 21, Hokksund_Semsmoveien_21__6af02abbcb__midt.jpg",
+      "sourceImageSha256": "f1434c9de1562e108294fcd2c98e336ef14877fb310f532dc3a11fc512ceec63",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0069",
+      "inspectionGroup": "#AM1182",
+      "observationBundle": "#AM1182::22f21f7f80",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1182_Gravdalsveien 196, Laksevåg_Gravdalsveien_196 (2)__22f21f7f80__midt.jpg",
+      "sourceImageSha256": "53695b0161d1b31d6b1241bdaebe76b6d6a5c609f69594da1eab1a0c413d999b",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0070",
+      "inspectionGroup": "#AM1182",
+      "observationBundle": "#AM1182::22f21f7f80",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1182_Gravdalsveien 196, Laksevåg_Gravdalsveien_196 (2)__22f21f7f80__midt_minus30s.jpg",
+      "sourceImageSha256": "9086ce6f3e179b56993bcda8b63bdaa548e9e369c624ddcafd656d8d9ff8dae4",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0071",
+      "inspectionGroup": "#AM1182",
+      "observationBundle": "#AM1182::22f21f7f80",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1182_Gravdalsveien 196, Laksevåg_Gravdalsveien_196 (2)__22f21f7f80__midt_pluss30s.jpg",
+      "sourceImageSha256": "d6915d9c9980a308e4be32c455203b1d8a6ff1a29ed5e2be17d77bfaae86f21d",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0072",
+      "inspectionGroup": "#AM1214",
+      "observationBundle": "#AM1214::a92f7a4237",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__a92f7a4237__midt_pluss30s.jpg",
+      "sourceImageSha256": "dc038e1cd196c43e37d60ab87b3c566aa15d56de144ade7f96820bf70eff3b26",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0073",
+      "inspectionGroup": "#AM1214",
+      "observationBundle": "#AM1214::8c97ff64ec",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2__8c97ff64ec__midt.jpg",
+      "sourceImageSha256": "887572eb82036e8a031731bec36d304e6d11fa482187c17170c25e5a49a2ca17",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0074",
+      "inspectionGroup": "#AM1218",
+      "observationBundle": "#AM1218::bf997ac361",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt.jpg",
+      "sourceImageSha256": "5740db9a81e56c87e2aae60c3ca89ae15b04aa50333fdaa0a7cd0ac64a5750ad",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0075",
+      "inspectionGroup": "#AM1218",
+      "observationBundle": "#AM1218::bf997ac361",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt_pluss30s.jpg",
+      "sourceImageSha256": "dbd74f02cc3ac61a8b9fc81ec21c264412f7cfce3ce88e8b20c677fcaaa4601d",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0076",
+      "inspectionGroup": "#AM1259",
+      "observationBundle": "#AM1259::13fabdd764",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1259_Kleiva 24B, Oslo_Kleiva_24B__13fabdd764__midt_minus30s.jpg",
+      "sourceImageSha256": "b4ba781740afd3c8ccbe3af70aa0ea8cd380d6a4329dfcdc7a9882b05ff6a8df",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0077",
+      "inspectionGroup": "#AM1267",
+      "observationBundle": "#AM1267::cd44cafdf9",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__cd44cafdf9__midt.jpg",
+      "sourceImageSha256": "7e8dd9c86e73be7cc9ecf7474331045fd6ef9d72f0656c4e5f77271d56adf32f",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0078",
+      "inspectionGroup": "#AM1267",
+      "observationBundle": "#AM1267::cd44cafdf9",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__cd44cafdf9__midt_pluss30s.jpg",
+      "sourceImageSha256": "a947ca0af0966d6971de31877e7607af1e8ecf446ba4630edd5c2312f21d4175",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0079",
+      "inspectionGroup": "#AM1296",
+      "observationBundle": "#AM1296::d69869977c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_minus30s.jpg",
+      "sourceImageSha256": "1e9cb02a8b72dd7847fc122c4390a4753ec88dacdd2f9c49146ba7f995fd8c9a",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0080",
+      "inspectionGroup": "#AM1296",
+      "observationBundle": "#AM1296::d69869977c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_pluss30s.jpg",
+      "sourceImageSha256": "93e0733baa19e77b1d2a3d18b7abdab355e198fd4e95cc7e90e3c612b7ceeaf1",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0081",
+      "inspectionGroup": "#AM1301",
+      "observationBundle": "#AM1301::cd47c2293c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__cd47c2293c__midt.jpg",
+      "sourceImageSha256": "0ae664138fcf34e6bfb1f5915d4c4e46932f835c141ca7c63c246850a54c5f00",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0082",
+      "inspectionGroup": "#AM1301",
+      "observationBundle": "#AM1301::a42fc1ad94",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1301_Kampengata 16, Oslo_Kampengata_16__a42fc1ad94__midt.jpg",
+      "sourceImageSha256": "699d369cb52ee43eac3f6b5be50c6ed2a840df03b6ecbd62fbd225c9dfca02f4",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0083",
+      "inspectionGroup": "#AM1301",
+      "observationBundle": "#AM1301::a42fc1ad94",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1301_Kampengata 16, Oslo_Kampengata_16__a42fc1ad94__midt_pluss30s.jpg",
+      "sourceImageSha256": "8650d853e49755fe596a9191e050ae474ca4720d16be431e14ba860d20e1a456",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0084",
+      "inspectionGroup": "#AM1366",
+      "observationBundle": "#AM1366::7dc518832c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1366_Wetlesens vei 14, Oslo_Wetlesens_vei_14__7dc518832c__midt_pluss30s.jpg",
+      "sourceImageSha256": "89ead20abb5cf1f241b5049f766e09e8f5104d4362b68982f16d0cd70ed0bb86",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0085",
+      "inspectionGroup": "#AM1412",
+      "observationBundle": "#AM1412::933f84dc32",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__933f84dc32__midt_minus30s.jpg",
+      "sourceImageSha256": "05e592e1861202b415f01139b707c6b38d44f016775fb5b7fd9eff9f0c5e3a72",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0086",
+      "inspectionGroup": "#AM1412",
+      "observationBundle": "#AM1412::e04912754a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt.jpg",
+      "sourceImageSha256": "5adaefcee49137cd1d8604bbdc8caf4e223b8b4d1fb25bd0682589599baa341d",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0087",
+      "inspectionGroup": "#AM1412",
+      "observationBundle": "#AM1412::e04912754a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_minus30s.jpg",
+      "sourceImageSha256": "ed5ef1fe9616c29e79fd14c00a51de1bcaee71da5ff1115cd6a5bdb68a319d59",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0088",
+      "inspectionGroup": "#AM1412",
+      "observationBundle": "#AM1412::e04912754a",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_pluss30s.jpg",
+      "sourceImageSha256": "c6b8d441ee6405e6919814828ce4bcb345cb938eb71ddd1cf847b793cb36ea67",
+      "allowedDecisions": [
+        "EXCLUDE"
+      ],
+      "boxRule": "object har ikke en stabil TK/RE-betydning i Zapit-kilden. Ikke importer den i FP-prototypen.",
+      "decision": "EXCLUDE",
+      "annotations": [
+        {
+          "structure": "NONE",
+          "boxesYolo": ""
+        }
+      ],
+      "reviewerNote": "Automatisk ekskludert etter fast regel: kildeklassen object har ingen stabil TK/RE-betydning."
+    },
+    {
+      "reviewId": "ZAP-0089",
+      "inspectionGroup": "#AM1412",
+      "observationBundle": "#AM1412::515816b387",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (6)__515816b387__midt_pluss30s.jpg",
+      "sourceImageSha256": "4758e52091ce4efbbc2f86dcca324e490c01edfbe219b19e29784d3fcf57c264",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0090",
+      "inspectionGroup": "#AM1416",
+      "observationBundle": "#AM1416::0d34b9f944",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1416_Johan Halvorsens vei 5, Ingieråsen, Nordre Follo_Johan_Halvorsens_vei_5__0d34b9f944__midt_minus30s.jpg",
+      "sourceImageSha256": "464f93cccdd923e5597f4b5dd52fdfe0c47279a1b7650f3a1be810879a616db9",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0091",
+      "inspectionGroup": "#AM1495",
+      "observationBundle": "#AM1495::2defb8cad8",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1495_Noreveien 2, Vestby_Noreveien_2__2defb8cad8__midt_pluss30s.jpg",
+      "sourceImageSha256": "90c820fc6df76f67006e34034bc9c2a0d7a378a82d9140bbdc4b1e418b7fd07f",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0092",
+      "inspectionGroup": "#AM1550",
+      "observationBundle": "#AM1550::7376c4020c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt.jpg",
+      "sourceImageSha256": "bdea949ce90da6255b312d97b0537a1dc308e58b7d5b418daa8cb0681b0765c7",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0093",
+      "inspectionGroup": "#AM1550",
+      "observationBundle": "#AM1550::7376c4020c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt_pluss30s.jpg",
+      "sourceImageSha256": "95e1c48527d57f82927e71ecfc6a080e0c07f836d354f333823f782ee16e28e3",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0094",
+      "inspectionGroup": "#AM1599",
+      "observationBundle": "#AM1599::3ac9773ed3",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1599_Vøyensvingen 10, Oslo_V_yensvingen_10__3ac9773ed3__midt_minus30s.jpg",
+      "sourceImageSha256": "c755ecbce66b87b42a327b36fcdeadcbe68d41a50ea07297535f61619ff14d45",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0095",
+      "inspectionGroup": "#AM1708",
+      "observationBundle": "#AM1708::e2a92cf04b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1708_Brennløkkveien 1, Hakadal_Brennl_kkveien_1__e2a92cf04b__midt.jpg",
+      "sourceImageSha256": "39db0a37185b4b01185edad9f9b714caf34e4416bec6734d32412ca0afa5dd3c",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0096",
+      "inspectionGroup": "#AM1721",
+      "observationBundle": "#AM1721::5cd2cc4f0c",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1721_Prestegårdsjordet 54, Sande i Vestfold_Presteg_rdsjordet_54__5cd2cc4f0c__midt_minus30s.jpg",
+      "sourceImageSha256": "cc5152d67e799341d1c10d52ff061ddbcaeb85811e09d1fe0ff377faffa2a45e",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0097",
+      "inspectionGroup": "#AM1721",
+      "observationBundle": "#AM1721::a87b5babb6",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1721_Prestegårdsjordet 54, Sande i Vestfold_Presteg_rdsjordet_54__a87b5babb6__midt.jpg",
+      "sourceImageSha256": "7f89c696fc8aea0518e0e2f29562016856538d490dbdab1ae48023adeebf2d21",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0098",
+      "inspectionGroup": "#AM1721",
+      "observationBundle": "#AM1721::a87b5babb6",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1721_Prestegårdsjordet 54, Sande i Vestfold_Presteg_rdsjordet_54__a87b5babb6__midt_pluss30s.jpg",
+      "sourceImageSha256": "259b15c44885ae9a880cde59ec47d5cc7e80bfdbc95c98ac82c776f393709079",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0099",
+      "inspectionGroup": "#AM1804",
+      "observationBundle": "#AM1804::3108aab31b",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__3108aab31b__midt.jpg",
+      "sourceImageSha256": "50ef65b8ab284799c1b2c370c74f733bc288718a344bbbc0009985b3fedee39b",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0100",
+      "inspectionGroup": "#AM1804",
+      "observationBundle": "#AM1804::d375a8f298",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__d375a8f298__midt_minus30s.jpg",
+      "sourceImageSha256": "0a67e68794ac93762fd9623c979f9d0f3f0cfc8ea8c276598cc7f2ed549db040",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0101",
+      "inspectionGroup": "#AM1804",
+      "observationBundle": "#AM1804::a7bc5bdba5",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__a7bc5bdba5__midt_pluss30s.jpg",
+      "sourceImageSha256": "9b93e4c8c7db34476c159a55ebef6ec231570e4ed8c60343863032e9e601d6bc",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0102",
+      "inspectionGroup": "#AM1804",
+      "observationBundle": "#AM1804::b95c7e52cc",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__b95c7e52cc__midt_pluss30s.jpg",
+      "sourceImageSha256": "cf4d7040b55df6de98ee37cccd6b40e11e0c7317d53988feee6158613c43f485",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0103",
+      "inspectionGroup": "#AM1911",
+      "observationBundle": "#AM1911::657c8be3de",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt.jpg",
+      "sourceImageSha256": "b30631d5a6ec363f16f9379e61ee0460067268a7a14b8a1c899ca5bc4c041e29",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0104",
+      "inspectionGroup": "#AM1911",
+      "observationBundle": "#AM1911::657c8be3de",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_minus30s.jpg",
+      "sourceImageSha256": "5f9e913270b77505fa4c2093def8a89a94dfe2def9cf6e1c8f2a3b8717e73762",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0105",
+      "inspectionGroup": "Skjermbilde 2026-08-19 004249",
+      "observationBundle": "Skjermbilde 2026-08-19 004249::Skjermbilde 2026-08-19 004249",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 004249.png",
+      "sourceImageSha256": "82031e606182e18bb59189c43de406c303e27f63e278c737e1f183af7d28c43d",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0106",
+      "inspectionGroup": "Skjermbilde 2026-08-19 004315",
+      "observationBundle": "Skjermbilde 2026-08-19 004315::Skjermbilde 2026-08-19 004315",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 004315.png",
+      "sourceImageSha256": "8718f06b7881526bdc5d87f18b5c782a5e3a198c4eb6e0c6409f20333f445277",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0107",
+      "inspectionGroup": "Skjermbilde 2026-08-19 014824",
+      "observationBundle": "Skjermbilde 2026-08-19 014824::Skjermbilde 2026-08-19 014824",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 014824.png",
+      "sourceImageSha256": "24243ffbd0636df3d9e5b3d74ec9e4388990d6ba5af0be3b45a609d2e7225fa9",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0108",
+      "inspectionGroup": "Skjermbilde 2026-08-19 015108",
+      "observationBundle": "Skjermbilde 2026-08-19 015108::Skjermbilde 2026-08-19 015108",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 015108.png",
+      "sourceImageSha256": "02ea30a261f84b9da7301319ed17ed06d80f6b87d7bb2ecc1dacc4773021397a",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0109",
+      "inspectionGroup": "Skjermbilde 2026-08-19 015632",
+      "observationBundle": "Skjermbilde 2026-08-19 015632::Skjermbilde 2026-08-19 015632",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 015632.png",
+      "sourceImageSha256": "a343b234232ff8a9de68338ddb2ae020c572b6044598dc37b25834a337fa4454",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0110",
+      "inspectionGroup": "Skjermbilde 2026-08-19 020912",
+      "observationBundle": "Skjermbilde 2026-08-19 020912::Skjermbilde 2026-08-19 020912",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 020912.png",
+      "sourceImageSha256": "c8bdb52e2a467766983e1d07ba55d4f88cdc1767cc3ee84da9bfe07d902406d5",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0111",
+      "inspectionGroup": "Skjermbilde 2026-08-19 021017",
+      "observationBundle": "Skjermbilde 2026-08-19 021017::Skjermbilde 2026-08-19 021017",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 021017.png",
+      "sourceImageSha256": "1e2f1d9c2ac7075da1480ffcaa7cac4734087097d5998a72879d688584634002",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0112",
+      "inspectionGroup": "Skjermbilde 2026-08-19 021113",
+      "observationBundle": "Skjermbilde 2026-08-19 021113::Skjermbilde 2026-08-19 021113",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 021113.png",
+      "sourceImageSha256": "ddd968665c01d376546bb38fb0483c9f5d7ca4e37a0d63f7f2f4e5b19cd95223",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0113",
+      "inspectionGroup": "Skjermbilde 2026-08-19 021200",
+      "observationBundle": "Skjermbilde 2026-08-19 021200::Skjermbilde 2026-08-19 021200",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 021200.png",
+      "sourceImageSha256": "56420a4fd2ec409339431912756d34a0a36ee1cb5de9eac2a29766539b2893d9",
+      "allowedDecisions": [
+        "RE",
+        "EXCLUDE"
+      ],
+      "boxRule": "false_positive er en gammel kildeklasse, ikke en negativ. Behold bare dersom bildet viser en lokal retnings-/rørovergang; ellers EXCLUDE.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0114",
+      "inspectionGroup": "Skjermbilde 2026-08-19 204516",
+      "observationBundle": "Skjermbilde 2026-08-19 204516::Skjermbilde 2026-08-19 204516",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 204516.png",
+      "sourceImageSha256": "4a804ff8944e54d6afb26af0e5b66475f839fbb88cfcd57a07946272bf0fae88",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    },
+    {
+      "reviewId": "ZAP-0115",
+      "inspectionGroup": "Skjermbilde 2026-08-19 204624",
+      "observationBundle": "Skjermbilde 2026-08-19 204624::Skjermbilde 2026-08-19 204624",
+      "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\Skjermbilde 2026-08-19 204624.png",
+      "sourceImageSha256": "c4e0b5974d070460ba687d5e56475c90cac1c6035fc5492493418a300b579586",
+      "allowedDecisions": [
+        "TKx1",
+        "TKx2",
+        "REx1",
+        "EXCLUDE"
+      ],
+      "boxRule": "Tell selvstendige sidegrener: 1 gren = TK; hovedløp som endrer retning = RE; 2 reelle sidegrener = 2 TK. Tegn/juster én tett boks rundt faktisk innløp eller lokal overgang.",
+      "decision": "PENDING",
+      "annotations": [],
+      "reviewerNote": ""
+    }
+  ]
+}

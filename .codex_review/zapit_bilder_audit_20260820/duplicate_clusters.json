@@ -1,0 +1,882 @@
+[
+  {
+    "id": "exact_001",
+    "kind": "exact_global",
+    "members": [
+      "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__c16e91a5d6__midt_pluss30s.jpg",
+      "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__d8a37397c7__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__d8a37397c7__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__c16e91a5d6__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__c16e91a5d6__midt_pluss30s.jpg": "18A3B5EBEE91B55C77B2532EFB7521091C3553084E7482B639815B1B092BA2A7",
+      "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen__d8a37397c7__midt_pluss30s.jpg": "029F3970454DE3459339A94DC69E3945DE67A0F0382E05932AEA93275530E086"
+    }
+  },
+  {
+    "id": "exact_002",
+    "kind": "exact_global",
+    "members": [
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__4b2d2cc9b3__midt_minus30s.jpg",
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__c264b66fad__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__c264b66fad__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__4b2d2cc9b3__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__4b2d2cc9b3__midt_minus30s.jpg": "1590DD1BA4EAB2DF1FE54BC3F009C9416E7DBDAAA5DA9434ACAC0EC0F60D9A50",
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1 (2)__c264b66fad__midt_minus30s.jpg": "39BCF956273851835F9B1A3193FF45CB4EB4332C6922B82A7DDAD586935014A7"
+    }
+  },
+  {
+    "id": "exact_003",
+    "kind": "exact_global",
+    "members": [
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__3f48fa0335__midt.jpg",
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__9e1d8af698__midt.jpg"
+    ],
+    "canonical": "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__9e1d8af698__midt.jpg",
+    "automatic_removals": [
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__3f48fa0335__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__3f48fa0335__midt.jpg": "1ADE13BAF1E6FE01D9C1CB63630765FD77C03A66D5AED661136C89F36DD2F8F2",
+      "#AM0174_Furuholtet 1, Skedsmokorset_Furuholtet_1__9e1d8af698__midt.jpg": "EAEFC7CA62299A211F8A8A6C97BF5826DE13FE33BEF64F932370EDF00567489F"
+    }
+  },
+  {
+    "id": "exact_004",
+    "kind": "exact_global",
+    "members": [
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt.jpg",
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt.jpg"
+    ],
+    "canonical": "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt.jpg",
+    "automatic_removals": [
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt.jpg": "AD8ABDB50185A93342753FF24104023B682950ECC489EB643C261DC594C34BB4",
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt.jpg": "B08199FE580AD3C21C281F0F092B1312934A3D847963350BA1FFD81378514A2F"
+    }
+  },
+  {
+    "id": "exact_005",
+    "kind": "exact_global",
+    "members": [
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt_minus30s.jpg",
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__2139d5fa3c__midt_minus30s.jpg": "379355989722EB56F073A71BAB970ABA4BC573956E8AECBB4EF8B6966D3F1917",
+      "#AM0207_Hospitsveien 13C, Oslo_Hospitsveien_13C__c9f8775b8b__midt_minus30s.jpg": "4E298F542E97D1A4704904E3E72377E1913A6401606C438F845DBED3E698D675"
+    }
+  },
+  {
+    "id": "exact_006",
+    "kind": "exact_global",
+    "members": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__d725e498f1__midt_pluss30s.jpg",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__dfec3e9969__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__dfec3e9969__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__d725e498f1__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__d725e498f1__midt_pluss30s.jpg": "127C98D0AA1813926E63AAC8991C063A5868F971C12D94C84016A293EB697E1E",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25 (2)__dfec3e9969__midt_pluss30s.jpg": "F1C90185413D4CA84541A31B44843951CE81868BDD76EB7A1BDA95786E834686"
+    }
+  },
+  {
+    "id": "exact_007",
+    "kind": "exact_global",
+    "members": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt.jpg",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt.jpg"
+    ],
+    "canonical": "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt.jpg",
+    "automatic_removals": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt.jpg": "6F15FB195DD1D16A50E7064059E7290ACBAFC46187B76869DB29BE249673FA3C",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt.jpg": "98B2BAAC0E1047070D8AF01107F0A8A6816D4DFFE0A4E84C718D04EB40C226A8"
+    }
+  },
+  {
+    "id": "exact_008",
+    "kind": "exact_global",
+    "members": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt_minus30s.jpg",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__a02f2a58ff__midt_minus30s.jpg": "74C221A082EDC41F54B2A191D4509FA6B5F437A7BF153EE9532275E67A4D5AF7",
+      "#AM0262_Nybakveien 25, Skjetten_Nybakveien_25__e8d98ecf8a__midt_minus30s.jpg": "42F3F299537E9E3AAF149E1D3618C00022B0C74C4B0D0715AE31D75742D4D005"
+    }
+  },
+  {
+    "id": "exact_009",
+    "kind": "exact_global",
+    "members": [
+      "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__414cfec78e__midt_minus30s.jpg",
+      "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__87830e8a34__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__87830e8a34__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__414cfec78e__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__414cfec78e__midt_minus30s.jpg": "38E065280D794C88E7C4ADEB2387D6BEB8BE43ABACDF9A1B76926612C8BA5251",
+      "#AM0344_Glomstuvegen 12, Molde_Glomstuvegen_12__87830e8a34__midt_minus30s.jpg": "F7BDBF309CE321689E4272C1F6FCC904CE949A1FD9D0C9B9379DAFC81E0F686E"
+    }
+  },
+  {
+    "id": "exact_010",
+    "kind": "exact_global",
+    "members": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt.jpg",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt.jpg"
+    ],
+    "canonical": "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt.jpg",
+    "automatic_removals": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt.jpg": "F0A2C48C0CE33D7F4FE33AB9F3E27F45CA4E7203131CA1258EACF52F753FBBCD",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt.jpg": "F543993DCE54243119C546C6852D84B5D0561392D8D0A742CFD22B3D28327F80"
+    }
+  },
+  {
+    "id": "exact_011",
+    "kind": "exact_global",
+    "members": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_minus30s.jpg",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_minus30s.jpg": "591649463C94A116F49F3C335095110336318283D436150B5A294BABDAEBAD16",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_minus30s.jpg": "E7C543967AA648DED025ED61014B458D89B09F31D90FCBC09C318E38843D811D"
+    }
+  },
+  {
+    "id": "exact_012",
+    "kind": "exact_global",
+    "members": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_pluss30s.jpg",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__47da4f7e8e__midt_pluss30s.jpg": "5D88F7D39C951B75900F88B8518B4D3B641E17D72C2BC591658DB2BE16D287EB",
+      "#AM0405_Bergensgata 1, Oslo_Bergensgata_1__8c954a3dd3__midt_pluss30s.jpg": "E53DC0FE0D4E763236FA0CA1640619EDFAE4AB5FB6D6DEF190E6B9E74AD47E5A"
+    }
+  },
+  {
+    "id": "exact_013",
+    "kind": "exact_global",
+    "members": [
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt.jpg",
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt.jpg"
+    ],
+    "canonical": "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt.jpg",
+    "automatic_removals": [
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt.jpg": "E5B3A25E01F64132CB998A115C34537F866E5B7FC15DB3CEB40C4B4D19ABD7E2",
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt.jpg": "25E77C52F90188C9F54D9F47AD85874472CF3EB7835BD796C79F532AEEDBD739"
+    }
+  },
+  {
+    "id": "exact_014",
+    "kind": "exact_global",
+    "members": [
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt_minus30s.jpg",
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__0f74f7dd3e__midt_minus30s.jpg": "4009A577778525154D6F3DC6847CE8F29BCA454DD7FC1DFD396C37E91289BF5C",
+      "#AM0447_Brattvollveien 18A, Oslo_Brattvollveien_18A__1e3e3b5fe8__midt_minus30s.jpg": "06AFEE6C00EFC2B54766C6B548E02226BE9E3EC8EAF8FF83902BBB0CA2C9DE2F"
+    }
+  },
+  {
+    "id": "exact_015",
+    "kind": "exact_global",
+    "members": [
+      "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__1bb85a608d__midt_pluss30s.jpg",
+      "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__67f2adbe67__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__67f2adbe67__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__1bb85a608d__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__1bb85a608d__midt_pluss30s.jpg": "315E9E90D31706F8308FE16921BE53C8ACAEFB8936AF4E2EA60FD281C1DA0D65",
+      "#AM0471_Hansemyrveien 29a, Oslo_Hansemyrveien_29a__67f2adbe67__midt_pluss30s.jpg": "363B12584AF9FE7164FF176463A51A4EC10C7A2833EF55B49ED2BDD90F6C23E5"
+    }
+  },
+  {
+    "id": "exact_016",
+    "kind": "exact_global",
+    "members": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__0a625f1214__midt_minus30s.jpg",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__3261ea12a2__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__3261ea12a2__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__0a625f1214__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__0a625f1214__midt_minus30s.jpg": "E19CEE497ADD9A5A0CC1A88BA4D24FDDDF14182EDBC6524D54170D4A997D2B94",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35 (2)__3261ea12a2__midt_minus30s.jpg": "52CEF27931944D7FDC59FB8014D0951650B93C135FA56BFFD511E3A6F8A56E34"
+    }
+  },
+  {
+    "id": "exact_017",
+    "kind": "exact_global",
+    "members": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt.jpg",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt.jpg"
+    ],
+    "canonical": "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt.jpg",
+    "automatic_removals": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt.jpg": "FC6C95706AF4162E3B6A71EE96773105403BB1447828FDFBEF2E77CA169E8B8D",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt.jpg": "2B76E747FC6F6707C5BDE69E6870E83E870BAF6B47060F9151E2D5CDBF85510A"
+    }
+  },
+  {
+    "id": "exact_018",
+    "kind": "exact_global",
+    "members": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt_minus30s.jpg",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__4519d5c239__midt_minus30s.jpg": "D5FB059C27109BB57DA543B9E354CD19231C624A440E081FDEFE3C7D726C65E6",
+      "#AM0556_Hafrsfjordgata 35, Oslo_Hafrsfjordgata_35__c16415f23c__midt_minus30s.jpg": "43D753183FC90CC07BD069A561FD3880D822E6748DA90D06165545B4D9FCD8A9"
+    }
+  },
+  {
+    "id": "exact_019",
+    "kind": "exact_global",
+    "members": [
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt.jpg",
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt.jpg"
+    ],
+    "canonical": "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt.jpg",
+    "automatic_removals": [
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt.jpg": "BA905C3E06D920A78DC9C89C7B272186F83952A014E34259D6B8EACFFC1ADF1F",
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt.jpg": "43896989BA52E68545C7E05387E1DD415C12C723ADF26CACE29AB94C5488D122"
+    }
+  },
+  {
+    "id": "exact_020",
+    "kind": "exact_global",
+    "members": [
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt_pluss30s.jpg",
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__61da9e930f__midt_pluss30s.jpg": "60CC7B7FE426D7C73229C900C21974ABD276C68BA3646AF2F493FAABC9365F94",
+      "#AM0750_Kleivene 26, Drammen_Kleivene_26__c10f36d3c1__midt_pluss30s.jpg": "245214FC94A1F0EFC33C5EE87B8F60208D62AA0A2B46E44E84A23C767EF46844"
+    }
+  },
+  {
+    "id": "exact_021",
+    "kind": "exact_global",
+    "members": [
+      "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__8d18b88a08__midt_minus30s.jpg",
+      "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__e495d108b5__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__e495d108b5__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__8d18b88a08__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__8d18b88a08__midt_minus30s.jpg": "5CD04006FFDDE62BAAD9D8F0421250742AC9E618292306908C3C3D96287751AE",
+      "#AM0788_Ole Messelts vei 44, Oslo_Ole_Messelts_vei_44__e495d108b5__midt_minus30s.jpg": "27E76AB88C7678F66DCA962B408CE12B80DF5CD99941B037635339E95FE0102A"
+    }
+  },
+  {
+    "id": "exact_022",
+    "kind": "exact_global",
+    "members": [
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_minus30s.jpg",
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_minus30s.jpg": "A04F442245219883C5C78B55DB17545C61535C76C62B39E26D70F309A8DFB81A",
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_minus30s.jpg": "2DB5156622005896CF8804B145BC3A2679B8C61E0DF16745C57360A1B27B6EF6"
+    }
+  },
+  {
+    "id": "exact_023",
+    "kind": "exact_global",
+    "members": [
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_pluss30s.jpg",
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__0b673bd959__midt_pluss30s.jpg": "0FE477DE47ED76FAA245504561224399428E9512145E647F3AAF6BE0C6B442D8",
+      "#AM0790_Jens Bjelkes gate 10, Oslo_Jens_Bjelkes_gate_10 (2)__56d413df80__midt_pluss30s.jpg": "568449FEB4653C52FA8AA71E9D0379DFA09FC5D31D01B1520AC257FB26315662"
+    }
+  },
+  {
+    "id": "exact_024",
+    "kind": "exact_global",
+    "members": [
+      "#AM0852_Lysneveien 47, Ski_Lysneveien_47__03ad7ca7b7__midt_pluss30s.jpg",
+      "#AM0852_Lysneveien 47, Ski_Lysneveien_47__3cbdcfb693__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0852_Lysneveien 47, Ski_Lysneveien_47__3cbdcfb693__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0852_Lysneveien 47, Ski_Lysneveien_47__03ad7ca7b7__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0852_Lysneveien 47, Ski_Lysneveien_47__03ad7ca7b7__midt_pluss30s.jpg": "C75AB2D853EF6A483D1B5F9CEB8A1BF1BDA64637670CC28DC28E8CD5D5ADC787",
+      "#AM0852_Lysneveien 47, Ski_Lysneveien_47__3cbdcfb693__midt_pluss30s.jpg": "2B9663D06A67C2D861C82FC5CB2D9611B4C5B79C313B9CBEAE65577FB9394285"
+    }
+  },
+  {
+    "id": "exact_025",
+    "kind": "exact_global",
+    "members": [
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt.jpg",
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt.jpg"
+    ],
+    "canonical": "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt.jpg",
+    "automatic_removals": [
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt.jpg": "8C3AEAAB0A0BC811378ABB0F99E932AA599A5D040377C0373F8F5BADED9D1F9B",
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt.jpg": "AB12E9C3EBDEE31E56E55683B9B2EC4B18C8A796640BA4BFAB091EA8EE95AC90"
+    }
+  },
+  {
+    "id": "exact_026",
+    "kind": "exact_global",
+    "members": [
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt_pluss30s.jpg",
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__5090313d7b__midt_pluss30s.jpg": "B5C099E343977ACCAA15EFD66D05D8009B6F0C1E3F7AD821DF0A1D87F326A970",
+      "#AM0880_Myrerskogveien 3, Oslo_Myrerskogveien_3__97707adbcc__midt_pluss30s.jpg": "D068347C2CE4192BD499079BA6658C448B41C2DC3F2F9B766AC32CEC65E225ED"
+    }
+  },
+  {
+    "id": "exact_027",
+    "kind": "exact_global",
+    "members": [
+      "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__1f6c0cb811__midt.jpg",
+      "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__6620215a9f__midt.jpg"
+    ],
+    "canonical": "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__6620215a9f__midt.jpg",
+    "automatic_removals": [
+      "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__1f6c0cb811__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__1f6c0cb811__midt.jpg": "05153E609585BA1132D126EE8A8EC4F61EFA2B6449D11E0BCFE5C466D194634F",
+      "#AM0887_Bjerkelundsveien 43, Jar_Bjerkelundsveien_43__6620215a9f__midt.jpg": "C1FF3BDF8B2F3943D3B0438298BD892EB05967AF66E1AF10F2FEADE6FBA1B9EC"
+    }
+  },
+  {
+    "id": "exact_028",
+    "kind": "exact_global",
+    "members": [
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt.jpg",
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt.jpg"
+    ],
+    "canonical": "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt.jpg",
+    "automatic_removals": [
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt.jpg": "2ED0251B4EC0BD2A7C2F3785171007154F0F6A861225160BEF9E8D9C3E64D5DF",
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt.jpg": "6668A9484F6F58D53EA922223ACA20D6BAABA7904CC603A251D77DE41267BB56"
+    }
+  },
+  {
+    "id": "exact_029",
+    "kind": "exact_global",
+    "members": [
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt_minus30s.jpg",
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__97d2b68af3__midt_minus30s.jpg": "3B73C35D797DAF64EEBF4EACB6DDB29E3ACB18751286B85323D401ED16316680",
+      "#AM1050_Belsetveien 80 Rykkinn, Rykkinn_Belsetveien_80_Rykkinn__d12f2ec773__midt_minus30s.jpg": "D65A14A4509A0DAABC749C8F3440CA6E7C0C1776901EBFC6889E30C264405A58"
+    }
+  },
+  {
+    "id": "exact_030",
+    "kind": "exact_global",
+    "members": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt.jpg",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt.jpg"
+    ],
+    "canonical": "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt.jpg",
+    "automatic_removals": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt.jpg": "7EBE05338238EE92D13CB8205031A5498A82EF6C395980E0EA1AAED5182F5A42",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt.jpg": "9E1B909F64063F9F07B1EB6C3C6D5D8D0A630B9399077F5DB64890CFA70BECD5"
+    }
+  },
+  {
+    "id": "exact_031",
+    "kind": "exact_global",
+    "members": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_minus30s.jpg",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_minus30s.jpg": "F7F5D7285CD203343F45AB11CD21C7D182FA36DEB0866EB7E1BDF80E8A475AAE",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_minus30s.jpg": "54934FCF83F23BCD1EDF06537584A3271DECBEB559CC4E487CFF5EF0190E725D"
+    }
+  },
+  {
+    "id": "exact_032",
+    "kind": "exact_global",
+    "members": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_pluss30s.jpg",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__1b26307677__midt_pluss30s.jpg": "F6B20954A78CD4DCBB48B07000F6082A47AEAD57080FE4B21E85A641E46C74D5",
+      "#AM1056_Olleveien 14c, Oslo_Olleveien_14c__93af41dbe5__midt_pluss30s.jpg": "2D04C8FB315A8B91A33BCDB18E02D8D164C336C4C95F20536E315BAE555CD34C"
+    }
+  },
+  {
+    "id": "exact_033",
+    "kind": "exact_global",
+    "members": [
+      "#AM1065_Sundgata 32, Hokksund_Sundgata_32__57dec1400b__midt.jpg",
+      "#AM1065_Sundgata 32, Hokksund_Sundgata_32__79fa627877__midt.jpg"
+    ],
+    "canonical": "#AM1065_Sundgata 32, Hokksund_Sundgata_32__79fa627877__midt.jpg",
+    "automatic_removals": [
+      "#AM1065_Sundgata 32, Hokksund_Sundgata_32__57dec1400b__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1065_Sundgata 32, Hokksund_Sundgata_32__57dec1400b__midt.jpg": "77245A65368611F9EA36B93032339672598214154B154B457F88D8BD6FD23CA1",
+      "#AM1065_Sundgata 32, Hokksund_Sundgata_32__79fa627877__midt.jpg": "3A0204DA29B2BB2BCC90FCE2EDF6EE703A86FB7F9B59EED3C921D0F2CCC93B46"
+    }
+  },
+  {
+    "id": "exact_034",
+    "kind": "exact_global",
+    "members": [
+      "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__973076514e__midt_pluss30s.jpg",
+      "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__a92f7a4237__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__a92f7a4237__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__973076514e__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__973076514e__midt_pluss30s.jpg": "BFDAB5B896CC387D26A4EA53743232BCD34840F9B52EF9119BC64DF7C9653873",
+      "#AM1214_Dyvekes vei 2, Oslo_Dyvekes_vei_2 (2)__a92f7a4237__midt_pluss30s.jpg": "DFE192BA158B0FE6CFC9D0E029048565AE33C3C82867543EB1CFB764152D4D85"
+    }
+  },
+  {
+    "id": "exact_035",
+    "kind": "exact_global",
+    "members": [
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt.jpg",
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt.jpg"
+    ],
+    "canonical": "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt.jpg",
+    "automatic_removals": [
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt.jpg": "CAD84E45A580DF95C23EE8BBCA3B67E0D3636C3E55302386FFBCD1F070AF3B86",
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt.jpg": "79D1E373E8B9CA7F7323504DD3C4D24C6EC8F6CA8E424B51E0FCC346B420FF9E"
+    }
+  },
+  {
+    "id": "exact_036",
+    "kind": "exact_global",
+    "members": [
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt_pluss30s.jpg",
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__05e5e8d3ad__midt_pluss30s.jpg": "75F065F6114799EEE08E1E309E7B19C2C7AD3AC3AA59A49D6F65CA027894789B",
+      "#AM1218_Odins gate 19, Oslo_Odins_gate_19__bf997ac361__midt_pluss30s.jpg": "31A4FC6B89E1FF24CC3724C5750A4DF45323FBBB6D082832F347A15A89F3F7DC"
+    }
+  },
+  {
+    "id": "exact_037",
+    "kind": "exact_global",
+    "members": [
+      "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__89c62b9438__midt_pluss30s.jpg",
+      "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__cd44cafdf9__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__cd44cafdf9__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__89c62b9438__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__89c62b9438__midt_pluss30s.jpg": "994D92BABAD3E5DFFE47711CB73AE840413B79DDF4BF06E29581EE4E99570492",
+      "#AM1267_Skogfaret 14A, Haslum_Skogfaret_14A__cd44cafdf9__midt_pluss30s.jpg": "0D35A60C6DBB78CC119A427C2247C267BC7854A3F14AF6680235B4A7420CEAB6"
+    }
+  },
+  {
+    "id": "exact_038",
+    "kind": "exact_global",
+    "members": [
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_minus30s.jpg",
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_minus30s.jpg": "67B51AC618B95B26885A8CC0F8571D7240E407F449B5D9DA48D6395FDF8452C0",
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_minus30s.jpg": "87A392D6D4BAD95ADDEDBD34F248F5D419E644C05E500851CE63DD1509715F6D"
+    }
+  },
+  {
+    "id": "exact_039",
+    "kind": "exact_global",
+    "members": [
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_pluss30s.jpg",
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__32211d9c5d__midt_pluss30s.jpg": "B34C1CDC5F7EF5053E199236023852D2E41EEC76865413577E3BE3B52916FB43",
+      "#AM1296_Stasjonsgata 3, 3300 Hokksund_Stasjonsgata_3__d69869977c__midt_pluss30s.jpg": "897EFB273A8FDBB8A11D24E90C029FBD2295D268FDFA8305B74B2FB2526FAF85"
+    }
+  },
+  {
+    "id": "exact_040",
+    "kind": "exact_global",
+    "members": [
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__345f6d74c2__midt.jpg",
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__cd47c2293c__midt.jpg"
+    ],
+    "canonical": "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__cd47c2293c__midt.jpg",
+    "automatic_removals": [
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__345f6d74c2__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__345f6d74c2__midt.jpg": "460069BEB40A2D977C406F33C6187AF67359E1EBAE1BDB094F58166D15762CE5",
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16 (3)__cd47c2293c__midt.jpg": "C6EDA0503AC5159110541B9E5D416CF36EE00B0D9647B08E0D273649EE4AB502"
+    }
+  },
+  {
+    "id": "exact_041",
+    "kind": "exact_global",
+    "members": [
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16__5dacd1f95c__midt_pluss30s.jpg",
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16__a42fc1ad94__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1301_Kampengata 16, Oslo_Kampengata_16__a42fc1ad94__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16__5dacd1f95c__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16__5dacd1f95c__midt_pluss30s.jpg": "7ED6493BD9C06F761BADC2BDFED1B6556F6558E93F1AA7DE528A33A1A144B725",
+      "#AM1301_Kampengata 16, Oslo_Kampengata_16__a42fc1ad94__midt_pluss30s.jpg": "ED798CC18DA8D140F21D027DDD53C4D5165FDC9D105C5E75A50DD41C398ED588"
+    }
+  },
+  {
+    "id": "exact_042",
+    "kind": "exact_global",
+    "members": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__6fb9d5dc32__midt_minus30s.jpg",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__933f84dc32__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__933f84dc32__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__6fb9d5dc32__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__6fb9d5dc32__midt_minus30s.jpg": "74CD818E1123111C5206DD39DEBC7E51C54B659B69AC399F4D31394466608AC0",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (3)__933f84dc32__midt_minus30s.jpg": "97F83883DAF1C71BE6E7E084BB26097B97EFF51588F7C642A0633BAA11B1D7F9"
+    }
+  },
+  {
+    "id": "exact_043",
+    "kind": "exact_global",
+    "members": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_minus30s.jpg",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_minus30s.jpg": "08F6B56371FBF21031AE9CAC745B291953C0C1A471935091802F71DF86597BD7",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_minus30s.jpg": "5E3242DAF911E8626D27020741E60594C005979EA4ACF4984611B18E0E4F71DF"
+    }
+  },
+  {
+    "id": "exact_044",
+    "kind": "exact_global",
+    "members": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_pluss30s.jpg",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__62a8b9c29e__midt_pluss30s.jpg": "2AEB3CDEE68CFE05C7AD47D5CC9A83CA57755BE3F5D832302004F7C8F7C072D6",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (4)__e04912754a__midt_pluss30s.jpg": "51C271E23DD1E93B03C7E8B369DFFD2086B3AE42C2C13BCA2C2277B116B02129"
+    }
+  },
+  {
+    "id": "exact_045",
+    "kind": "exact_global",
+    "members": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__dae7c3e687__midt_pluss30s.jpg",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__fc7bab1e33__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__fc7bab1e33__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__dae7c3e687__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__dae7c3e687__midt_pluss30s.jpg": "A86E4E8D9FB3047E08098B2386812699BA3A1D8AB47B341C6226388E897E0176",
+      "#AM1412_Jordalgata 4, Oslo_Jordalgata_4 (5)__fc7bab1e33__midt_pluss30s.jpg": "195011B65B083C72A62ACB9D8ACD4C72E8274A92436E0A4D107F1682D32210BC"
+    }
+  },
+  {
+    "id": "exact_046",
+    "kind": "exact_global",
+    "members": [
+      "#AM1495_Noreveien 2, Vestby_Noreveien_2__0b2d4348d3__midt_pluss30s.jpg",
+      "#AM1495_Noreveien 2, Vestby_Noreveien_2__2defb8cad8__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1495_Noreveien 2, Vestby_Noreveien_2__2defb8cad8__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1495_Noreveien 2, Vestby_Noreveien_2__0b2d4348d3__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1495_Noreveien 2, Vestby_Noreveien_2__0b2d4348d3__midt_pluss30s.jpg": "D344EC6C2E3F2BC425D9ACC6355001B92940759D67A855A5DE4D72CF10AB00CA",
+      "#AM1495_Noreveien 2, Vestby_Noreveien_2__2defb8cad8__midt_pluss30s.jpg": "AE8304C99DFA901EF67CC33C0AB84BC3F0BF74DF0EB229F6AFB4566D89B8B6CD"
+    }
+  },
+  {
+    "id": "exact_047",
+    "kind": "exact_global",
+    "members": [
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt.jpg",
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt.jpg"
+    ],
+    "canonical": "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt.jpg",
+    "automatic_removals": [
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt.jpg": "571677D934B03019B90775FDBB0435CEACC3452BA569DAB100EFB74B570414E0",
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt.jpg": "980BD77D4F76029357FDE3592BD3F78C130BC992184432AE78861CE311AD3F60"
+    }
+  },
+  {
+    "id": "exact_048",
+    "kind": "exact_global",
+    "members": [
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt_pluss30s.jpg",
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__189b779a3a__midt_pluss30s.jpg": "18CFC50E6A33A2F658804C2F392EAED4638E4337FE8AA475D81FBC1626927100",
+      "#AM1550_Niels Juels gate 40A, Oslo_Niels_Juels_gate_40A__7376c4020c__midt_pluss30s.jpg": "694ED8585A1A7B6317FA8BD02341182E8D13D241F2BDA1A55E508697F34D7150"
+    }
+  },
+  {
+    "id": "exact_049",
+    "kind": "exact_global",
+    "members": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__1e4bcd4224__midt.jpg",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__3108aab31b__midt.jpg"
+    ],
+    "canonical": "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__3108aab31b__midt.jpg",
+    "automatic_removals": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__1e4bcd4224__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__1e4bcd4224__midt.jpg": "5BE2CC5757FD5A8615A9E1BA31DCF5B14EA7CF0C6748B96B748E4D061FF0F7FB",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__3108aab31b__midt.jpg": "602857C5D45A94EF5C54CEB3C4952139F422E650CECCB72F1CC6A051D839F705"
+    }
+  },
+  {
+    "id": "exact_050",
+    "kind": "exact_global",
+    "members": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__a2b3bb011e__midt_minus30s.jpg",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__d375a8f298__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__d375a8f298__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__a2b3bb011e__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__a2b3bb011e__midt_minus30s.jpg": "2F28AB4DAD8EC3BF18B6023FB85D13E7FA16CC1B4B175327052232734604171B",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (3)__d375a8f298__midt_minus30s.jpg": "8E49E555B5417817D1B6DCE4C775C2403CF4CE9D38F6C8DC33737FE3E4E3A4B8"
+    }
+  },
+  {
+    "id": "exact_051",
+    "kind": "exact_global",
+    "members": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__41ab9599eb__midt_pluss30s.jpg",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__a7bc5bdba5__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__a7bc5bdba5__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__41ab9599eb__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__41ab9599eb__midt_pluss30s.jpg": "58796B3113B1EBDCBEC8C30531C1D14784DFB4CDD18517426716C9550790D0EB",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (4)__a7bc5bdba5__midt_pluss30s.jpg": "06EEFEEF69BC5DF3E6AA3FDB6415A4140D4787683536FFC1DAE94523BECF3A46"
+    }
+  },
+  {
+    "id": "exact_052",
+    "kind": "exact_global",
+    "members": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__6767d0859b__midt_pluss30s.jpg",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__b95c7e52cc__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__b95c7e52cc__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__6767d0859b__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__6767d0859b__midt_pluss30s.jpg": "B2AF86F753F2BAC1B44346724139737D817E4E98DE61AEFD22782D35D6C70495",
+      "#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (5)__b95c7e52cc__midt_pluss30s.jpg": "C042365C4F30C123257B4E3E7E3295AD11F9F0A648ACE923F7B71ACC82F6EF5D"
+    }
+  },
+  {
+    "id": "exact_053",
+    "kind": "exact_global",
+    "members": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt.jpg",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt.jpg"
+    ],
+    "canonical": "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt.jpg",
+    "automatic_removals": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt.jpg"
+    ],
+    "label_hashes": {
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt.jpg": "437048FA94DE454C54CB2245AE20248006728292C695D149B8D0DC5FD2EE6DE0",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt.jpg": "3B1F1A828C57C8E17FC7ACC895A1C024C533581AA93FE69C9A7442223156A263"
+    }
+  },
+  {
+    "id": "exact_054",
+    "kind": "exact_global",
+    "members": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_minus30s.jpg",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_minus30s.jpg"
+    ],
+    "canonical": "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_minus30s.jpg",
+    "automatic_removals": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_minus30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_minus30s.jpg": "722D4AF7B94D32B77D496AA8B425E86D94C8C9295CF53EA7B35EA1BFBBAF99BE",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_minus30s.jpg": "8CEE821E733F4CD8462348835CFAFBB34CD1C85AE305ECA6BE174DEBF2DEEA0D"
+    }
+  },
+  {
+    "id": "exact_055",
+    "kind": "exact_global",
+    "members": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_pluss30s.jpg",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_pluss30s.jpg"
+    ],
+    "canonical": "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_pluss30s.jpg",
+    "automatic_removals": [
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_pluss30s.jpg"
+    ],
+    "label_hashes": {
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__2818b30edc__midt_pluss30s.jpg": "BD8BF394D64185C661B498EA49DF69F45F6E2549C5882CB51FB8AB12F938AB2A",
+      "#AM1911_Arne Garborgs vei 39, Fjellhamar_Arne_Garborgs_vei_39__657c8be3de__midt_pluss30s.jpg": "44EA6FC5820CA4498455CE46A2C905353AB6FFA132C7CF8EEA15589CD7AD0510"
+    }
+  }
+]

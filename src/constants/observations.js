@@ -99,6 +99,36 @@ export const RETNING_TYPER = ['Medstrøms', 'Motstrøms', 'FRA kum', 'TIL kum']
 
 export const KAMERA_TYPER = ['Push-kamera', 'Kamera på vogn', 'Roterende kamera', 'Zoom-kamera', 'Mini-kamera']
 
+export const INSPEKSJONSMETODER = [
+  'Rørinspeksjon med stakekamera',
+  'Rørinspeksjon med kameratraktor',
+  'Rørinspeksjon med satellittkamera',
+  'Inspeksjon bare fra kummer',
+  'Direkte inspeksjon',
+  'Annen metode',
+]
+
+export const INSPEKSJONSFORMAL = [
+  'Tilstandskontroll',
+  'Feillokalisering',
+  'Planmessig kartlegging av tilstand',
+  'Detaljplanlegging av renovering',
+  'Kontroll av nyanlegg',
+  'Etterkontroll av renovering',
+  'Tilsyn av viktig ledning',
+]
+
+export const LENGDEREFERANSER = [
+  'Senter kumlokk',
+  'Utløp bekk',
+  'Innløp bekk',
+  'Oppgravd punkt',
+  'Stakepunkt',
+  'Annet referansepunkt',
+]
+
+export const RORFORMER = ['Sirkulær', 'Eggformet', 'Rektangulær', 'Annen form']
+
 export const TIL_STEDE_TYPER = ['Kunden', 'Ingen', 'Representant', 'Forsikringsselskap', 'Rørlegger']
 
 export const MATERIAL_KLASSER = [

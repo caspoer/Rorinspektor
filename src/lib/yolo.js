@@ -6,6 +6,22 @@ function getServerUrl() {
 }
 
 const BATCH_SIZE = 10
+const FP_TRAINING_CLASSES = ['stikkledning', 'retningsendring']
+const MINIMUM_BOXES_PER_CLASS = 20
+const MAXIMUM_CLASS_RATIO = 3
+
+async function toDataImageUrl(imageUrl) {
+  if (imageUrl?.startsWith('data:image')) return imageUrl
+  const response = await fetch(imageUrl, { credentials: 'include' })
+  if (!response.ok) throw new Error(`Kunne ikke hente datasettbilde (${response.status}).`)
+  const blob = await response.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error || new Error('Kunne ikke lese datasettbildet.'))
+    reader.readAsDataURL(blob)
+  })
+}
 
 function detectMaterialTransitions(materialPerFrame) {
   if (!materialPerFrame || materialPerFrame.length === 0) return []
@@ -69,29 +85,82 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
   return results
 }
 
-export async function startTraining(datasetEntries, epochs = 50) {
+export async function startTraining(datasetEntries, epochs = 50, datasetVersion = null) {
   const url = getServerUrl()
   if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')
+  if (datasetVersion?.status !== 'frozen' || !datasetVersion.id || !datasetVersion.sourceFingerprint) {
+    throw new Error('Trening krever en kontrollert, fryst og sporbar datasettversjon.')
+  }
+  const splitSeed = Number(datasetVersion.splitSeed)
+  const trainingSeed = Number(datasetVersion.trainingSeed)
+  if (!Number.isSafeInteger(splitSeed)) throw new Error('Den fryste datasettversjonen mangler gyldig split-seed.')
+  if (!Number.isSafeInteger(trainingSeed)) throw new Error('Den fryste datasettversjonen mangler gyldig treningsseed.')
+  if (datasetVersion.taxonomyVersion !== 'fp-tk-re-v1') {
+    throw new Error(`Treningsserveren støtter ikke taksonomien ${datasetVersion.taxonomyVersion || '(mangler)'}.`)
+  }
 
-  const entries = datasetEntries
-    .filter(e => e.image_url && e.image_url.startsWith('data:image') && e.observation_type)
-    .map(e => ({
-      image_url: e.image_url,
+  const fpEntries = datasetEntries.filter(e => FP_TRAINING_CLASSES.includes(e.observation_type))
+  const invalidPositives = fpEntries.filter(e =>
+    !e.verified || !e.bbox || !(e.group_id || e.inspection_group || e.source_file)
+  )
+  if (invalidPositives.length > 0) {
+    throw new Error(
+      `${invalidPositives.length} TK/RE-oppføringer mangler verifisering, eksplisitt boks eller inspeksjonsgruppe. ` +
+      'Rett disse før trening; serveren lager ikke reservebokser.'
+    )
+  }
+
+  const classCounts = Object.fromEntries(FP_TRAINING_CLASSES.map(className => [
+    className,
+    fpEntries.filter(entry => entry.observation_type === className).length,
+  ]))
+  const tooSmall = Object.entries(classCounts).filter(([, count]) => count < MINIMUM_BOXES_PER_CLASS)
+  if (tooSmall.length > 0) {
+    const details = tooSmall.map(([name, count]) => `${name}: ${count}/${MINIMUM_BOXES_PER_CLASS}`).join(', ')
+    throw new Error(`Datasettet er ikke treningsklart. For få verifiserte bokser — ${details}.`)
+  }
+  const ratio = Math.max(...Object.values(classCounts)) / Math.min(...Object.values(classCounts))
+  if (ratio > MAXIMUM_CLASS_RATIO) {
+    throw new Error(`TK/RE-balansen er ${ratio.toFixed(2)}:1; maksimum er ${MAXIMUM_CLASS_RATIO}:1.`)
+  }
+
+  const selectedEntries = datasetEntries
+    .filter(e => {
+      if (!e.image_url || !e.verified) return false
+      if (FP_TRAINING_CLASSES.includes(e.observation_type)) return Boolean(e.bbox)
+      return e.observation_type === 'normal' && e.negative_confirmed === true
+    })
+  const entries = await Promise.all(selectedEntries.map(async e => ({
+      image_url: await toDataImageUrl(e.image_url),
       observation_type: e.observation_type,
       kode: e.kode,
       severity: e.severity,
       bbox: e.bbox || null,
       position: e.position || '',
-    }))
-
-  if (entries.length < 4) {
-    throw new Error(`For lite data: ${entries.length} prøver. Trenger minst 4 (helst 50+).`)
-  }
+      source_file: e.source_file || '',
+      group_id: e.group_id || '',
+      inspection_group: e.inspection_group || '',
+      verified: e.verified === true,
+      negative_confirmed: e.negative_confirmed === true,
+    })))
 
   const res = await fetch(`${url}/train`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entries, epochs }),
+    body: JSON.stringify({
+      entries,
+      epochs,
+      seed: trainingSeed,
+      split_seed: splitSeed,
+      minimum_class_boxes: MINIMUM_BOXES_PER_CLASS,
+      maximum_class_ratio: MAXIMUM_CLASS_RATIO,
+      minimum_confirmed_negatives: 20,
+      dataset_version_id: datasetVersion.id,
+      dataset_fingerprint: datasetVersion.sourceFingerprint,
+      dataset_status: datasetVersion.status,
+      taxonomy_version: datasetVersion.taxonomyVersion,
+      split_manifest: datasetVersion.splitManifest,
+    }),
   })
 
   if (!res.ok) {

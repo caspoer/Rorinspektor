@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { createAppServer } from '../app_server/server.mjs'
+import { commitManifest, prepareManifest } from './import_review_queue_manifest.mjs'
+
+const ORIGIN = 'http://localhost:5173'
+
+function sha256(bytes) {
+  return createHash('sha256').update(bytes).digest('hex').toUpperCase()
+}
+
+async function writeJson(path, value) {
+  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+}
+
+async function makeFixture(root) {
+  const imageRoot = join(root, 'images')
+  await mkdir(imageRoot, { recursive: true })
+  const csvBytes = Buffer.from('review_id,decision\nZAP-0001,PENDING\nZAP-0002,TKx1\n', 'utf8')
+  const imageA = Buffer.from('manifest-test-image-a')
+  const imageB = Buffer.from('manifest-test-image-b')
+  const csvPath = join(root, 'source.csv')
+  const imageAPath = join(imageRoot, 'a.jpg')
+  const imageBPath = join(imageRoot, 'b.jpg')
+  await writeFile(csvPath, csvBytes)
+  await writeFile(imageAPath, imageA)
+  await writeFile(imageBPath, imageB)
+
+  const raw = {
+    schemaVersion: 1,
+    queueVersion: 'zapit_manifest_test_v1',
+    sourceCsvPath: 'source.csv',
+    sourceCsvSha256: sha256(csvBytes),
+    imageRoot: 'images',
+    items: [
+      {
+        reviewId: 'ZAP-0001',
+        inspectionGroup: '#AM0001',
+        observationBundle: '#AM0001::A',
+        sourceImagePath: 'images/a.jpg',
+        sourceImageSha256: sha256(imageA),
+        allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'EXCLUDE'],
+        boxRule: 'Marker bare selve tilkoblingspunktet.',
+        decision: 'PENDING',
+        annotations: [],
+        reviewerNote: '',
+      },
+      {
+        reviewId: 'ZAP-0002',
+        inspectionGroup: '#AM0002',
+        observationBundle: '#AM0002::B',
+        sourceImagePath: 'images/b.jpg',
+        sourceImageSha256: sha256(imageB),
+        allowedDecisions: ['TKx1', 'REx1', 'EXCLUDE'],
+        boxRule: 'Én tett TK-boks rundt tilkoblingspunktet.',
+        decision: 'TKx1',
+        annotations: [{ className: 'stikkledning', bbox: { cx: 0.4, cy: 0.35, w: 0.16, h: 0.13 } }],
+        reviewerNote: 'Kontrollert fasit.',
+      },
+    ],
+  }
+  const manifestPath = join(root, 'manifest.json')
+  await writeJson(manifestPath, raw)
+  return { raw, manifestPath, csvPath, imageRoot, imageAPath, imageBPath }
+}
+
+test('prepareManifest verifiserer identitet, stigrense, hash, tellinger og boksregler', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ri-manifest-unit-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const fixture = await makeFixture(root)
+
+  const manifest = await prepareManifest(fixture.manifestPath)
+  assert.equal(manifest.queueVersion, 'zapit_manifest_test_v1')
+  assert.equal(manifest.sourceCsvPath, fixture.csvPath)
+  assert.equal(manifest.imageRoot, fixture.imageRoot)
+  assert.deepEqual(manifest.counts, {
+    itemCount: 2,
+    pendingCount: 1,
+    inspectionGroupCount: 2,
+    observationBundleCount: 2,
+  })
+  assert.equal(manifest.items[1].annotations[0].className, 'stikkledning')
+
+  const duplicate = structuredClone(fixture.raw)
+  duplicate.items[1].sourceImageSha256 = duplicate.items[0].sourceImageSha256
+  const duplicatePath = join(root, 'manifest-duplicate.json')
+  await writeJson(duplicatePath, duplicate)
+  await assert.rejects(() => prepareManifest(duplicatePath), /samme bildefingeravtrykk/i)
+
+  const outsideBytes = Buffer.from('outside-image')
+  const outsidePath = join(root, 'outside.jpg')
+  await writeFile(outsidePath, outsideBytes)
+  const outside = structuredClone(fixture.raw)
+  outside.items[0].sourceImagePath = 'outside.jpg'
+  outside.items[0].sourceImageSha256 = sha256(outsideBytes)
+  const outsideManifestPath = join(root, 'manifest-outside.json')
+  await writeJson(outsideManifestPath, outside)
+  await assert.rejects(() => prepareManifest(outsideManifestPath), /utenfor imageRoot/i)
+
+  const wrongHash = structuredClone(fixture.raw)
+  wrongHash.items[0].sourceImageSha256 = '0'.repeat(64)
+  const wrongHashPath = join(root, 'manifest-wrong-hash.json')
+  await writeJson(wrongHashPath, wrongHash)
+  await assert.rejects(() => prepareManifest(wrongHashPath), /annen SHA-256/i)
+
+  const wrongBoxCount = structuredClone(fixture.raw)
+  wrongBoxCount.items[1].annotations = []
+  const wrongBoxCountPath = join(root, 'manifest-wrong-box-count.json')
+  await writeJson(wrongBoxCountPath, wrongBoxCount)
+  await assert.rejects(() => prepareManifest(wrongBoxCountPath), /TKx1 krever nøyaktig én TK-boks/i)
+
+  const oversizedBox = structuredClone(fixture.raw)
+  oversizedBox.items[1].annotations[0].bbox = { cx: 0.5, cy: 0.5, w: 0.95, h: 0.2 }
+  const oversizedBoxPath = join(root, 'manifest-oversized-box.json')
+  await writeJson(oversizedBoxPath, oversizedBox)
+  await assert.rejects(() => prepareManifest(oversizedBoxPath), /urimelig stort område/i)
+})
+
+test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent etter cutover', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ri-manifest-e2e-'))
+  const fixture = await makeFixture(root)
+  const manifest = await prepareManifest(fixture.manifestPath)
+  const app = createAppServer({
+    dbPath: join(root, 'test.sqlite'),
+    storageDir: join(root, 'uploads'),
+    allowedOrigins: [ORIGIN],
+    maxUploadBytes: 1024 * 1024,
+  })
+  await new Promise((resolve, reject) => {
+    app.server.once('error', reject)
+    app.server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = app.server.address()
+  const baseUrl = `http://127.0.0.1:${address.port}`
+  let cookie = ''
+  t.after(async () => {
+    await app.close()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  async function api(path, { method = 'GET', body, raw, contentType } = {}) {
+    const headers = { origin: ORIGIN }
+    if (cookie) headers.cookie = cookie
+    let requestBody
+    if (raw !== undefined) {
+      requestBody = raw
+      headers['content-type'] = contentType || 'application/octet-stream'
+    } else if (body !== undefined) {
+      requestBody = JSON.stringify(body)
+      headers['content-type'] = 'application/json'
+    }
+    const response = await fetch(`${baseUrl}${path}`, { method, headers, body: requestBody })
+    const setCookie = response.headers.get('set-cookie')
+    if (setCookie) cookie = setCookie.split(';', 1)[0]
+    const payload = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : null
+    assert.equal(response.ok, true, payload?.error || `${method} ${path} feilet med ${response.status}`)
+    return payload
+  }
+
+  const email = 'manifest@example.no'
+  const password = 'SikkerImport123!'
+  await api('/api/auth/bootstrap', {
+    method: 'POST',
+    body: { email, fullName: 'Manifestadministrator', password },
+  })
+
+  const created = await api('/api/review-queues', {
+    method: 'POST',
+    body: {
+      name: manifest.queueVersion,
+      schemaVersion: manifest.schemaVersion,
+      sourceName: 'source.csv',
+      sourceSha256: manifest.sourceCsvSha256,
+    },
+  })
+  const first = manifest.items[0]
+  const firstBytes = await readFile(first.sourceImagePath)
+  const uploaded = await api('/api/uploads?kind=dataset_image&filename=a.jpg', {
+    method: 'POST', raw: firstBytes, contentType: 'image/jpeg',
+  })
+  const imported = await api(`/api/review-queues/${encodeURIComponent(created.queue.id)}/items`, {
+    method: 'POST', body: { ...first, imageFileId: uploaded.file.id },
+  })
+  assert.equal(imported.idempotent, false)
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 1)
+
+  const log = []
+  const committed = await commitManifest(manifest, {
+    appUrl: baseUrl,
+    email,
+    password,
+    logger: message => log.push(message),
+  })
+  assert.equal(committed.idempotent, false)
+  assert.deepEqual(committed.counts, manifest.counts)
+  assert.ok(committed.queue.cutoverAt)
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 2)
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 2)
+  assert.match(log.at(-1), /Cutover fullført/i)
+
+  const exported = await api(`/api/review-queues/${encodeURIComponent(created.queue.id)}/export`)
+  assert.equal(exported.items.length, 2)
+  assert.deepEqual(exported.items.map(item => item.reviewId), ['ZAP-0001', 'ZAP-0002'])
+  assert.equal(exported.items[0].decision, 'PENDING')
+  assert.equal(exported.items[1].decision, 'TKx1')
+
+  const secondLog = []
+  const repeated = await commitManifest(manifest, {
+    appUrl: baseUrl,
+    email,
+    password,
+    logger: message => secondLog.push(message),
+  })
+  assert.equal(repeated.idempotent, true)
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 2)
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 2)
+  assert.match(secondLog.at(-1), /allerede importert og kontrollert/i)
+})

@@ -1,0 +1,7 @@
+{
+  "source_a": "D:\\rorinspektor\\zapit_bilder\\images",
+  "source_b": "D:\\rorinspektor\\.codex_review\\gallery_intake_20260819\\images",
+  "canonical_source": "source_a",
+  "exact_duplicate_pairs": 6,
+  "policy": "No original file was removed. Later combined dataset import must skip the noncanonical copy."
+}

@@ -1,0 +1,36 @@
+{
+  "source": "D:\\rorinspektor\\data\\cleaned_pool_v2_20260820",
+  "source_project_sha256": "A0DEBBD7DAFFDF06415C4C1DAC323845065706C33718047C2101FB60F5F44937",
+  "source_tree_sha256": "E10F0F76EA02B9CFF81C4628EA1DC7B65E17C705AC78882676E601D5550AB8F0",
+  "classes": [
+    "RE"
+  ],
+  "parameters": {
+    "min_class_boxes": 20,
+    "min_box_pixels": 3.0,
+    "max_box_area": 0.35,
+    "max_box_span": 0.9,
+    "max_aspect_ratio": 12.0,
+    "near_duplicate_distance": 16
+  },
+  "images": 195,
+  "images_with_existing_exclusion": 0,
+  "boxes": 159,
+  "class_box_counts_before_cleaning": {
+    "RE": 159
+  },
+  "classes_below_minimum_before_geometry_and_duplicates": [],
+  "box_flags": 0,
+  "images_with_box_flags": 0,
+  "missing_labels": [],
+  "unreadable_images": [],
+  "duplicate_clusters": 2,
+  "automatic_exact_duplicate_removals": 0,
+  "near_duplicate_review_candidates": 2,
+  "cross_group_near_duplicate_candidates": 23,
+  "notes": [
+    "A geometric flag is an objective failure under the supplied thresholds and makes the whole image ineligible for the clean training pool.",
+    "Near duplicates are review candidates within the same inspection group. Only byte-identical files are automatically removed; an explicit decision is required to remove a near duplicate.",
+    "Low-support classes are calculated again after geometric and duplicate exclusions by dataset_clean.py, because the final support can only decrease."
+  ]
+}

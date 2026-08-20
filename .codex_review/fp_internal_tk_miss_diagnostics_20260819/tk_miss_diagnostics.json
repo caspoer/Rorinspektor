@@ -1,0 +1,116 @@
+{
+  "protocol": "Frozen threshold is the official measurement and was selected from validation only. The 0.001 threshold is diagnostic only and must not be used to tune a threshold on test groups.",
+  "model": "D:\\rorinspektor\\runs\\fp_internal_tk_re\\yolo26n_tk_re_internal_640_e80_20260819\\weights\\best.pt",
+  "dataset": "D:\\rorinspektor\\training_run\\fp_internal_tk_re_v2_20260819",
+  "frozen_threshold": 0.1760745793581009,
+  "low_threshold_diagnostic_only": 0.001,
+  "legend": {
+    "green": "TK ground-truth box",
+    "blue": "prediction at frozen validation threshold",
+    "orange": "prediction at diagnostic low threshold",
+    "magenta": "prediction with highest IoU to TK ground truth"
+  },
+  "images": [
+    {
+      "index": 1,
+      "image": "AM0336_e6c8799b_5f1b37d5.jpg",
+      "group": "AM0336",
+      "ground_truth_xywhn": [
+        0.455,
+        0.335,
+        0.27,
+        0.29
+      ],
+      "frozen_threshold": 0.1760745793581009,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 1,
+      "low_prediction_count": 11,
+      "frozen_nearest": {
+        "confidence": 0.7047430872917175,
+        "class_id": 1,
+        "xywhn": [
+          0.48146143555641174,
+          0.7241504192352295,
+          0.4652375876903534,
+          0.5277923345565796
+        ],
+        "xyxy": [
+          0.24884264171123505,
+          0.4602542519569397,
+          0.7140802294015884,
+          0.9880465865135193
+        ],
+        "iou_to_tk": 0.016738020036673604,
+        "center_distance_to_tk": 0.39004904353511877
+      },
+      "low_nearest": {
+        "confidence": 0.005268290638923645,
+        "class_id": 1,
+        "xywhn": [
+          0.46182674169540405,
+          0.706853985786438,
+          0.4940389394760132,
+          0.5257319808006287
+        ],
+        "xyxy": [
+          0.21480727195739746,
+          0.44398799538612366,
+          0.7088462114334106,
+          0.9697199761867523
+        ],
+        "iou_to_tk": 0.02961614305479767,
+        "center_distance_to_tk": 0.3719166454293706
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "1_ingen_respons_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": "4 – Feil struktur",
+      "visual_reason": "Ved frosset terskel predikerer modellen RE på den mørke hovedrørsfortsettelsen med confidence 0.7047 og IoU 0.0167. Ved lav terskel følger nærmeste prediksjon samme feilstruktur; ingen lokal TK-respons finnes.",
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_internal_tk_miss_diagnostics_20260819\\tk_01_AM0336_e6c8799b_5f1b37d5.jpg"
+    },
+    {
+      "index": 2,
+      "image": "AM0336_ea1a1eca_9b62f516.jpg",
+      "group": "AM0336",
+      "ground_truth_xywhn": [
+        0.73125,
+        0.4875,
+        0.4875,
+        0.975
+      ],
+      "frozen_threshold": 0.1760745793581009,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 0,
+      "low_prediction_count": 11,
+      "frozen_nearest": null,
+      "low_nearest": {
+        "confidence": 0.0014225717168301344,
+        "class_id": 0,
+        "xywhn": [
+          0.5517351031303406,
+          0.3969306945800781,
+          0.742540180683136,
+          0.7853454947471619
+        ],
+        "xyxy": [
+          0.18046501278877258,
+          0.004257947206497192,
+          0.9230051934719086,
+          0.7896034419536591
+        ],
+        "iou_to_tk": 0.47739035127454904,
+        "center_distance_to_tk": 0.20106814089350789
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "3_lokaliseringsfeil_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": "2 – Lav confidence",
+      "visual_reason": "Ingen prediksjon finnes ved frosset terskel. Ved diagnostisk terskel finnes en intern TK-prediksjon i riktig overordnede område med confidence 0.0014 og IoU 0.4774. Signalet er svært svakt og har en sekundær lokaliseringsfeil rett under IoU 0.5.",
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_internal_tk_miss_diagnostics_20260819\\tk_02_AM0336_ea1a1eca_9b62f516.jpg"
+    }
+  ],
+  "rendered_overlays": [
+    "D:\\rorinspektor\\.codex_review\\fp_internal_tk_miss_diagnostics_20260819\\tk_01_AM0336_e6c8799b_5f1b37d5.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_internal_tk_miss_diagnostics_20260819\\tk_02_AM0336_ea1a1eca_9b62f516.jpg"
+  ]
+}

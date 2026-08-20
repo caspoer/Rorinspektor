@@ -132,6 +132,31 @@ def _skaler(bilde: np.ndarray, mål_høyde: int = 120) -> np.ndarray:
     return cv2.resize(bilde, None, fx=f, fy=f, interpolation=cv2.INTER_CUBIC)
 
 
+def _les_bilde_unicode(sti: Path) -> np.ndarray | None:
+    """Unicode-sikker bildeinnlesing.
+
+    MÅLT 20.08.2026, kjøring av reparer_kobling.py mot ekte data: 57 av 344
+    bilder feilet med "can't open/read file: check file path/integrity" —
+    ALLE i mapper med æ/ø/å i navnet (Båtsleppa, Gøteborggata, Kringsjåveien,
+    Lørenveien, Løvsetdalen, Steinestøvegen, Sørliveien, Åkebergveien, ...).
+    17 av 50 adressemapper i datasettet har slike tegn. Filene finnes og er
+    gyldige - bekreftet ved å liste mappene direkte.
+
+    Årsaken er en kjent OpenCV-begrensning på Windows: cv2.imread() bruker
+    et smalt (ANSI) filbane-API internt og feiler stille på enhver sti med
+    tegn utenfor ASCII, uavhengig av om filen finnes. np.fromfile() bruker
+    derimot Windows' brede (Unicode) API, og cv2.imdecode() dekoder deretter
+    byte-bufferet uten å røre filsystemet igjen.
+    """
+    try:
+        data = np.fromfile(str(sti), dtype=np.uint8)
+    except OSError:
+        return None
+    if data.size == 0:
+        return None
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+
 def les_overlegg(sti_eller_bilde, båndhøyde: float = 0.14) -> Overlegg:
     """Les overlegget øverst i bildet.
 
@@ -140,7 +165,7 @@ def les_overlegg(sti_eller_bilde, båndhøyde: float = 0.14) -> Overlegg:
     der. Er den nederst hos en modell, kall funksjonen på et speilvendt utsnitt.
     """
     if isinstance(sti_eller_bilde, (str, Path)):
-        bgr = cv2.imread(str(sti_eller_bilde))
+        bgr = _les_bilde_unicode(Path(sti_eller_bilde))
         if bgr is None:
             return Overlegg()
     else:

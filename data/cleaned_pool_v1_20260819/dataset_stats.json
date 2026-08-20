@@ -1,0 +1,57 @@
+{
+  "source": "D:\\YOLO_reannotation_broad_boxes_v1",
+  "audit": "D:\\rorinspektor\\.codex_review\\dataset_audit_stable_20260819",
+  "source_project_sha256": "DFCB73C5DBB585B8F00532E51F68D4313AF0C9CF010588D0167422728C91C880",
+  "audit_summary_sha256": "B0DA1B74148BD270501FF2F72F96F28778D1E3910FB5438F55F64331438C4CB7",
+  "min_class_boxes": 20,
+  "input_images": 331,
+  "retained_images": 195,
+  "excluded_images": 136,
+  "retained_groups": 105,
+  "source_to_clean_class_mapping": {
+    "5": {
+      "clean_id": 0,
+      "name": "RE"
+    }
+  },
+  "retained_class_boxes": {
+    "RE": 159
+  },
+  "negative_images": 40,
+  "low_support_fixed_point_history": [
+    {
+      "remaining_images": 248,
+      "class_counts": {
+        "KM": 17,
+        "TK": 7,
+        "RB": 5,
+        "RE": 166,
+        "Hindring": 7,
+        "Rust_Korrosjon": 11,
+        "VN": 1,
+        "Forskjøvet-skjøt": 2,
+        "BMF": 4,
+        "ME": 2
+      },
+      "low_support_classes": [
+        "KM",
+        "TK",
+        "RB",
+        "Hindring",
+        "Rust_Korrosjon",
+        "VN",
+        "Forskjøvet-skjøt",
+        "BMF",
+        "ME"
+      ]
+    },
+    {
+      "remaining_images": 195,
+      "class_counts": {
+        "RE": 159
+      },
+      "low_support_classes": []
+    }
+  ],
+  "important_note": "This is an unsplit clean source pool. Create a fresh group-level 70/15/15 split after adding reviewed data; do not overwrite the locked comparison holdout."
+}

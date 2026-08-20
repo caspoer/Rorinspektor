@@ -1,0 +1,76 @@
+{
+  "source": "D:\\YOLO_reannotation_broad_boxes_v1",
+  "source_project_sha256": "DFCB73C5DBB585B8F00532E51F68D4313AF0C9CF010588D0167422728C91C880",
+  "classes": [
+    "object",
+    "false_positive",
+    "KM",
+    "TK",
+    "RB",
+    "RE",
+    "Hindring",
+    "Rust_Korrosjon",
+    "STKLU",
+    "VN",
+    "Forskjøvet-skjøt",
+    "BMF",
+    "ME"
+  ],
+  "parameters": {
+    "min_class_boxes": 20,
+    "min_box_pixels": 3.0,
+    "max_box_area": 0.35,
+    "max_box_span": 0.9,
+    "max_aspect_ratio": 12.0,
+    "near_duplicate_distance": 16
+  },
+  "images": 343,
+  "images_with_existing_exclusion": 14,
+  "boxes": 330,
+  "class_box_counts_before_cleaning": {
+    "object": 0,
+    "false_positive": 0,
+    "KM": 27,
+    "TK": 14,
+    "RB": 6,
+    "RE": 236,
+    "Hindring": 9,
+    "Rust_Korrosjon": 25,
+    "STKLU": 0,
+    "VN": 1,
+    "Forskjøvet-skjøt": 2,
+    "BMF": 6,
+    "ME": 4
+  },
+  "classes_below_minimum_before_geometry_and_duplicates": [
+    "TK",
+    "RB",
+    "Hindring",
+    "VN",
+    "Forskjøvet-skjøt",
+    "BMF",
+    "ME"
+  ],
+  "box_flags": 97,
+  "images_with_box_flags": 83,
+  "missing_labels": [
+    "AM0113_5896cd1f_d4d8f222.jpg",
+    "AM0113_71b86d03_0d28bd21.jpg",
+    "AM0113_a2af8100_69a69a42.jpg",
+    "AM0532_be88fe9b_c5c976ca.jpg",
+    "AM0974_3f4c30ea_700eb2fd.jpg",
+    "AM2420_a4ea0ffd_85f2d8ff.jpg",
+    "AM6018_675bb989_5395d144.jpg",
+    "AM6018_8381ab03_1d9629ae.jpg",
+    "AM6018_b6fad020_e1d10d5b.jpg"
+  ],
+  "unreadable_images": [],
+  "duplicate_clusters": 6,
+  "automatic_duplicate_removal_candidates": 7,
+  "cross_group_near_duplicate_candidates": 77,
+  "notes": [
+    "A geometric flag is an objective failure under the supplied thresholds and makes the whole image ineligible for the clean training pool.",
+    "Near duplicates are only automatic removal candidates within the same inspection group; cross-group pairs are review warnings, not auto-removals.",
+    "Low-support classes are calculated again after geometric and duplicate exclusions by dataset_clean.py, because the final support can only decrease."
+  ]
+}

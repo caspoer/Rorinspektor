@@ -1,0 +1,4 @@
+﻿image,label,line,group,class_id,class_name,cx,cy,width,height,pixel_width,pixel_height,area,reason
+AM1267_2a111a7e_97af2607.jpg,AM1267_2a111a7e_97af2607.txt,1,AM1267,0,RE,0.162451,0.366623,0.321012,0.733247,410.90,527.94,0.235381,y_bounds_outside_image
+AM1721_298612a7_0f9b8f59.jpg,AM1721_298612a7_0f9b8f59.txt,1,AM1721,0,RE,0.232580,0.311639,0.465161,0.589587,446.55,424.50,0.274253,x_bounds_outside_image
+AM4405_f93b9b3b_eedb037b.jpg,AM4405_f93b9b3b_eedb037b.txt,1,AM4405,0,RE,0.808959,0.348392,0.382083,0.528331,366.80,380.40,0.201866,x_bounds_outside_image

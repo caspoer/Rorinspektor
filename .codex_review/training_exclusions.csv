@@ -1,0 +1,15 @@
+﻿image,source,reason
+AM0113_5896cd1f_d4d8f222.jpg,missing_label_review,Usikker - manuell kontroll senere
+AM0532_be88fe9b_c5c976ca.jpg,missing_label_review,Usikker - overeksponert og lav kontrast; rust og skadegrense kan ikke fastslås sikkert
+AM0974_3f4c30ea_700eb2fd.jpg,missing_label_review,Usikker - overeksponering og kompresjons/bevegelsesartefakter; rust kan ikke avgrenses sikkert
+AM2420_a4ea0ffd_85f2d8ff.jpg,missing_label_review,Usikker - mulig diagonal retningsendring kan ikke skilles sikkert fra lys/refleks
+AM6018_675bb989_5395d144.jpg,missing_label_review,Usikker - langstrakt struktur høyre side; må avklares om den reduserer fritt tverrsnitt eller er rørvegg/belegg
+AM6018_8381ab03_1d9629ae.jpg,missing_label_review,Usikker - nederste strukturer må avklares som Hindring versus rørkant/belegg/kameranært materiale
+AM6018_b6fad020_e1d10d5b.jpg,missing_label_review,Usikker - mørk masse kan ikke skilles sikkert fra rørbunn vann eller kameranær uskarphet
+AM0928_6fcb5ac1_5c1c4ba0.jpg,unchanged_label_review,Usikker TK - ikke fastsett ny boks nå; beholdes til særskilt manuell kontroll
+AM7600_86d406c2_7e9972fc.jpg,unchanged_label_review,Kraftig uskarpt og overeksponert; mulig Hindring langs høyre side men avgrensning og type kan ikke bestemmes sikkert; ingen ny boks nå; særskilt kontroll
+AM1068_d7d27b3c_29332ee5.jpg,tk_miss_review_20260819,Brukervalg D - for uklart til sikker TK-fasit; TK-boks fjernet og bildet skal ikke brukes som sikkert negativt FP-eksempel
+AM0336_d794281d_364aa21d.jpg,tk_miss_review_20260819,Brukervalg D - for uklart til sikker TK-fasit; TK-boks fjernet og bildet skal ikke brukes som sikkert negativt FP-eksempel
+AM3685_b5f4a72d_c05d598d.jpg,tk_miss_review_20260819,Brukervalg D - for uklart til sikker TK-fasit; TK-boks fjernet og bildet skal ikke brukes som sikkert negativt FP-eksempel
+AM1389_96c56c8f_ec9a9131.jpg,tk_group_review_20260819,Brukervalg D for begge TK-kandidater - TK-bokser fjernet; bildet skal ikke brukes som positivt eller sikkert negativt eksempel
+AM0113_71b86d03_0d28bd21.jpg,tk_group_review_20260819,Brukervalg D - TK-boks fjernet; området er for uklart til positiv eller sikker negativ fasit og bildet ekskluderes fra trening validering og test

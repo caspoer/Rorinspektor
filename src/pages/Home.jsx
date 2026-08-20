@@ -67,11 +67,10 @@ function ThreeDotMenu({ job, onDelete, onMarkSent }) {
 
 export default function Home() {
   const navigate = useNavigate()
-  const [jobs, setJobs] = useState([])
+  const [jobs, setJobs] = useState(() => getJobs())
   const [tab, setTab] = useState('aktiv')
 
   const reload = () => setJobs(getJobs())
-  useEffect(() => { reload() }, [])
 
   const handleDelete = (id) => {
     if (confirm('Slett dette oppdraget?')) { deleteJob(id); reload() }

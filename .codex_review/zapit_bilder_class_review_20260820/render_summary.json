@@ -1,0 +1,28 @@
+{
+  "box_flag_sheets": [
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\bad_box_review_01.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\bad_box_review_02.jpg"
+  ],
+  "duplicate_sheets": [
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_01.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_02.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_03.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_04.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_05.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_06.jpg",
+    "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\duplicate_review_07.jpg"
+  ],
+  "class_sample_sheets": {
+    "TK": [
+      "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\class_tk_review_01.jpg",
+      "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\class_tk_review_02.jpg"
+    ],
+    "false_positive": [
+      "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\class_false_positive_review_01.jpg",
+      "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\class_false_positive_review_02.jpg"
+    ],
+    "object": [
+      "D:\\rorinspektor\\.codex_review\\zapit_bilder_class_review_20260820\\class_object_review_01.jpg"
+    ]
+  }
+}

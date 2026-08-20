@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob, saveSegment, deleteSegment } from '../lib/storage.js'
-import { MATERIALER, AVRENNING_TYPER, RORBUK_TYPER, FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER, DIMENSJONER } from '../constants/observations.js'
+import { getJob, saveSegment, deleteSegment } from '../lib/storage.js'
+import {
+  MATERIALER, AVRENNING_TYPER, RORBUK_TYPER, FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER, DIMENSJONER,
+  INSPEKSJONSMETODER, INSPEKSJONSFORMAL, LENGDEREFERANSER, RORFORMER,
+} from '../constants/observations.js'
 import { T } from '../theme.js'
 
 const inputStyle = {
@@ -26,7 +29,10 @@ function SegmentForm({ initial, onSave, onCancel }) {
   const [form, setForm] = useState(initial || {
     navn: '', fraKum: '', tilKum: '', retning: 'Medstrøms', ledId: '',
     dim: '150', material: 'Plast', avrenning: '', rorBruk: '', forarbeid: '',
-    kameratype: '', lengde: '', hastighet: '0.10', standard: 'T25:2012 og 234:2018',
+    kameratype: '', lengde: '', hastighet: '0.10', standard: 'Norsk Vann 234/2018',
+    inspeksjonsmetode: 'Rørinspeksjon med stakekamera', inspeksjonsformal: 'Tilstandskontroll',
+    lengdeReferanse: 'Senter kumlokk', overflateforhold: '', rorform: 'Sirkulær',
+    lagringsmedium: 'Digital video', lagringsreferanse: '', generellKommentar: '',
   })
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
@@ -59,6 +65,28 @@ function SegmentForm({ initial, onSave, onCancel }) {
         <Field label="Retning">{sel('retning', RETNING_TYPER)}</Field>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Field label="Lednings-ID"><input style={{ ...inputStyle, marginBottom: 0 }} value={form.ledId || ''} onChange={e => set('ledId', e.target.value)} placeholder="LED-001" /></Field>
+        <Field label="Kameratype">{sel('kameratype', KAMERA_TYPER)}</Field>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Field label="Inspeksjonsmetode">{sel('inspeksjonsmetode', INSPEKSJONSMETODER)}</Field>
+        <Field label="Inspeksjonsformål">{sel('inspeksjonsformal', INSPEKSJONSFORMAL)}</Field>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Field label="Lengdereferanse">{sel('lengdeReferanse', LENGDEREFERANSER)}</Field>
+        <Field label="Rørform">{sel('rorform', RORFORMER)}</Field>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Field label="Overflateforhold"><input style={{ ...inputStyle, marginBottom: 0 }} value={form.overflateforhold || ''} onChange={e => set('overflateforhold', e.target.value)} placeholder="Vei, fortau, bygg…" /></Field>
+        <Field label="Lagringsmedium"><input style={{ ...inputStyle, marginBottom: 0 }} value={form.lagringsmedium || ''} onChange={e => set('lagringsmedium', e.target.value)} placeholder="Digital video / skylagring" /></Field>
+      </div>
+      <Field label="Film-/lagringsreferanse">
+        <input style={inputStyle} value={form.lagringsreferanse || ''} onChange={e => set('lagringsreferanse', e.target.value)} placeholder="Filnavn eller mediereferanse" />
+      </Field>
+      <Field label="Generell segmentkommentar">
+        <textarea style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} value={form.generellKommentar || ''} onChange={e => set('generellKommentar', e.target.value)} />
+      </Field>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Field label="Lengde (m)"><input style={{ ...inputStyle, marginBottom: 0 }} type="number" value={form.lengde} onChange={e => set('lengde', e.target.value)} placeholder="50" /></Field>
         <Field label="Kamerahastighet (m/s)"><input style={{ ...inputStyle, marginBottom: 0 }} type="number" value={form.hastighet} onChange={e => set('hastighet', e.target.value)} placeholder="0.10" /></Field>
       </div>
@@ -79,12 +107,15 @@ function SegmentForm({ initial, onSave, onCancel }) {
 export default function JobDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const [job, setJob] = useState(null)
+  const [job, setJob] = useState(() => getJob(id))
   const [addingSegment, setAddingSegment] = useState(false)
   const [editingSeg, setEditingSeg] = useState(null)
 
   const reload = () => setJob(getJob(id))
-  useEffect(() => { reload() }, [id])
+  useEffect(() => {
+    const timer = setTimeout(() => setJob(getJob(id)), 0)
+    return () => clearTimeout(timer)
+  }, [id])
 
   if (!job) return <div style={{ padding: 40, color: T.textMuted, fontFamily: T.fontSans }}>Laster...</div>
 

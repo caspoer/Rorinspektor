@@ -1,0 +1,9 @@
+group,split,tk_boxes,rationale
+AM0113,train,4,Flest kontrollerte TK-bokser og flere visuelle varianter
+AM0323,train,1,Kontrollert tilkobling fra venstre
+AM1065,train,1,Kontrollert tilkobling fra hoyre
+AM1969,train,1,Kontrollert TK inne i kum
+AM3986,val,1,Uavhengig TK-gruppe med flere RE-bilder for terskelvalg
+AM5300,val,2,Uavhengig kumgruppe med TK og RE for terskelvalg
+AM0336,test,2,Historisk sammenligningsgruppe beholdt i last holdout
+AM5009,test,1,Ekstra uavhengig TK-gruppe i last holdout

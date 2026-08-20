@@ -1,0 +1,16 @@
+{
+  "model": "D:\\rorinspektor\\runs\\fp_internal_tk_re\\yolo26n_tk_re_internal_v3_640_e80_20260819\\weights\\best.pt",
+  "intake": "D:\\rorinspektor\\.codex_review\\video_intake_20260820",
+  "frames": 199,
+  "frozen_confidence": 0.15784055,
+  "diagnostic_confidence": 0.001,
+  "class_names": {
+    "0": "TK",
+    "1": "RE"
+  },
+  "detections_at_diagnostic_threshold": 2347,
+  "frames_with_frozen_detection": 81,
+  "selected_review_frames": 96,
+  "rendered_overlays": 96,
+  "protocol": "Diagnostics only. No labels were written and the confidence threshold was not retuned on these frames."
+}

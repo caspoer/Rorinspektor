@@ -2,8 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { saveJob, saveSegment, getSettings, getFrameInterval, getApiKey } from '../lib/storage.js'
-import { RORTYPER, DIMENSJONER, MATERIALER, AVRENNING_TYPER, RORBUK_TYPER, FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER } from '../constants/observations.js'
+import { saveJob, getSettings, getFrameInterval, getApiKey } from '../lib/storage.js'
+import {
+  DIMENSJONER, MATERIALER, AVRENNING_TYPER, RORBUK_TYPER,
+  FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER, INSPEKSJONSMETODER,
+  INSPEKSJONSFORMAL, LENGDEREFERANSER, RORFORMER,
+} from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
 import { searchAddresses } from '../lib/addressApi.js'
@@ -12,8 +16,6 @@ import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
 const today = new Date().toISOString().split('T')[0]
-
-const inp = (style) => ({ ...style })
 
 function Field({ label, children }) {
   return (
@@ -79,7 +81,12 @@ export default function NewJob() {
     navn: '', fraKum: '', tilKum: '', retning: 'Medstrøms',
     ledId: '', dim: '150', material: 'Plast', avrenning: '',
     rorBruk: '', forarbeid: '', kameratype: '', lengde: '',
-    hastighet: '0.10', standard: 'T25:2012 og 234:2018',
+    hastighet: '0.10', standard: 'Norsk Vann 234/2018',
+    inspeksjonsmetode: 'Rørinspeksjon med stakekamera',
+    inspeksjonsformal: 'Tilstandskontroll',
+    lengdeReferanse: 'Senter kumlokk', overflateforhold: '',
+    rorform: 'Sirkulær', lagringsmedium: 'Digital video',
+    lagringsreferanse: '', generellKommentar: '',
   })
 
   const setO = (k, v) => setOppdrag(p => ({ ...p, [k]: v }))
@@ -188,9 +195,8 @@ export default function NewJob() {
   const isRunning = phase !== 'idle'
   const canStart = !!videoFile && !isRunning
 
-  const textInput = (k, set, placeholder) => (
-    <input style={inputStyle} value={k} onChange={e => set(e.target.value)} placeholder={placeholder} />
-  )
+  const chooseGalleryVideo = () => galleryRef.current?.click()
+  const recordVideo = () => cameraRef.current?.click()
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
@@ -217,16 +223,20 @@ export default function NewJob() {
               <input ref={galleryRef} type="file" accept={ACCEPTED_VIDEO} style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
               <input ref={cameraRef} type="file" accept={ACCEPTED_VIDEO} capture="environment" style={{ display: 'none' }} onChange={e => handleFile(e.target.files[0])} />
               <div style={{ display: 'flex', gap: 12, marginBottom: 10 }}>
-                {[['folder', 'Velg fra galleri', T.accent, () => galleryRef.current?.click()],
-                  ['camera', 'Ta opp video', T.accentWarm, () => cameraRef.current?.click()]].map(([icon, label, color, fn]) => (
-                  <button key={label} onClick={fn} style={{
-                    flex: 1, padding: '18px 12px', border: `1.5px solid ${color}30`, borderRadius: 14,
-                    background: `${color}0C`, color, cursor: 'pointer', fontFamily: T.fontSans,
-                    fontSize: 14, fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
-                  }}>
-                    <Icon name={icon} size={28} strokeWidth={1.6} /><span>{label}</span>
-                  </button>
-                ))}
+                <button onClick={chooseGalleryVideo} style={{
+                  flex: 1, padding: '18px 12px', border: `1.5px solid ${T.accent}30`, borderRadius: 14,
+                  background: `${T.accent}0C`, color: T.accent, cursor: 'pointer', fontFamily: T.fontSans,
+                  fontSize: 14, fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
+                }}>
+                  <Icon name="folder" size={28} strokeWidth={1.6} /><span>Velg fra galleri</span>
+                </button>
+                <button onClick={recordVideo} style={{
+                  flex: 1, padding: '18px 12px', border: `1.5px solid ${T.accentWarm}30`, borderRadius: 14,
+                  background: `${T.accentWarm}0C`, color: T.accentWarm, cursor: 'pointer', fontFamily: T.fontSans,
+                  fontSize: 14, fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9,
+                }}>
+                  <Icon name="camera" size={28} strokeWidth={1.6} /><span>Ta opp video</span>
+                </button>
               </div>
               <div style={{ fontSize: 11, color: T.textMuted, textAlign: 'center' }}>MP4, MOV, AVI (MJPEG), MKV, WebM</div>
             </>
@@ -369,6 +379,41 @@ export default function NewJob() {
               <Select value={seg.kameratype} onChange={v => setS('kameratype', v)} options={KAMERA_TYPER} />
             </Field>
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Field label="Inspeksjonsmetode">
+              <Select value={seg.inspeksjonsmetode} onChange={v => setS('inspeksjonsmetode', v)} options={INSPEKSJONSMETODER} />
+            </Field>
+            <Field label="Inspeksjonsformål">
+              <Select value={seg.inspeksjonsformal} onChange={v => setS('inspeksjonsformal', v)} options={INSPEKSJONSFORMAL} />
+            </Field>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Field label="Lengdereferanse">
+              <Select value={seg.lengdeReferanse} onChange={v => setS('lengdeReferanse', v)} options={LENGDEREFERANSER} />
+            </Field>
+            <Field label="Rørform">
+              <Select value={seg.rorform} onChange={v => setS('rorform', v)} options={RORFORMER} />
+            </Field>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Field label="Overflateforhold">
+              <input style={inputStyle} value={seg.overflateforhold} onChange={e => setS('overflateforhold', e.target.value)} placeholder="Tørr, våt, avleiringer …" />
+            </Field>
+            <Field label="Lagringsmedium">
+              <input style={inputStyle} value={seg.lagringsmedium} onChange={e => setS('lagringsmedium', e.target.value)} placeholder="Digital video" />
+            </Field>
+          </div>
+
+          <Field label="Lagringsreferanse / videofil">
+            <input style={inputStyle} value={seg.lagringsreferanse} onChange={e => setS('lagringsreferanse', e.target.value)} placeholder="Filnavn, arkivreferanse eller opptaks-ID" />
+          </Field>
+
+          <Field label="Generell kommentar for strekningen">
+            <textarea style={{ ...inputStyle, minHeight: 82, resize: 'vertical' }} value={seg.generellKommentar} onChange={e => setS('generellKommentar', e.target.value)} placeholder="Forhold ved inspeksjonen, avgrensninger eller annen relevant informasjon" />
+          </Field>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Field label="Lengde (m)">

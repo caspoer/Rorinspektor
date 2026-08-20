@@ -1,0 +1,321 @@
+{
+  "protocol": "Frozen threshold is the official measurement and was selected from validation only. The 0.001 threshold is diagnostic only and must not be used to tune a threshold on test groups.",
+  "model": "D:\\rorinspektor\\runs\\fp_fornyingspunkt\\yolo26n_fp_640_e80_20260819\\weights\\best.pt",
+  "dataset": "D:\\rorinspektor\\training_run\\fp_fornyingspunkt_v1",
+  "frozen_threshold": 0.16016016016016016,
+  "low_threshold_diagnostic_only": 0.001,
+  "legend": {
+    "green": "TK ground-truth box",
+    "blue": "prediction at frozen validation threshold",
+    "orange": "prediction at diagnostic low threshold",
+    "magenta": "prediction with highest IoU to TK ground truth"
+  },
+  "images": [
+    {
+      "index": 1,
+      "image": "AM0336_d794281d_364aa21d.jpg",
+      "group": "AM0336",
+      "ground_truth_xywhn": [
+        0.179173,
+        0.470904,
+        0.179173,
+        0.323124
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 2,
+      "low_prediction_count": 6,
+      "frozen_nearest": {
+        "confidence": 0.6594096422195435,
+        "xywhn": [
+          0.34054750204086304,
+          0.49599024653434753,
+          0.5097267627716064,
+          0.6361170411109924
+        ],
+        "xyxy": [
+          0.08568412065505981,
+          0.17793172597885132,
+          0.5954108834266663,
+          0.8140487670898438
+        ],
+        "iou_to_tk": 0.17855306729718073,
+        "center_distance_to_tk": 0.1633127357988916
+      },
+      "low_nearest": {
+        "confidence": 0.011495651677250862,
+        "xywhn": [
+          0.32483556866645813,
+          0.4986535608768463,
+          0.48420241475105286,
+          0.6196509003639221
+        ],
+        "xyxy": [
+          0.0827343612909317,
+          0.18882811069488525,
+          0.5669367760419846,
+          0.8084790110588074
+        ],
+        "iou_to_tk": 0.1929602022905049,
+        "center_distance_to_tk": 0.1482822377743485
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "3_lokaliseringsfeil_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_01_AM0336_d794281d_364aa21d.jpg"
+    },
+    {
+      "index": 2,
+      "image": "AM0336_e6c8799b_5f1b37d5.jpg",
+      "group": "AM0336",
+      "ground_truth_xywhn": [
+        0.455,
+        0.335,
+        0.27,
+        0.29
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 2,
+      "low_prediction_count": 6,
+      "frozen_nearest": {
+        "confidence": 0.1680917888879776,
+        "xywhn": [
+          0.48671212792396545,
+          0.6303133964538574,
+          0.5479978919029236,
+          0.4427148699760437
+        ],
+        "xyxy": [
+          0.21271318197250366,
+          0.40895596146583557,
+          0.7607110738754272,
+          0.8516708314418793
+        ],
+        "iou_to_tk": 0.06357409949018362,
+        "center_distance_to_tk": 0.29701121390038304
+      },
+      "low_nearest": {
+        "confidence": 0.0018895854009315372,
+        "xywhn": [
+          0.46567100286483765,
+          0.6279314756393433,
+          0.5181097984313965,
+          0.46090009808540344
+        ],
+        "xyxy": [
+          0.2066161036491394,
+          0.39748142659664154,
+          0.7247259020805359,
+          0.858381524682045
+        ],
+        "iou_to_tk": 0.07557239491618412,
+        "center_distance_to_tk": 0.29312577457873695
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "1_ingen_respons_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_02_AM0336_e6c8799b_5f1b37d5.jpg"
+    },
+    {
+      "index": 3,
+      "image": "AM0336_ea1a1eca_9b62f516.jpg",
+      "group": "AM0336",
+      "ground_truth_xywhn": [
+        0.48124,
+        0.396631,
+        0.953292,
+        0.744257
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 1,
+      "low_prediction_count": 23,
+      "frozen_nearest": {
+        "confidence": 0.26832282543182373,
+        "xywhn": [
+          0.32163605093955994,
+          0.7789261341094971,
+          0.5701873302459717,
+          0.406490683555603
+        ],
+        "xyxy": [
+          0.0365423858165741,
+          0.5756807923316956,
+          0.6067297160625458,
+          0.9821714758872986
+        ],
+        "iou_to_tk": 0.13245164565845471,
+        "center_distance_to_tk": 0.4142740519505003
+      },
+      "low_nearest": {
+        "confidence": 0.002579945605248213,
+        "xywhn": [
+          0.35200902819633484,
+          0.338849812746048,
+          0.7040180563926697,
+          0.6165122389793396
+        ],
+        "xyxy": [
+          0.0,
+          0.030593693256378174,
+          0.7040180563926697,
+          0.6471059322357178
+        ],
+        "iou_to_tk": 0.6053452879177542,
+        "center_distance_to_tk": 0.14156026869780933
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": true,
+      "provisional_machine_classification": "2_lav_confidence_kandidat",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_03_AM0336_ea1a1eca_9b62f516.jpg"
+    },
+    {
+      "index": 4,
+      "image": "AM0974_51946ac6_7b3fd7a5.jpg",
+      "group": "AM0974",
+      "ground_truth_xywhn": [
+        0.36019,
+        0.794793,
+        0.24601,
+        0.370597
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 0,
+      "low_prediction_count": 7,
+      "frozen_nearest": null,
+      "low_nearest": {
+        "confidence": 0.0010843875352293253,
+        "xywhn": [
+          0.43166425824165344,
+          0.8679777383804321,
+          0.708938479423523,
+          0.2603335678577423
+        ],
+        "xyxy": [
+          0.07719501852989197,
+          0.737810954451561,
+          0.7861334979534149,
+          0.9981445223093033
+        ],
+        "iou_to_tk": 0.27577890540834565,
+        "center_distance_to_tk": 0.102296507872981
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "3_lokaliseringsfeil_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_04_AM0974_51946ac6_7b3fd7a5.jpg"
+    },
+    {
+      "index": 5,
+      "image": "AM1068_d7d27b3c_29332ee5.jpg",
+      "group": "AM1068",
+      "ground_truth_xywhn": [
+        0.804221,
+        0.447933,
+        0.361844,
+        0.862175
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 0,
+      "low_prediction_count": 12,
+      "frozen_nearest": null,
+      "low_nearest": {
+        "confidence": 0.0014552451903000474,
+        "xywhn": [
+          0.690222442150116,
+          0.51838219165802,
+          0.4284265637397766,
+          0.6395198702812195
+        ],
+        "xyxy": [
+          0.47600916028022766,
+          0.19862225651741028,
+          0.9044357240200043,
+          0.8381421267986298
+        ],
+        "iou_to_tk": 0.44265595789763806,
+        "center_distance_to_tk": 0.1340102973547995
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "3_lokaliseringsfeil_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_05_AM1068_d7d27b3c_29332ee5.jpg"
+    },
+    {
+      "index": 6,
+      "image": "AM3685_b5f4a72d_c05d598d.jpg",
+      "group": "AM3685",
+      "ground_truth_xywhn": [
+        0.455078,
+        0.546875,
+        0.230469,
+        0.62
+      ],
+      "frozen_threshold": 0.16016016016016016,
+      "low_threshold_diagnostic_only": 0.001,
+      "frozen_prediction_count": 1,
+      "low_prediction_count": 4,
+      "frozen_nearest": {
+        "confidence": 0.709126353263855,
+        "xywhn": [
+          0.2494783252477646,
+          0.5148423910140991,
+          0.44016388058662415,
+          0.6225342154502869
+        ],
+        "xyxy": [
+          0.029396384954452515,
+          0.2035752832889557,
+          0.46956026554107666,
+          0.8261094987392426
+        ],
+        "iou_to_tk": 0.22449154513052713,
+        "center_distance_to_tk": 0.2080800670335066
+      },
+      "low_nearest": {
+        "confidence": 0.0044707139022648335,
+        "xywhn": [
+          0.28208017349243164,
+          0.5143818259239197,
+          0.48049280047416687,
+          0.637503981590271
+        ],
+        "xyxy": [
+          0.041833773255348206,
+          0.19562983512878418,
+          0.5223265737295151,
+          0.8331338167190552
+        ],
+        "iou_to_tk": 0.31964522247452204,
+        "center_distance_to_tk": 0.1760228801544878
+      },
+      "official_iou_0_5_hit": false,
+      "low_threshold_iou_0_5_hit": false,
+      "provisional_machine_classification": "3_lokaliseringsfeil_eller_4_feil_struktur_visuell_avgjorelse",
+      "final_visual_classification": null,
+      "visual_reason": null,
+      "overlay": "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_06_AM3685_b5f4a72d_c05d598d.jpg"
+    }
+  ],
+  "rendered_overlays": [
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_01_AM0336_d794281d_364aa21d.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_02_AM0336_e6c8799b_5f1b37d5.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_03_AM0336_ea1a1eca_9b62f516.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_04_AM0974_51946ac6_7b3fd7a5.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_05_AM1068_d7d27b3c_29332ee5.jpg",
+    "D:\\rorinspektor\\.codex_review\\fp_tk_miss_diagnostics_20260819\\tk_06_AM3685_b5f4a72d_c05d598d.jpg"
+  ]
+}

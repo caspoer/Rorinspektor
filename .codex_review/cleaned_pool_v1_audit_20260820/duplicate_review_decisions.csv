@@ -1,0 +1,3 @@
+﻿cluster_id,image,canonical,decision,note
+near_same_group_001,AM3685_af4187d9_3f61c479.jpg,AM3685_08b3a899_4b6b012a.jpg,PENDING,Visuell kontroll kreves for near_same_group
+near_same_group_002,AM5694_5cbafdb9_320b63e7.jpg,AM5694_668002fc_ae8d2831.jpg,PENDING,Visuell kontroll kreves for near_same_group

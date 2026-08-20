@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import { useAuth } from '../lib/auth-context.js'
 import { getSettings, saveSettings } from '../lib/storage.js'
 import { T } from '../theme.js'
 
@@ -19,6 +20,7 @@ const inputStyle = {
 const selectStyle = { ...inputStyle, cursor: 'pointer' }
 
 export default function Settings() {
+  const { user, logout } = useAuth()
   const [settings, setSettings] = useState(() => getSettings())
   const [saved, setSaved] = useState({})
 
@@ -54,6 +56,19 @@ export default function Settings() {
         <div style={{ marginBottom: 24 }}>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, marginBottom: 4 }}>Innstillinger</h1>
           <p style={{ fontSize: 13, color: T.textMuted }}>Lagres lokalt på enheten</p>
+        </div>
+
+        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
+          {sectionHead('BRUKER OG TILGANG')}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: T.textPrimary, fontSize: 14, fontWeight: 700 }}>{user?.fullName}</div>
+              <div style={{ color: T.textMuted, fontSize: 12.5, marginTop: 3 }}>{user?.email} · {user?.role}</div>
+            </div>
+            <button onClick={logout} style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 7, background: T.dangerLight, border: `1px solid ${T.dangerBorder}`, color: T.danger, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+              Logg ut
+            </button>
+          </div>
         </div>
 
         {/* AI Provider */}

@@ -3,13 +3,29 @@ import { useNavigate, useParams } from 'react-router-dom'
 import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveJob, getSettings } from '../lib/storage.js'
 import { SEVERITY } from '../constants/observations.js'
-import { downloadPdf } from '../lib/exportPdf.js'
+import { buildPdfBlob, downloadPdf, reportPdfFilename } from '../lib/exportPdf.js'
+import {
+  REPORT_REVIEW_CHECKLIST, REPORT_REVIEW_CHECKLIST_VERSION,
+  approvalChecklistComplete, buildReportSnapshot, validateReportSnapshot,
+} from '../lib/reportSnapshot.js'
 import { generateReport } from '../lib/ai.js'
+import { appApi } from '../lib/api.js'
+import { useAuth } from '../lib/auth-context.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
 
-const BLUE = '#1565C0'
+const emptyReviewChecklist = () => Object.fromEntries(REPORT_REVIEW_CHECKLIST.map(item => [item.id, false]))
+
+function base64ImageBlob(value) {
+  const source = String(value || '')
+  const [prefix, encoded = source] = source.includes(',') ? source.split(',', 2) : ['', source]
+  const mime = prefix.match(/^data:([^;]+)/)?.[1] || 'image/jpeg'
+  const binary = atob(encoded)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return new Blob([bytes], { type: mime })
+}
 
 function fmtDist(m) {
   if (m == null || m === '') return ''
@@ -69,7 +85,7 @@ function PipeDiagram({ observations, totalLength }) {
   )
 }
 
-function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, videoUrl, onSeek }) {
+function SegmentReport({ job, seg, reportText, onLightbox, videoUrl, onSeek }) {
   const obs = (seg.obs || []).filter(o => o.status === 'confirmed').sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
   const scale = seg.lengde > 0 ? `1:${Math.round(seg.lengde * 100 / 1.5)}` : ''
 
@@ -87,7 +103,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
       <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 2, fontSize: 11 }}>
         <tbody>
           <tr>
-            {[['Dato', job.dato], ['Oppdragsgiver', job.kunde], ['Kontakt', job.kontakt], ['Operatør', job.operatør], ['Adresse', job.addr], ['Standard', seg.standard || 'T25:2012 og 234:2018']].map(([l, v]) => (
+            {[['Dato', job.dato], ['Oppdragsgiver', job.kunde], ['Kontakt', job.kontakt], ['Operatør', job.operatør], ['Adresse', job.addr], ['Grunnlag', seg.standard || 'Norsk Vann 234/2018']].map(([l, v]) => (
               <td key={l} style={{ ...cellStyle, width: '16.6%' }}>
                 <div style={{ color: '#757575', fontSize: 9, marginBottom: 2 }}>{l}</div>
                 <div style={{ fontWeight: 600 }}>{v || '—'}</div>
@@ -107,12 +123,21 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
               </td>
             ))}
           </tr>
+          <tr>
+            {[['Metode', seg.inspeksjonsmetode], ['Formål', seg.inspeksjonsformal], ['Lengdereferanse', seg.lengdeReferanse], ['Rørform', seg.rorform], ['Lagringsmedium', seg.lagringsmedium], ['Lagringsreferanse', seg.lagringsreferanse]].map(([l, v]) => (
+              <td key={l} style={{ ...cellStyle, width: '16.6%' }}>
+                <div style={{ color: '#757575', fontSize: 9, marginBottom: 2 }}>{l}</div>
+                <div style={{ fontWeight: 600 }}>{v || '—'}</div>
+              </td>
+            ))}
+          </tr>
         </tbody>
       </table>
 
       {/* Anmerkning */}
       <div style={{ border: '1px solid #BDBDBD', borderTop: 'none', padding: '6px 8px', fontSize: 11, minHeight: 24, marginBottom: 8 }}>
-        <span style={{ color: '#757575', fontSize: 9 }}>Anmerkning</span>
+        <span style={{ color: '#757575', fontSize: 9 }}>Anmerkning</span><br />
+        <span>{seg.generellKommentar || seg.overflateforhold || '—'}</span>
       </div>
 
       {/* Observation table */}
@@ -172,6 +197,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
       {/* Sammendrag */}
       <div style={{ border: '1px solid #BDBDBD', padding: '6px 8px', fontSize: 11, minHeight: 24, marginBottom: 16 }}>
         <div style={{ color: '#757575', fontSize: 9, marginBottom: 4 }}>Sammendrag</div>
+        <div style={{ whiteSpace: 'pre-wrap' }}>{reportText || '—'}</div>
       </div>
 
       {/* Photos */}
@@ -215,6 +241,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
 export default function Report() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [job, setJob] = useState(() => getJob(id))
   const [reportText, setReportText] = useState('')
   const [loadingReport, setLoadingReport] = useState(false)
@@ -222,33 +249,169 @@ export default function Report() {
   const [lightboxObs, setLightboxObs] = useState(null)
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [videoUrl, setVideoUrl] = useState(null)
+  const [activeReport, setActiveReport] = useState(null)
+  const [reportAction, setReportAction] = useState('')
+  const [reportError, setReportError] = useState('')
+  const [reportValidationErrors, setReportValidationErrors] = useState([])
+  const [reviewChecklist, setReviewChecklist] = useState(emptyReviewChecklist)
+  const [serverReportLoaded, setServerReportLoaded] = useState(false)
   const videoRef = useRef()
   const settings = getSettings()
 
-  const reload = () => setJob(getJob(id))
+  useEffect(() => {
+    let active = true
+    if (!serverReportLoaded || !job || reportText) return () => { active = false }
+    const allObs = (job.segmenter || []).flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
+    if (allObs.length === 0) return () => { active = false }
+
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setLoadingReport(true)
+      try {
+        const generatedText = await generateReport(job, allObs)
+        if (active) setReportText(generatedText)
+      } catch (error) {
+        if (active) {
+          setReportText('')
+          setReportError(error.message || 'AI-utkastet kunne ikke genereres. Skriv den faglige vurderingen manuelt.')
+        }
+      } finally {
+        if (active) setLoadingReport(false)
+      }
+    })
+
+    return () => { active = false }
+  }, [job, reportText, serverReportLoaded])
 
   useEffect(() => {
-    if (!job) return
-    const allObs = (job.segmenter || []).flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
-    if (allObs.length > 0 && !reportText) {
-      setLoadingReport(true)
-      generateReport(job, allObs)
-        .then(setReportText)
-        .catch(() => setReportText('Rapport ikke tilgjengelig – sjekk API-nøkkel.'))
-        .finally(() => setLoadingReport(false))
-    }
-  }, [job?.id])
+    let active = true
+    appApi.getJob(id)
+      .then(payload => {
+        if (!active) return
+        const report = payload.reports?.[0] || null
+        setActiveReport(report)
+        if (report?.summary) setReportText(report.summary)
+        setReviewChecklist(report?.reviewChecklist && Object.keys(report.reviewChecklist).length
+          ? report.reviewChecklist
+          : emptyReviewChecklist())
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setServerReportLoaded(true)
+      })
+    return () => { active = false }
+  }, [id])
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Oppdrag ikke funnet</div>
 
   const segs = job.segmenter || []
-  const allObs = segs.flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
+  const allObs = segs.flatMap(segment => (segment.obs || [])
+    .filter(observation => observation.status === 'confirmed')
+    .map(observation => ({ ...observation, segmentId: segment.id, segmentName: segment.navn || `${segment.fraKum || ''}–${segment.tilKum || ''}` })))
 
   const handlePdf = async () => {
+    if (activeReport?.pdfFileId) {
+      window.open(`/api/files/${activeReport.pdfFileId}`, '_blank', 'noopener,noreferrer')
+      return
+    }
     setPdfLoading(true)
-    try { await downloadPdf(job, allObs, reportText) }
+    try {
+      await downloadPdf(job, allObs, reportText, {
+        status: 'draft', generatedAt: new Date().toISOString(),
+        gradingBasis: 'Intern skala 1–5; operatørkontroll kreves.',
+      })
+    }
     catch (e) { alert('PDF-feil: ' + e.message) }
     finally { setPdfLoading(false) }
+  }
+
+  const ensureObservationPhotos = async currentJob => {
+    const remote = await appApi.getJob(currentJob.id)
+    const reusableFiles = new Map((remote.files || [])
+      .filter(file => file.kind === 'image' && file.observationId)
+      .map(file => [file.observationId, file]))
+    let workingJob = currentJob
+
+    for (const segment of workingJob.segmenter || []) {
+      for (const observation of segment.obs || []) {
+        if (observation.status !== 'confirmed' || observation.sourceFileId || !observation.frameBase64) continue
+        let sourceFileId = reusableFiles.get(observation.id)?.id
+        if (!sourceFileId) {
+          const blob = base64ImageBlob(observation.frameBase64)
+          const uploaded = await appApi.uploadFile({
+            blob,
+            filename: `${observation.id || 'observasjon'}.jpg`,
+            kind: 'image',
+            jobId: workingJob.id,
+            segmentId: segment.id,
+            observationId: observation.id,
+          })
+          sourceFileId = uploaded.file.id
+        }
+        workingJob = {
+          ...workingJob,
+          segmenter: workingJob.segmenter.map(candidate => candidate.id !== segment.id ? candidate : {
+            ...candidate,
+            obs: (candidate.obs || []).map(candidateObservation => candidateObservation.id === observation.id
+              ? { ...candidateObservation, sourceFileId }
+              : candidateObservation),
+          }),
+        }
+        saveJob(workingJob)
+        setJob(workingJob)
+        await appApi.syncJob(workingJob)
+      }
+    }
+    return workingJob
+  }
+
+  const saveReportDraft = async () => {
+    setReportAction('saving')
+    setReportError('')
+    try {
+      const reportJob = await ensureObservationPhotos(job)
+      await appApi.syncJob(reportJob)
+      const snapshot = buildReportSnapshot(reportJob, reportText)
+      const validation = validateReportSnapshot(snapshot)
+      setReportValidationErrors(validation.errors)
+      const created = await appApi.createReport(job.id, {
+        standard: snapshot.standards.join(' · ') || 'RIN-tilpasset arbeidsrapport',
+        title: `Rørinspeksjonsrapport – ${job.addr || job.oppdragNr || job.id}`,
+        summary: reportText,
+        content: snapshot,
+      })
+      const reportObservations = (reportJob.segmenter || []).flatMap(segment => (segment.obs || [])
+        .filter(observation => observation.status === 'confirmed')
+        .map(observation => ({ ...observation, segmentId: segment.id, segmentName: segment.navn || `${segment.fraKum || ''}–${segment.tilKum || ''}` })))
+      const pdfMeta = {
+        status: 'draft', version: created.report.version, generatedAt: snapshot.generatedAt,
+        gradingBasis: snapshot.gradingBasis,
+      }
+      const blob = buildPdfBlob(reportJob, reportObservations, reportText, pdfMeta)
+      const uploaded = await appApi.uploadFile({
+        blob, filename: reportPdfFilename(reportJob, pdfMeta), kind: 'report_pdf', jobId: job.id,
+      })
+      const attached = await appApi.attachReportArtifact(created.report.id, uploaded.file.id, 'pdf')
+      setActiveReport(attached.report)
+    } catch (error) {
+      setReportError(error.message || 'Rapportutkastet kunne ikke lagres.')
+    } finally {
+      setReportAction('')
+    }
+  }
+
+  const approveReport = async () => {
+    if (!activeReport || !approvalChecklistComplete(reviewChecklist)) return
+    setReportAction('approving')
+    setReportError('')
+    try {
+      const result = await appApi.approveReport(activeReport.id, reviewChecklist, REPORT_REVIEW_CHECKLIST_VERSION)
+      setActiveReport(result.report)
+    } catch (error) {
+      setReportError(error.message || 'Rapporten kunne ikke godkjennes.')
+    } finally {
+      setReportAction('')
+    }
   }
 
   const handleMarkDone = () => {
@@ -314,6 +477,65 @@ export default function Report() {
           <h1 style={{ fontSize: 28, fontWeight: 700, margin: '0 0 4px' }}>Rapport</h1>
           <h2 style={{ fontSize: 20, fontWeight: 400, margin: '0 0 20px', color: '#424242' }}>Rørinspeksjon</h2>
 
+          <div style={{ border: `1px solid ${activeReport?.status === 'approved' ? T.successBorder : T.warningBorder}`, background: activeReport?.status === 'approved' ? T.successLight : T.warningLight, borderRadius: 8, padding: '13px 14px', marginBottom: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', color: activeReport?.status === 'approved' ? T.success : T.warning }}>
+                  {activeReport?.status === 'approved' ? `GODKJENT RAPPORT · VERSJON ${activeReport.version}` : activeReport ? `RAPPORTUTKAST · VERSJON ${activeReport.version}` : 'INGEN LAGRET RAPPORTVERSJON'}
+                </div>
+                <div style={{ fontSize: 12.5, color: T.textBody, marginTop: 4 }}>
+                  {activeReport?.status === 'approved'
+                    ? `Godkjent ${new Date(activeReport.approvedAt).toLocaleString('nb-NO')}. Senere endringer krever en ny rapportversjon.`
+                    : 'AI-tekst og deteksjoner er kun et utkast. En rørinspektør eller administrator må kontrollere og godkjenne resultatet.'}
+                </div>
+              </div>
+            </div>
+            {reportError && <div role="alert" style={{ color: T.danger, fontSize: 12.5, marginBottom: 9 }}>{reportError}</div>}
+            {activeReport?.status === 'approved' && activeReport.approvedPdfSha256 && (
+              <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 9, overflowWrap: 'anywhere' }}>
+                Godkjent PDF SHA-256: <code>{activeReport.approvedPdfSha256}</code>
+              </div>
+            )}
+            {reportValidationErrors.length > 0 && activeReport?.status !== 'approved' && (
+              <div role="alert" style={{ background: T.dangerLight, border: `1px solid ${T.dangerBorder}`, borderRadius: 6, padding: '9px 11px', marginBottom: 10 }}>
+                <div style={{ color: T.danger, fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Må rettes før godkjenning:</div>
+                <ul style={{ margin: 0, paddingLeft: 18, color: T.danger, fontSize: 11.5 }}>
+                  {reportValidationErrors.map(error => <li key={error}>{error}</li>)}
+                </ul>
+              </div>
+            )}
+            {activeReport?.status === 'draft' && ['admin', 'inspector'].includes(user?.role) && (
+              <fieldset style={{ border: `1px solid ${T.border}`, borderRadius: 6, padding: '9px 11px', margin: '0 0 10px' }}>
+                <legend style={{ padding: '0 5px', fontSize: 11.5, fontWeight: 800, color: T.textBody }}>Operatørens kontrolliste</legend>
+                {REPORT_REVIEW_CHECKLIST.map(item => (
+                  <label key={item.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: T.textBody, marginBottom: 6, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={reviewChecklist[item.id] === true}
+                      onChange={event => setReviewChecklist(current => ({ ...current, [item.id]: event.target.checked }))} />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button onClick={saveReportDraft} disabled={Boolean(reportAction) || loadingReport}
+                style={{ padding: '8px 13px', borderRadius: 6, border: 0, background: T.accent, color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: reportAction ? 'default' : 'pointer', fontFamily: T.fontSans }}>
+                {reportAction === 'saving' ? 'Lagrer utkast…' : activeReport?.status === 'approved' ? 'Opprett ny versjon' : activeReport ? 'Lagre nytt utkast' : 'Lagre rapportutkast'}
+              </button>
+              {activeReport?.status === 'draft' && ['admin', 'inspector'].includes(user?.role) && (
+                <button onClick={approveReport} disabled={Boolean(reportAction) || !activeReport.pdfFileId || !approvalChecklistComplete(reviewChecklist)}
+                  style={{ padding: '8px 13px', borderRadius: 6, border: `1px solid ${T.successBorder}`, background: T.successLight, color: T.success, fontSize: 12.5, fontWeight: 700, cursor: reportAction || !approvalChecklistComplete(reviewChecklist) ? 'default' : 'pointer', opacity: approvalChecklistComplete(reviewChecklist) ? 1 : 0.55, fontFamily: T.fontSans }}>
+                  {reportAction === 'approving' ? 'Godkjenner…' : 'Kontrollert – godkjenn rapport'}
+                </button>
+              )}
+              {activeReport?.pdfFileId && (
+                <button onClick={() => window.open(`/api/files/${activeReport.pdfFileId}`, '_blank', 'noopener,noreferrer')}
+                  style={{ padding: '8px 13px', borderRadius: 6, border: `1px solid ${T.border}`, background: T.card, color: T.textBody, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
+                  Åpne lagret PDF
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Summary table */}
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 16 }}>
             <tbody>
@@ -353,16 +575,16 @@ export default function Report() {
           </div>
 
           {/* Beskrivelse */}
-          {(reportText || loadingReport) && (
-            <div style={{ marginBottom: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Beskrivelse</h3>
-              {loadingReport ? (
-                <div style={{ color: T.textMuted, fontSize: 13 }}>Genererer AI-vurdering…</div>
-              ) : (
-                <div style={{ fontSize: 13, color: '#424242', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{reportText}</div>
-              )}
-            </div>
-          )}
+          <div style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Faglig vurdering og anbefalinger</h3>
+            {loadingReport ? (
+              <div style={{ color: T.textMuted, fontSize: 13 }}>Genererer AI-utkast…</div>
+            ) : (
+              <textarea value={reportText} onChange={event => setReportText(event.target.value)}
+                placeholder="Skriv eller rediger den operatørkontrollerte faglige vurderingen. Feltet må være utfylt før rapporten kan godkjennes."
+                style={{ width: '100%', minHeight: 150, boxSizing: 'border-box', border: `1px solid ${T.border}`, borderRadius: 7, padding: 11, resize: 'vertical', fontFamily: T.fontSans, fontSize: 13, lineHeight: 1.6, color: T.textBody }} />
+            )}
+          </div>
 
           {/* Innhold */}
           {segs.length > 1 && (
@@ -382,8 +604,8 @@ export default function Report() {
         {segs.map(seg => (
           <div key={seg.id} id={`seg-${seg.id}`} style={{ background: '#fff', border: '1px solid #E0E0E0', borderRadius: 4, padding: '20px 16px', marginBottom: 20 }}>
             <SegmentReport
-              job={job} seg={seg} reportText={reportText} settings={settings}
-              onLightbox={setLightboxObs} videoRef={videoRef} videoUrl={videoUrl} onSeek={seekTo}
+              job={job} seg={seg} reportText={reportText}
+              onLightbox={setLightboxObs} videoUrl={videoUrl} onSeek={seekTo}
             />
           </div>
         ))}

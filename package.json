@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "app-server": "node app_server/server.mjs",
+    "test:app-server": "node --test app_server/server.test.mjs",
+    "test:review-import": "node --test scripts/import_review_queue_manifest.test.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
