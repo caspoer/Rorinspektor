@@ -17,8 +17,28 @@ const ROLES = new Set(['admin', 'employee', 'inspector'])
 const FILE_KINDS = new Set(['video', 'image', 'report_pdf', 'report_docx', 'dataset_image', 'model', 'other'])
 const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
 const REVIEW_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1'])
+const DEFAULT_FREEZE_POLICY = Object.freeze({
+  minBoxesPerClass: 20,
+  maxClassRatio: 3,
+  minConfirmedNegatives: 20,
+  requireEveryClassInEverySplit: true,
+  requireNegativesInEverySplit: true,
+})
 const DATASET_TAXONOMIES = Object.freeze({
-  'fp-tk-re-v1': Object.freeze({ 0: 'stikkledning', 1: 'retningsendring' }),
+  'fp-tk-re-v1': Object.freeze({
+    label: 'FP – intern TK/RE',
+    status: 'active',
+    trainingSupported: true,
+    classMap: Object.freeze({ 0: 'stikkledning', 1: 'retningsendring' }),
+    freezePolicy: DEFAULT_FREEZE_POLICY,
+  }),
+  'pipe-findings-v2-draft': Object.freeze({
+    label: 'Rørfunn – TK/RE/RB/FS (utkast)',
+    status: 'draft',
+    trainingSupported: false,
+    classMap: Object.freeze({ 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' }),
+    freezePolicy: DEFAULT_FREEZE_POLICY,
+  }),
 })
 
 class HttpError extends Error {
@@ -318,21 +338,22 @@ function normalizeSuggestedDecision(value, allowedDecisions, decision = 'PENDING
   return suggestedDecision
 }
 
-function validateDatasetAnnotations(body) {
+function validateDatasetAnnotations(body, taxonomyClassMap) {
   const annotations = Array.isArray(body.annotations) ? body.annotations : []
   const reviewStatus = ['pending', 'approved', 'excluded'].includes(body.reviewStatus) ? body.reviewStatus : 'pending'
   const isNegative = body.isNegative === true
-  if (isNegative && annotations.length) throw new HttpError(400, 'Et negativt bilde kan ikke samtidig ha TK/RE-bokser.')
+  const allowedClasses = new Set(Object.values(taxonomyClassMap))
+  if (isNegative && annotations.length) throw new HttpError(400, 'Et negativt bilde kan ikke samtidig ha positive bokser.')
   if (reviewStatus === 'approved' && !isNegative && annotations.length === 0) {
     throw new HttpError(400, 'Et godkjent positivt bilde må ha minst én annotasjon.')
   }
   for (const annotation of annotations) {
-    if (!['stikkledning', 'retningsendring'].includes(annotation.className)) {
-      throw new HttpError(400, 'Datasettprototypen tillater bare TK og RE som positive klasser.')
+    if (!allowedClasses.has(annotation.className)) {
+      throw new HttpError(400, `Klassen ${String(annotation?.className || '(mangler)')} finnes ikke i datasettets versjonerte taksonomi.`)
     }
     const bbox = annotation.bbox
     if (!bbox || !['cx', 'cy', 'w', 'h'].every(field => Number.isFinite(Number(bbox[field])))) {
-      if (reviewStatus === 'approved') throw new HttpError(400, 'Godkjent TK/RE-annotasjon mangler gyldig boks.')
+      if (reviewStatus === 'approved') throw new HttpError(400, 'Godkjent positiv annotasjon mangler gyldig boks.')
       continue
     }
     const cx = Number(bbox.cx); const cy = Number(bbox.cy); const w = Number(bbox.w); const h = Number(bbox.h)
@@ -350,10 +371,25 @@ function splitForInspectionGroup(group, seed) {
   return 'test'
 }
 
+function taxonomyForVersion(version) {
+  const taxonomy = DATASET_TAXONOMIES[version]
+  if (!taxonomy) throw new HttpError(400, `Ukjent taksonomiversjon: ${version}.`)
+  return taxonomy
+}
+
 function classMapForTaxonomy(version) {
-  const classMap = DATASET_TAXONOMIES[version]
-  if (!classMap) throw new HttpError(400, `Ukjent taksonomiversjon: ${version}.`)
-  return { ...classMap }
+  return { ...taxonomyForVersion(version).classMap }
+}
+
+function publicTaxonomy(version, taxonomy) {
+  return {
+    version,
+    label: taxonomy.label,
+    status: taxonomy.status,
+    trainingSupported: taxonomy.trainingSupported,
+    classMap: { ...taxonomy.classMap },
+    freezePolicy: { ...taxonomy.freezePolicy },
+  }
 }
 
 function sameClassMap(actual, expected) {
@@ -365,19 +401,22 @@ function sameClassMap(actual, expected) {
 
 function frozenDatasetManifest(dataset, items) {
   const taxonomyVersion = dataset.taxonomy_version
+  const taxonomy = taxonomyForVersion(taxonomyVersion)
   const taxonomyClassMap = classMapForTaxonomy(taxonomyVersion)
+  const freezePolicy = taxonomy.freezePolicy
   if (!sameClassMap(parseJson(dataset.class_map_json, {}), taxonomyClassMap)) {
     throw new HttpError(409, 'Datasettets klassekart samsvarer ikke med den versjonerte taksonomien.')
   }
   const pending = items.filter(item => item.review_status === 'pending')
   if (pending.length) throw new HttpError(409, `${pending.length} datasettbilder mangler endelig gjennomgang.`)
   const approved = items.filter(item => item.review_status === 'approved')
-  const classCounts = { stikkledning: 0, retningsendring: 0 }
+  const emptyClassCounts = () => Object.fromEntries(Object.values(taxonomyClassMap).map(className => [className, 0]))
+  const classCounts = emptyClassCounts()
   let confirmedNegatives = 0
   const digestFacts = new Map()
   const groupSplit = {}
   const splitStats = Object.fromEntries(['train', 'val', 'test'].map(split => [split, {
-    images: 0, groups: new Set(), negatives: 0, classes: { stikkledning: 0, retningsendring: 0 },
+    images: 0, groups: new Set(), negatives: 0, classes: emptyClassCounts(),
   }]))
 
   for (const item of approved) {
@@ -386,7 +425,7 @@ function frozenDatasetManifest(dataset, items) {
     const digestFact = digestFacts.get(item.image_sha256)
     if (digestFact) {
       if (digestFact.group !== item.inspection_group) throw new HttpError(409, 'Et identisk bilde er registrert i flere inspeksjonsgrupper.')
-      if (digestFact.negative !== isNegative) throw new HttpError(409, 'Et identisk bilde er både godkjent som normalt og som TK/RE.')
+      if (digestFact.negative !== isNegative) throw new HttpError(409, 'Et identisk bilde er både godkjent som normalt og som positivt funn.')
       throw new HttpError(409, 'Datasettet inneholder identiske bilder. Fjern duplikatene før frysing.')
     }
     digestFacts.set(item.image_sha256, { group: item.inspection_group, negative: isNegative })
@@ -407,16 +446,19 @@ function frozenDatasetManifest(dataset, items) {
     }
   }
 
-  const tooSmall = Object.entries(classCounts).filter(([, count]) => count < 20)
-  if (tooSmall.length) throw new HttpError(409, `Minst 20 bokser kreves per klasse: ${tooSmall.map(([name, count]) => `${name}=${count}`).join(', ')}.`)
+  const tooSmall = Object.entries(classCounts).filter(([, count]) => count < freezePolicy.minBoxesPerClass)
+  if (tooSmall.length) throw new HttpError(409, `Minst ${freezePolicy.minBoxesPerClass} bokser kreves per klasse: ${tooSmall.map(([name, count]) => `${name}=${count}`).join(', ')}.`)
   const ratio = Math.max(...Object.values(classCounts)) / Math.min(...Object.values(classCounts))
-  if (ratio > 3) throw new HttpError(409, `TK/RE-ubalansen er ${ratio.toFixed(2)}:1; maksimum er 3:1.`)
-  if (confirmedNegatives < 20) throw new HttpError(409, `Minst 20 eksplisitt bekreftede normalbilder kreves; fant ${confirmedNegatives}.`)
+  if (ratio > freezePolicy.maxClassRatio) throw new HttpError(409, `Klasseubalansen er ${ratio.toFixed(2)}:1; maksimum er ${freezePolicy.maxClassRatio}:1.`)
+  if (confirmedNegatives < freezePolicy.minConfirmedNegatives) throw new HttpError(409, `Minst ${freezePolicy.minConfirmedNegatives} eksplisitt bekreftede normalbilder kreves; fant ${confirmedNegatives}.`)
 
   for (const [split, stats] of Object.entries(splitStats)) {
-    const missing = Object.entries(stats.classes).filter(([, count]) => count === 0).map(([name]) => name)
-    if (missing.length || stats.negatives === 0) {
-      throw new HttpError(409, `${split} mangler ${[...missing, ...(stats.negatives === 0 ? ['normalbilder'] : [])].join(', ')}; samle flere uavhengige inspeksjonsgrupper.`)
+    const missing = freezePolicy.requireEveryClassInEverySplit
+      ? Object.entries(stats.classes).filter(([, count]) => count === 0).map(([name]) => name)
+      : []
+    const missingNegatives = freezePolicy.requireNegativesInEverySplit && stats.negatives === 0
+    if (missing.length || missingNegatives) {
+      throw new HttpError(409, `${split} mangler ${[...missing, ...(missingNegatives ? ['normalbilder'] : [])].join(', ')}; samle flere uavhengige inspeksjonsgrupper.`)
     }
   }
 
@@ -427,6 +469,7 @@ function frozenDatasetManifest(dataset, items) {
     trainingSeed: dataset.training_seed,
     taxonomyVersion,
     classMap: taxonomyClassMap,
+    freezePolicy: { ...freezePolicy },
     classCounts,
     confirmedNegatives,
     groupSplit: Object.fromEntries(Object.entries(groupSplit).sort(([a], [b]) => a.localeCompare(b))),
@@ -1403,6 +1446,12 @@ export function createAppServer({
         return sendJson(res, 200, { datasets }, headers)
       }
 
+      if (req.method === 'GET' && pathname === '/api/dataset-taxonomies') {
+        authenticate(req)
+        const taxonomies = Object.entries(DATASET_TAXONOMIES).map(([version, taxonomy]) => publicTaxonomy(version, taxonomy))
+        return sendJson(res, 200, { taxonomies }, headers)
+      }
+
       if (req.method === 'POST' && pathname === '/api/datasets') {
         assertMutationOrigin(req)
         const user = authenticate(req)
@@ -1463,6 +1512,7 @@ export function createAppServer({
           trainingSeed: dataset.training_seed,
           taxonomyVersion: dataset.taxonomy_version,
           classMap: manifest.classMap,
+          freezePolicy: manifest.freezePolicy,
           items: items.map(item => ({
             clientEntryId: item.client_entry_id,
             inspectionGroup: item.inspection_group,
@@ -1516,7 +1566,11 @@ export function createAppServer({
         const file = db.prepare('SELECT * FROM files WHERE id = ?').get(requireText(body.imageFileId, 'Bildefil-ID', 160))
         if (!file || file.kind !== 'dataset_image') throw new HttpError(400, 'Bildefilen må være lastet opp som dataset_image.')
         if (file.owner_user_id !== user.id && user.role !== 'admin') throw new HttpError(403, 'Bildefilen tilhører en annen bruker.')
-        const validated = validateDatasetAnnotations(body)
+        const taxonomyClassMap = classMapForTaxonomy(dataset.taxonomy_version)
+        if (!sameClassMap(parseJson(dataset.class_map_json, {}), taxonomyClassMap)) {
+          throw new HttpError(409, 'Datasettets klassekart samsvarer ikke med den versjonerte taksonomien.')
+        }
+        const validated = validateDatasetAnnotations(body, taxonomyClassMap)
         const clientEntryId = optionalText(body.clientEntryId, 160) || randomUUID()
         const existing = db.prepare('SELECT * FROM dataset_items WHERE dataset_version_id = ? AND client_entry_id = ?').get(dataset.id, clientEntryId)
         const id = existing?.id || randomUUID()
@@ -1567,6 +1621,10 @@ export function createAppServer({
         const dataset = db.prepare('SELECT * FROM dataset_versions WHERE id = ?').get(params.datasetId)
         if (!dataset) throw new HttpError(404, 'Datasettversjonen finnes ikke.')
         if (dataset.status !== 'frozen') throw new HttpError(409, 'En modell kan bare registreres mot en kontrollert og frosset datasettversjon.')
+        const taxonomy = taxonomyForVersion(dataset.taxonomy_version)
+        if (!taxonomy.trainingSupported) {
+          throw new HttpError(409, `Taksonomien ${dataset.taxonomy_version} kan annoteres og fryses, men treningspipelinen støtter den ikke ennå.`)
+        }
         const body = await readJson(req)
         const taxonomyVersion = requireText(body.taxonomyVersion, 'Taksonomiversjon', 100)
         if (taxonomyVersion !== dataset.taxonomy_version) throw new HttpError(409, 'Modellen og datasettet har ulik taksonomiversjon.')

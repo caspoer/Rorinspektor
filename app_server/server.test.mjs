@@ -87,6 +87,27 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.user.email, 'admin@example.no')
 
+  result = await readResponse(await api('/api/dataset-taxonomies'))
+  assert.equal(result.response.status, 200)
+  assert.deepEqual(result.payload.taxonomies, [
+    {
+      version: 'fp-tk-re-v1', label: 'FP – intern TK/RE', status: 'active', trainingSupported: true,
+      classMap: { 0: 'stikkledning', 1: 'retningsendring' },
+      freezePolicy: {
+        minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
+        requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
+      },
+    },
+    {
+      version: 'pipe-findings-v2-draft', label: 'Rørfunn – TK/RE/RB/FS (utkast)', status: 'draft', trainingSupported: false,
+      classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
+      freezePolicy: {
+        minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
+        requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
+      },
+    },
+  ])
+
   result = await readResponse(await api('/api/users', {
     method: 'POST',
     body: { email: 'inspektor@example.no', fullName: 'Testinspektør', password: 'InspektorTest123!', role: 'inspector' },
@@ -287,6 +308,58 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   }))
   assert.equal(result.response.status, 201)
   const datasetImageFileId = result.payload.file.id
+
+  result = await readResponse(await api('/api/datasets', {
+    method: 'POST',
+    body: {
+      name: 'Flerklasse-fasit under oppbygging', semanticVersion: '2026.08.20-v2-draft', sourceFingerprint: 'SHA256:V2-DRAFT',
+      splitSeed: 42, trainingSeed: 42, taxonomyVersion: 'pipe-findings-v2-draft',
+      classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
+      splitManifest: { strategy: 'inspection_group', train: 0.7, val: 0.15, test: 0.15 }, status: 'draft',
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  const multiClassDatasetId = result.payload.dataset.id
+  assert.equal(result.payload.dataset.taxonomyVersion, 'pipe-findings-v2-draft')
+
+  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/items`, {
+    method: 'POST',
+    body: {
+      clientEntryId: 'MULTI-001', imageFileId: datasetImageFileId, inspectionGroup: 'AM-MULTI-001',
+      sourceImagePath: 'images/multi.jpg', reviewStatus: 'approved', isNegative: false,
+      annotations: [
+        { className: 'rorbrudd', bbox: { cx: 0.40, cy: 0.40, w: 0.12, h: 0.12 } },
+        { className: 'skjot_forsk', bbox: { cx: 0.62, cy: 0.62, w: 0.14, h: 0.10 } },
+      ],
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.deepEqual(result.payload.item.annotations.map(annotation => annotation.className), ['rorbrudd', 'skjot_forsk'])
+
+  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/items`, {
+    method: 'POST',
+    body: {
+      clientEntryId: 'MULTI-INVALID', imageFileId: datasetImageFileId, inspectionGroup: 'AM-MULTI-002',
+      reviewStatus: 'approved', isNegative: false,
+      annotations: [{ className: 'ukjent_funn', bbox: { cx: 0.5, cy: 0.5, w: 0.1, h: 0.1 } }],
+    },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /versjonerte taksonomi/i)
+
+  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/freeze`, {
+    method: 'POST', body: { confirmed: true },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /stikkledning=0/)
+  assert.match(result.payload.error, /retningsendring=0/)
+  assert.match(result.payload.error, /rorbrudd=1/)
+  assert.match(result.payload.error, /skjot_forsk=1/)
+
+  app.db.prepare("UPDATE dataset_versions SET status='frozen' WHERE id=?").run(multiClassDatasetId)
+  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/models`, { method: 'POST', body: {} }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /treningspipelinen støtter den ikke ennå/i)
 
   result = await readResponse(await api(`/api/datasets/${datasetId}/items`, {
     method: 'POST',

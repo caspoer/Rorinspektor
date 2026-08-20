@@ -77,6 +77,20 @@ før køen opprettes, og en ny backup rett før kontrollert cutover. Begge
 registreres med SHA-256 og størrelse. Cutover blokkeres dersom backupen fra før
 importen mangler eller ikke består integritetskontrollen.
 
+Datasett-API-et bruker versjonerte taksonomier. `GET /api/dataset-taxonomies`
+viser klassekart, frysekrav og om treningspipelinen støtter hver versjon:
+
+- `fp-tk-re-v1` er dagens aktive og trenbare TK/RE-kontrakt.
+- `pipe-findings-v2-draft` gjør datasettlagring og kontrollport klar for TK, RE,
+  rørbrudd (`rorbrudd`) og forskjøvet skjøt (`skjot_forsk`). Den er bevisst
+  markert som ikke trenbar før Python-pipelinen, evalueringen og brukerflaten
+  støtter det samme klassekartet ende til ende.
+
+Fryseporten beregner klassefordelingen fra valgt taksonomi, krever minst 20
+bokser per klasse, maksimalt 3:1 klasseubalanse, minst 20 eksplisitt bekreftede
+normalbilder og representasjon av alle klasser samt normalbilder i train, val
+og test. Review-køen for Zapit er fortsatt en separat, låst TK/RE-arbeidsflyt.
+
 ## Status på egentrent YOLO-modell
 
 Repoet inneholder flere treningskjøringer med svært ulikt resultat:
