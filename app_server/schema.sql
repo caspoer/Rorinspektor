@@ -192,6 +192,7 @@ CREATE TABLE IF NOT EXISTS review_queue_items (
   allowed_decisions_json TEXT NOT NULL DEFAULT '[]',
   box_rule TEXT NOT NULL DEFAULT '',
   decision TEXT NOT NULL DEFAULT 'PENDING' CHECK (decision IN ('PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE')),
+  suggested_decision TEXT NOT NULL DEFAULT '' CHECK (suggested_decision IN ('', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE')),
   annotations_json TEXT NOT NULL DEFAULT '[]',
   reviewer_note TEXT NOT NULL DEFAULT '',
   reviewed_by_user_id TEXT REFERENCES users(id),

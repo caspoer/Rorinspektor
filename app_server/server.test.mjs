@@ -353,7 +353,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
     reviewId: 'ZAP-TEST-001', imageFileId: reviewImageFileId, inspectionGroup: '#AM-TEST-REVIEW',
     observationBundle: '#AM-TEST-REVIEW::abc123', sourceImagePath: 'images/ZAP-TEST-001.jpg',
     sourceImageSha256: reviewImageSha256, allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'EXCLUDE'],
-    boxRule: 'TK-boksen dekker bare tilkoblingspunktet.', decision: 'PENDING', annotations: [],
+    boxRule: 'TK-boksen dekker bare tilkoblingspunktet.', decision: 'PENDING', suggestedDecision: 'TKx1', annotations: [],
   }
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
     method: 'POST', body: reviewItemImport,
@@ -361,6 +361,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 201)
   assert.equal(result.payload.item.reviewId, 'ZAP-TEST-001')
   assert.equal(result.payload.item.revision, 0)
+  assert.equal(result.payload.item.suggestedDecision, 'TKx1')
   const reviewQueueItemId = result.payload.item.id
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
@@ -368,6 +369,21 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   }))
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.idempotent, true)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: { ...reviewItemImport, reviewerNote: 'Avvikende importinnhold.' },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /annet kildegrunnlag/i)
+
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: {
+      ...reviewItemImport, reviewId: 'ZAP-TEST-PENDING-BOX', sourceImageSha256: reviewImageSha256,
+      annotations: [{ className: 'stikkledning', bbox: { cx: 0.52, cy: 0.31, w: 0.18, h: 0.15 } }],
+    },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /PENDING kan ikke ha fasitbokser/i)
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
     method: 'POST', body: { ...reviewItemImport, reviewId: 'ZAP-TEST-DUPLICATE' },
@@ -436,6 +452,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   }))
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.item.decision, 'TKx1')
+  assert.equal(result.payload.item.suggestedDecision, '')
   assert.equal(result.payload.item.revision, 1)
 
   result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {

@@ -47,6 +47,7 @@ async function makeFixture(root) {
         allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'EXCLUDE'],
         boxRule: 'Marker bare selve tilkoblingspunktet.',
         decision: 'PENDING',
+        suggestedDecision: 'TKx1',
         annotations: [],
         reviewerNote: '',
       },
@@ -85,6 +86,7 @@ test('prepareManifest verifiserer identitet, stigrense, hash, tellinger og boksr
     observationBundleCount: 2,
   })
   assert.equal(manifest.items[1].annotations[0].className, 'stikkledning')
+  assert.equal(manifest.items[0].suggestedDecision, 'TKx1')
 
   const duplicate = structuredClone(fixture.raw)
   duplicate.items[1].sourceImageSha256 = duplicate.items[0].sourceImageSha256
@@ -119,6 +121,19 @@ test('prepareManifest verifiserer identitet, stigrense, hash, tellinger og boksr
   const oversizedBoxPath = join(root, 'manifest-oversized-box.json')
   await writeJson(oversizedBoxPath, oversizedBox)
   await assert.rejects(() => prepareManifest(oversizedBoxPath), /urimelig stort område/i)
+
+  const pendingWithBox = structuredClone(fixture.raw)
+  pendingWithBox.items[0].annotations = [{ className: 'stikkledning', bbox: { cx: 0.4, cy: 0.35, w: 0.16, h: 0.13 } }]
+  const pendingWithBoxPath = join(root, 'manifest-pending-with-box.json')
+  await writeJson(pendingWithBoxPath, pendingWithBox)
+  await assert.rejects(() => prepareManifest(pendingWithBoxPath), /PENDING kan ikke ha fasitbokser/i)
+
+  const invalidSuggestion = structuredClone(fixture.raw)
+  invalidSuggestion.items[0].suggestedDecision = 'REx1'
+  invalidSuggestion.items[0].allowedDecisions = ['TKx1', 'EXCLUDE']
+  const invalidSuggestionPath = join(root, 'manifest-invalid-suggestion.json')
+  await writeJson(invalidSuggestionPath, invalidSuggestion)
+  await assert.rejects(() => prepareManifest(invalidSuggestionPath), /suggestedDecision er ugyldig eller ikke tillatt/i)
 })
 
 test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent etter cutover', async (t) => {
@@ -207,6 +222,7 @@ test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent 
   assert.equal(exported.items.length, 2)
   assert.deepEqual(exported.items.map(item => item.reviewId), ['ZAP-0001', 'ZAP-0002'])
   assert.equal(exported.items[0].decision, 'PENDING')
+  assert.equal(exported.items[0].suggestedDecision, 'TKx1')
   assert.equal(exported.items[1].decision, 'TKx1')
 
   const secondLog = []

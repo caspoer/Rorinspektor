@@ -233,6 +233,7 @@ function mapReviewQueueItem(row) {
     allowedDecisions: parseJson(row.allowed_decisions_json, []),
     boxRule: row.box_rule,
     decision: row.decision,
+    suggestedDecision: row.suggested_decision || '',
     annotations: parseJson(row.annotations_json, []),
     reviewerNote: row.reviewer_note,
     reviewedByUserId: row.reviewed_by_user_id,
@@ -272,6 +273,7 @@ function validateReviewAnnotations(decisionValue, annotationsValue) {
 
   const tk = normalized.filter(annotation => annotation.className === 'stikkledning').length
   const re = normalized.filter(annotation => annotation.className === 'retningsendring').length
+  if (decision === 'PENDING' && normalized.length !== 0) throw new HttpError(400, 'PENDING kan ikke ha fasitbokser.')
   if (decision === 'TKx1' && (tk !== 1 || re !== 0)) throw new HttpError(400, 'TKx1 krever nøyaktig én TK-boks.')
   if (decision === 'TKx2' && (tk !== 2 || re !== 0)) throw new HttpError(400, 'TKx2 krever nøyaktig to TK-bokser.')
   if (decision === 'REx1' && (tk !== 0 || re !== 1)) throw new HttpError(400, 'REx1 krever nøyaktig én RE-boks.')
@@ -286,6 +288,21 @@ function normalizeAllowedDecisions(value) {
     throw new HttpError(400, 'Listen over tillatte beslutninger inneholder en ugyldig verdi.')
   }
   return normalized
+}
+
+function normalizeSuggestedDecision(value, allowedDecisions, decision = 'PENDING') {
+  const suggestedDecision = String(value || '').trim()
+  if (!suggestedDecision) return ''
+  if (!REVIEW_DECISIONS.has(suggestedDecision) || suggestedDecision === 'PENDING') {
+    throw new HttpError(400, 'Foreslått beslutning inneholder en ugyldig verdi.')
+  }
+  if (!allowedDecisions.includes(suggestedDecision)) {
+    throw new HttpError(400, 'Foreslått beslutning er ikke tillatt for denne køposten.')
+  }
+  if (decision !== 'PENDING' && suggestedDecision !== decision) {
+    throw new HttpError(400, 'Foreslått og endelig beslutning kan ikke være forskjellige.')
+  }
+  return suggestedDecision
 }
 
 function validateDatasetAnnotations(body) {
@@ -1086,6 +1103,9 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        const suggestedDecision = normalizeSuggestedDecision(body.suggestedDecision, allowedDecisions, validated.decision)
+        const boxRule = optionalText(body.boxRule, 4000)
+        const reviewerNote = optionalText(body.reviewerNote, 4000)
         const immutable = {
           imageFileId: imageFile.id,
           inspectionGroup: requireText(body.inspectionGroup, 'Inspeksjonsgruppe', 300),
@@ -1101,6 +1121,11 @@ export function createAppServer({
             && existing.source_image_path === immutable.sourceImagePath
             && existing.source_image_sha256 === immutable.sourceImageSha256
             && JSON.stringify(parseJson(existing.allowed_decisions_json, [])) === JSON.stringify(allowedDecisions)
+            && existing.box_rule === boxRule
+            && existing.decision === validated.decision
+            && (existing.suggested_decision || '') === suggestedDecision
+            && JSON.stringify(parseJson(existing.annotations_json, [])) === JSON.stringify(validated.annotations)
+            && existing.reviewer_note === reviewerNote
           if (!same) throw new HttpError(409, `Review-ID ${reviewId} finnes allerede med annet kildegrunnlag.`)
           return sendJson(res, 200, { item: mapReviewQueueItem(existing), idempotent: true }, headers)
         }
@@ -1114,12 +1139,12 @@ export function createAppServer({
         const reviewed = validated.decision === 'PENDING' ? null : timestamp
         db.prepare(`INSERT INTO review_queue_items
           (id, review_queue_id, review_id, image_file_id, inspection_group, observation_bundle, source_image_path,
-           source_image_sha256, allowed_decisions_json, box_rule, decision, annotations_json, reviewer_note,
+           source_image_sha256, allowed_decisions_json, box_rule, decision, suggested_decision, annotations_json, reviewer_note,
            reviewed_by_user_id, reviewed_at, revision, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
           .run(id, queue.id, reviewId, immutable.imageFileId, immutable.inspectionGroup, immutable.observationBundle,
-            immutable.sourceImagePath, immutable.sourceImageSha256, json(allowedDecisions, []), optionalText(body.boxRule, 4000),
-            validated.decision, json(validated.annotations, []), optionalText(body.reviewerNote, 4000),
+            immutable.sourceImagePath, immutable.sourceImageSha256, json(allowedDecisions, []), boxRule,
+            validated.decision, suggestedDecision, json(validated.annotations, []), reviewerNote,
             reviewed ? user.id : null, reviewed, timestamp, timestamp)
         return sendJson(res, 201, { item: mapReviewQueueItem(db.prepare('SELECT * FROM review_queue_items WHERE id=?').get(id)), idempotent: false }, headers)
       }
@@ -1204,11 +1229,14 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        const suggestedDecision = validated.decision === 'PENDING'
+          ? normalizeSuggestedDecision(body.suggestedDecision === undefined ? existing.suggested_decision : body.suggestedDecision, allowedDecisions, validated.decision)
+          : ''
         const timestamp = nowIso()
         const reviewedAt = validated.decision === 'PENDING' ? null : timestamp
-        const changed = db.prepare(`UPDATE review_queue_items SET decision=?, annotations_json=?, reviewer_note=?,
+        const changed = db.prepare(`UPDATE review_queue_items SET decision=?, suggested_decision=?, annotations_json=?, reviewer_note=?,
           reviewed_by_user_id=?, reviewed_at=?, revision=revision+1, updated_at=? WHERE id=? AND revision=?`)
-          .run(validated.decision, json(validated.annotations, []), optionalText(body.reviewerNote, 4000),
+          .run(validated.decision, suggestedDecision, json(validated.annotations, []), optionalText(body.reviewerNote, 4000),
             reviewedAt ? user.id : null, reviewedAt, timestamp, existing.id, expectedRevision)
         if (changed.changes !== 1) throw new HttpError(409, 'Vurderingsposten ble endret av en annen bruker. Last inn siste revisjon før du lagrer.')
         return sendJson(res, 200, { item: mapReviewQueueItem(db.prepare('SELECT * FROM review_queue_items WHERE id=?').get(existing.id)) }, headers)

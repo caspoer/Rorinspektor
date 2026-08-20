@@ -29,6 +29,7 @@ Manifestet oppretter ikke treningsdata direkte. Positive poster må først vurde
       "allowedDecisions": ["TKx1", "TKx2", "REx1", "EXCLUDE"],
       "boxRule": "Marker bare selve tilkoblingspunktet.",
       "decision": "PENDING",
+      "suggestedDecision": "TKx1",
       "annotations": [],
       "reviewerNote": ""
     }
@@ -63,10 +64,13 @@ Relative stier løses relativt til mappen som inneholder manifestfilen. Absolutt
 | `allowedDecisions` | liste | Ikke tom delmengde av `TKx1`, `TKx2`, `REx1`, `EXCLUDE` |
 | `boxRule` | tekst | Bevar køens regel/instruksjon for bildet |
 | `decision` | tekst | `PENDING`, `TKx1`, `TKx2`, `REx1` eller `EXCLUDE` |
+| `suggestedDecision` | tekst | Valgfri. Brukes bare for å bevare en brukeravklart klasse når eksakt boks mangler; tom eller en tillatt, ikke-`PENDING` beslutning |
 | `annotations` | liste | Må samsvare eksakt med beslutningen |
 | `reviewerNote` | tekst | Bevar eksisterende vurderingsnotat; kan være tomt |
 
 Samme bildefingeravtrykk kan ikke registreres under flere review-ID-er. Hvis to CSV-rader faktisk peker på identiske bytes, skal dette rapporteres som en konflikt til Casper/Codex, ikke omgås ved å endre filen eller hashen.
+
+`suggestedDecision` er ikke fasit. En post med brukeravklart TK/RE, men uten eksakte bokser, skal importeres som `decision: "PENDING"`, med beslutningen i `suggestedDecision` og `annotations: []`. Vurderingsflaten forhåndsvelger da klassen, men krever fortsatt at operatøren tegner riktig antall bokser og lagrer før posten blir endelig. Når en endelig vurdering lagres, fjernes forslaget.
 
 ## Annotasjoner og boksregler
 
@@ -139,6 +143,7 @@ De fire tellingene må samsvare nøyaktig med serverens importkladd før cutover
 
 - Køen identifiseres idempotent med kilde-CSV-ens SHA-256.
 - En review-ID kan importeres på nytt bare når hele det uforanderlige kildegrunnlaget er identisk.
+- Beslutning, forslag, bokser, boksregel og notat inngår i idempotenskontrollen før cutover; avvik avvises i stedet for å bli oversett.
 - Identiske bildebytes for samme bruker gjenbruker samme serverfil og lager ikke en ny opplasting.
 - En avbrutt import kan startes på nytt; ferdige poster gjenbrukes og resten importeres.
 - Når cutover allerede er fullført, verifiseres den eksisterende køen mot manifestet og ingen data endres.

@@ -97,6 +97,13 @@ export async function prepareManifest(manifestPath) {
     const decision = String(item.decision || 'PENDING')
     if (!VALID_DECISIONS.has(decision)) throw new Error(`${reviewId}: ugyldig beslutning ${decision}.`)
     if (decision !== 'PENDING' && !allowedDecisions.includes(decision)) throw new Error(`${reviewId}: beslutningen er ikke tillatt for posten.`)
+    const suggestedDecision = String(item.suggestedDecision || '').trim()
+    if (suggestedDecision && (!ALLOWED_POSITIVE_DECISIONS.has(suggestedDecision) || !allowedDecisions.includes(suggestedDecision))) {
+      throw new Error(`${reviewId}: suggestedDecision er ugyldig eller ikke tillatt for posten.`)
+    }
+    if (decision !== 'PENDING' && suggestedDecision && suggestedDecision !== decision) {
+      throw new Error(`${reviewId}: suggestedDecision kan ikke avvike fra en endelig beslutning.`)
+    }
     items.push({
       reviewId,
       inspectionGroup: requireText(item.inspectionGroup, `${reviewId}: inspectionGroup`),
@@ -106,6 +113,7 @@ export async function prepareManifest(manifestPath) {
       allowedDecisions,
       boxRule: String(item.boxRule || '').trim(),
       decision,
+      suggestedDecision,
       annotations: normalizeAnnotations(decision, item.annotations, reviewId),
       reviewerNote: String(item.reviewerNote || '').trim(),
     })

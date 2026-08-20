@@ -58,7 +58,10 @@ export default function ReviewQueue() {
   const [message, setMessage] = useState('')
 
   const applyDraft = (item) => {
-    setDecision(item?.decision || 'PENDING')
+    const initialDecision = item?.decision && item.decision !== 'PENDING'
+      ? item.decision
+      : item?.suggestedDecision || 'PENDING'
+    setDecision(initialDecision)
     setBoxes((item?.annotations || []).map(annotation => annotation.bbox))
     setNote(item?.reviewerNote || '')
   }
@@ -303,7 +306,7 @@ export default function ReviewQueue() {
                   <div style={{ marginTop: 2, fontSize: 17, fontWeight: 800, color: T.textPrimary }}>{current.reviewId}</div>
                 </div>
                 <span style={{ padding: '5px 8px', borderRadius: 7, background: current.decision === 'PENDING' ? T.warningLight : T.successLight, color: current.decision === 'PENDING' ? T.warning : T.success, fontSize: 10, fontWeight: 800 }}>
-                  {current.decision}
+                  {current.decision}{current.decision === 'PENDING' && current.suggestedDecision ? ` · foreslått ${current.suggestedDecision}` : ''}
                 </span>
               </div>
 
@@ -317,6 +320,12 @@ export default function ReviewQueue() {
               <div style={{ padding: '10px 11px', borderRadius: 9, background: T.accentWarmLight, border: `1px solid ${T.accentWarmBorder}`, color: T.accentWarm, fontSize: 11, lineHeight: 1.5 }}>
                 <strong>Boksregel:</strong> {current.boxRule || 'Følg standardregelen for valgt klasse.'}
               </div>
+
+              {current.decision === 'PENDING' && current.suggestedDecision && (
+                <div style={{ marginTop: 9, padding: '9px 10px', borderRadius: 8, background: T.warningLight, border: `1px solid ${T.warningBorder}`, color: T.warning, fontSize: 11, lineHeight: 1.45 }}>
+                  Klassifiseringen <strong>{current.suggestedDecision}</strong> er bevart fra gjennomgangen, men er ikke fasit før du tegner de påkrevde boksene og lagrer.
+                </div>
+              )}
 
               <div style={{ marginTop: 14, fontSize: 10, fontWeight: 800, color: T.textLabel, letterSpacing: '0.08em' }}>BESLUTNING</div>
               <div style={{ marginTop: 7, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>

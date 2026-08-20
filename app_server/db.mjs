@@ -27,6 +27,10 @@ export function openDatabase(dbPath) {
   for (const [column, definition] of Object.entries(modelVersionMigrations)) {
     if (!modelVersionColumns.has(column)) db.exec(`ALTER TABLE model_versions ADD COLUMN ${column} ${definition}`)
   }
+  const reviewQueueItemColumns = new Set(db.prepare('PRAGMA table_info(review_queue_items)').all().map(column => column.name))
+  if (!reviewQueueItemColumns.has('suggested_decision')) {
+    db.exec("ALTER TABLE review_queue_items ADD COLUMN suggested_decision TEXT NOT NULL DEFAULT ''")
+  }
   const segmentColumns = new Set(db.prepare('PRAGMA table_info(segments)').all().map(column => column.name))
   const segmentMigrations = {
     inspection_method: "TEXT NOT NULL DEFAULT ''",
