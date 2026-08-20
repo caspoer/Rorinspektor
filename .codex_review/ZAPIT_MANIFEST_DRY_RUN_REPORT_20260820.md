@@ -10,6 +10,37 @@ Kilde-CSV: `D:\rorinspektor\.codex_review\zapit_tk_re_review_queue_v2_20260820\z
 
 ## Resultat
 
+### Oppfølging etter kontraktoppdateringen
+
+Codex bygget en ny manifestkandidat deterministisk fra den nå validerte CSV-snapshoten, uten å endre Claudes opprinnelige manifest:
+
+```text
+D:\rorinspektor\.codex_review\zapit_tk_re_import_manifest_regenerated_20260820.json
+```
+
+Den nye kandidaten passerte den offisielle dry-run-importøren:
+
+```json
+{
+  "mode": "dry-run",
+  "queueVersion": "zapit_tk_re_review_queue_v2_20260820",
+  "sourceCsvSha256": "0E0E27CCA33682D9A8FC06D1D416AA60D500B4ADC6233F1DADF71F1E91774B20",
+  "imageRoot": "D:\\rorinspektor\\zapit_bilder\\images",
+  "counts": {
+    "itemCount": 115,
+    "pendingCount": 91,
+    "inspectionGroupCount": 60,
+    "observationBundleCount": 81
+  }
+}
+```
+
+De 91 ventende postene består av 88 opprinnelig ventende rader og tre brukeravklarte positive rader som mangler eksakt boks. De tre er bevart som `suggestedDecision`, ikke som ferdig fasit. Resultatet avsluttet med `Validering fullført. Ingen data er sendt til serveren.`
+
+Denne kandidaten er nå teknisk importklar, men `--commit` og cutover er fortsatt ikke utført. CSV-en må forbli uendret fra hashverdien over dersom kandidaten senere skal importeres.
+
+### Opprinnelig levert manifest
+
 Dry-run ble kjørt på nytt etter at importkontrakten ble utvidet med `suggestedDecision`:
 
 ```powershell

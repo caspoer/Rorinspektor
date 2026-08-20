@@ -1,0 +1,101 @@
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.build_review_queue_manifest import ManifestBuildError, build_manifest
+
+
+FIELDNAMES = [
+    "review_id",
+    "inspection_group",
+    "observation_bundle",
+    "source_path",
+    "allowed_final_decisions",
+    "box_rule",
+    "final_decision",
+    "final_boxes_yolo",
+    "reviewer_note",
+]
+
+
+class BuildReviewQueueManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.images = self.root / "images"
+        self.images.mkdir()
+        (self.images / "a.jpg").write_bytes(b"image-a")
+        (self.images / "b.jpg").write_bytes(b"image-b")
+        self.csv_path = self.root / "queue.csv"
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def write_rows(self, rows):
+        with self.csv_path.open("w", encoding="utf-8", newline="") as target:
+            writer = csv.DictWriter(target, fieldnames=FIELDNAMES)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_builds_final_box_and_preserves_boxless_class_as_suggestion(self):
+        self.write_rows(
+            [
+                {
+                    "review_id": "ZAP-0001",
+                    "inspection_group": "#AM0001",
+                    "observation_bundle": "#AM0001::A",
+                    "source_path": self.images / "a.jpg",
+                    "allowed_final_decisions": "RE | EXCLUDE",
+                    "box_rule": "Marker overgangen.",
+                    "final_decision": "REx1",
+                    "final_boxes_yolo": "RE@(0.5,0.5,0.2,0.2)",
+                    "reviewer_note": "Kontrollert.",
+                },
+                {
+                    "review_id": "ZAP-0002",
+                    "inspection_group": "#AM0002",
+                    "observation_bundle": "#AM0002::B",
+                    "source_path": self.images / "b.jpg",
+                    "allowed_final_decisions": "TKx1 | TKx2 | REx1 | EXCLUDE",
+                    "box_rule": "Marker tilkoblingspunktet.",
+                    "final_decision": "TKx1",
+                    "final_boxes_yolo": "",
+                    "reviewer_note": "Klasse avklart, boks mangler.",
+                },
+            ]
+        )
+
+        manifest = build_manifest(self.csv_path, self.images, "queue-v1")
+
+        self.assertEqual(manifest["schemaVersion"], 1)
+        self.assertEqual(manifest["items"][0]["allowedDecisions"], ["REx1", "EXCLUDE"])
+        self.assertEqual(manifest["items"][0]["decision"], "REx1")
+        self.assertEqual(manifest["items"][0]["annotations"][0]["className"], "retningsendring")
+        self.assertEqual(manifest["items"][1]["decision"], "PENDING")
+        self.assertEqual(manifest["items"][1]["suggestedDecision"], "TKx1")
+        self.assertEqual(manifest["items"][1]["annotations"], [])
+
+    def test_rejects_box_that_does_not_match_final_decision(self):
+        self.write_rows(
+            [
+                {
+                    "review_id": "ZAP-0001",
+                    "inspection_group": "#AM0001",
+                    "observation_bundle": "#AM0001::A",
+                    "source_path": self.images / "a.jpg",
+                    "allowed_final_decisions": "TKx1 | REx1 | EXCLUDE",
+                    "box_rule": "Marker tilkoblingspunktet.",
+                    "final_decision": "TKx1",
+                    "final_boxes_yolo": "RE@(0.5,0.5,0.2,0.2)",
+                    "reviewer_note": "",
+                }
+            ]
+        )
+
+        with self.assertRaisesRegex(ManifestBuildError, "TKx1 krever nøyaktig én TK-boks"):
+            build_manifest(self.csv_path, self.images, "queue-v1")
+
+
+if __name__ == "__main__":
+    unittest.main()
