@@ -37,6 +37,7 @@ android/
 
 # Python virtualenv (server) — regenerate with `pip install -r requirements.txt`
 server/venv/
+/.venv-yolo/
 __pycache__/
 *.pyc
 
