@@ -29,6 +29,7 @@ class BuildReviewQueueManifestTests(unittest.TestCase):
         self.images.mkdir()
         (self.images / "a.jpg").write_bytes(b"image-a")
         (self.images / "b.jpg").write_bytes(b"image-b")
+        (self.images / "c.jpg").write_bytes(b"image-c")
         self.csv_path = self.root / "queue.csv"
 
     def tearDown(self):
@@ -140,6 +141,33 @@ class BuildReviewQueueManifestTests(unittest.TestCase):
         self.assertEqual(manifest["items"][1]["annotations"], [
             {"className": "stikkledning", "bbox": {"cx": 0.3, "cy": 0.4, "w": 0.2, "h": 0.3}}
         ])
+
+    def test_negative_is_final_without_boxes_and_rejects_positive_box(self):
+        row = {
+            "review_id": "ZAP-NEGATIVE",
+            "inspection_group": "#AM-NORMAL",
+            "observation_bundle": "#AM-NORMAL::A",
+            "source_path": self.images / "c.jpg",
+            "allowed_final_decisions": "TKx1 | REx1 | NEGATIVE | EXCLUDE",
+            "box_rule": "NEGATIVE krever eksplisitt kontroll av at bildet ikke inneholder TK eller RE.",
+            "final_decision": "NEGATIVE",
+            "final_boxes_yolo": "",
+            "box_action": "",
+            "source_boxes": "false_positive@(0.5,0.5,0.2,0.2)",
+            "reviewer_note": "Visuelt kontrollert normalbilde.",
+        }
+        self.write_rows([row])
+
+        manifest = build_manifest(self.csv_path, self.images, "queue-v1")
+
+        self.assertEqual(manifest["items"][0]["decision"], "NEGATIVE")
+        self.assertEqual(manifest["items"][0]["suggestedDecision"], "")
+        self.assertEqual(manifest["items"][0]["annotations"], [])
+        self.assertIn("NEGATIVE", manifest["items"][0]["allowedDecisions"])
+
+        self.write_rows([{**row, "final_boxes_yolo": "TK@(0.5,0.5,0.2,0.2)"}])
+        with self.assertRaisesRegex(ManifestBuildError, "NEGATIVE kan ikke ha final_boxes_yolo"):
+            build_manifest(self.csv_path, self.images, "queue-v1")
 
 
 if __name__ == "__main__":

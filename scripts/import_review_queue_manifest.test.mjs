@@ -134,6 +134,23 @@ test('prepareManifest verifiserer identitet, stigrense, hash, tellinger og boksr
   const invalidSuggestionPath = join(root, 'manifest-invalid-suggestion.json')
   await writeJson(invalidSuggestionPath, invalidSuggestion)
   await assert.rejects(() => prepareManifest(invalidSuggestionPath), /suggestedDecision er ugyldig eller ikke tillatt/i)
+
+  const negative = structuredClone(fixture.raw)
+  negative.items[0].allowedDecisions = ['TKx1', 'REx1', 'NEGATIVE', 'EXCLUDE']
+  negative.items[0].decision = 'NEGATIVE'
+  negative.items[0].suggestedDecision = ''
+  negative.items[0].annotations = []
+  const negativePath = join(root, 'manifest-negative.json')
+  await writeJson(negativePath, negative)
+  const preparedNegative = await prepareManifest(negativePath)
+  assert.equal(preparedNegative.items[0].decision, 'NEGATIVE')
+  assert.deepEqual(preparedNegative.items[0].annotations, [])
+
+  const negativeWithBox = structuredClone(negative)
+  negativeWithBox.items[0].annotations = [{ className: 'stikkledning', bbox: { cx: 0.4, cy: 0.35, w: 0.16, h: 0.13 } }]
+  const negativeWithBoxPath = join(root, 'manifest-negative-with-box.json')
+  await writeJson(negativeWithBoxPath, negativeWithBox)
+  await assert.rejects(() => prepareManifest(negativeWithBoxPath), /NEGATIVE kan ikke ha positive fasitbokser/i)
 })
 
 test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent etter cutover', async (t) => {

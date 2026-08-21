@@ -31,6 +31,59 @@ export function openDatabase(dbPath) {
   if (!reviewQueueItemColumns.has('suggested_decision')) {
     db.exec("ALTER TABLE review_queue_items ADD COLUMN suggested_decision TEXT NOT NULL DEFAULT ''")
   }
+  const reviewQueueItemSql = String(db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='review_queue_items'").get()?.sql || '')
+  if (!reviewQueueItemSql.includes("'NEGATIVE'")) {
+    db.exec('PRAGMA foreign_keys=OFF')
+    try {
+      db.exec(`BEGIN IMMEDIATE;
+        CREATE TABLE review_queue_items_with_negative (
+          id TEXT PRIMARY KEY,
+          review_queue_id TEXT NOT NULL REFERENCES review_queues(id) ON DELETE CASCADE,
+          review_id TEXT NOT NULL,
+          image_file_id TEXT NOT NULL REFERENCES files(id),
+          inspection_group TEXT NOT NULL,
+          observation_bundle TEXT NOT NULL DEFAULT '',
+          source_image_path TEXT NOT NULL,
+          source_image_sha256 TEXT NOT NULL,
+          allowed_decisions_json TEXT NOT NULL DEFAULT '[]',
+          box_rule TEXT NOT NULL DEFAULT '',
+          decision TEXT NOT NULL DEFAULT 'PENDING' CHECK (decision IN ('PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE')),
+          suggested_decision TEXT NOT NULL DEFAULT '' CHECK (suggested_decision IN ('', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE')),
+          annotations_json TEXT NOT NULL DEFAULT '[]',
+          reviewer_note TEXT NOT NULL DEFAULT '',
+          reviewed_by_user_id TEXT REFERENCES users(id),
+          reviewed_at TEXT,
+          revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+          promoted_dataset_item_id TEXT REFERENCES dataset_items(id) ON DELETE SET NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE(review_queue_id, review_id)
+        );
+        INSERT INTO review_queue_items_with_negative (
+          id, review_queue_id, review_id, image_file_id, inspection_group, observation_bundle,
+          source_image_path, source_image_sha256, allowed_decisions_json, box_rule, decision,
+          suggested_decision, annotations_json, reviewer_note, reviewed_by_user_id, reviewed_at,
+          revision, promoted_dataset_item_id, created_at, updated_at
+        ) SELECT
+          id, review_queue_id, review_id, image_file_id, inspection_group, observation_bundle,
+          source_image_path, source_image_sha256, allowed_decisions_json, box_rule, decision,
+          suggested_decision, annotations_json, reviewer_note, reviewed_by_user_id, reviewed_at,
+          revision, promoted_dataset_item_id, created_at, updated_at
+        FROM review_queue_items;
+        DROP TABLE review_queue_items;
+        ALTER TABLE review_queue_items_with_negative RENAME TO review_queue_items;
+        CREATE INDEX idx_review_queue_items_queue_decision ON review_queue_items(review_queue_id, decision);
+        CREATE INDEX idx_review_queue_items_group ON review_queue_items(review_queue_id, inspection_group);
+        COMMIT;`)
+    } catch (error) {
+      try { db.exec('ROLLBACK') } catch { /* transaksjonen kan allerede være avsluttet */ }
+      throw error
+    } finally {
+      db.exec('PRAGMA foreign_keys=ON')
+    }
+    const violations = db.prepare('PRAGMA foreign_key_check').all()
+    if (violations.length) throw new Error('Migrering av vurderingskøens beslutninger brøt databasens fremmednøkler.')
+  }
   const reviewQueueColumns = new Set(db.prepare('PRAGMA table_info(review_queues)').all().map(column => column.name))
   const reviewQueueMigrations = {
     import_backup_name: "TEXT NOT NULL DEFAULT ''",

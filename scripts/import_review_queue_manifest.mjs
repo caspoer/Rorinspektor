@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const VALID_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
-const ALLOWED_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
+const VALID_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
+const ALLOWED_FINAL_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
 const VALID_CLASSES = new Set(['stikkledning', 'retningsendring'])
 
 function requireText(value, name) {
@@ -50,6 +50,7 @@ function normalizeAnnotations(decision, annotations, reviewId) {
   if (decision === 'TKx1' && (tk !== 1 || re !== 0)) throw new Error(`${reviewId}: TKx1 krever nøyaktig én TK-boks.`)
   if (decision === 'TKx2' && (tk !== 2 || re !== 0)) throw new Error(`${reviewId}: TKx2 krever nøyaktig to TK-bokser.`)
   if (decision === 'REx1' && (tk !== 0 || re !== 1)) throw new Error(`${reviewId}: REx1 krever nøyaktig én RE-boks.`)
+  if (decision === 'NEGATIVE' && normalized.length !== 0) throw new Error(`${reviewId}: NEGATIVE kan ikke ha positive fasitbokser.`)
   if (decision === 'EXCLUDE' && normalized.length !== 0) throw new Error(`${reviewId}: EXCLUDE kan ikke ha fasitbokser.`)
   return normalized
 }
@@ -91,14 +92,14 @@ export async function prepareManifest(manifestPath) {
     imageHashes.add(sourceImageSha256)
     if (await sha256File(sourceImagePath) !== sourceImageSha256) throw new Error(`${reviewId}: kildebildet har en annen SHA-256 enn manifestet.`)
     const allowedDecisions = [...new Set((Array.isArray(item.allowedDecisions) ? item.allowedDecisions : []).map(String))]
-    if (allowedDecisions.length === 0 || allowedDecisions.some(value => !ALLOWED_POSITIVE_DECISIONS.has(value))) {
+    if (allowedDecisions.length === 0 || allowedDecisions.some(value => !ALLOWED_FINAL_DECISIONS.has(value))) {
       throw new Error(`${reviewId}: allowedDecisions er tom eller ugyldig.`)
     }
     const decision = String(item.decision || 'PENDING')
     if (!VALID_DECISIONS.has(decision)) throw new Error(`${reviewId}: ugyldig beslutning ${decision}.`)
     if (decision !== 'PENDING' && !allowedDecisions.includes(decision)) throw new Error(`${reviewId}: beslutningen er ikke tillatt for posten.`)
     const suggestedDecision = String(item.suggestedDecision || '').trim()
-    if (suggestedDecision && (!ALLOWED_POSITIVE_DECISIONS.has(suggestedDecision) || !allowedDecisions.includes(suggestedDecision))) {
+    if (suggestedDecision && (!ALLOWED_FINAL_DECISIONS.has(suggestedDecision) || !allowedDecisions.includes(suggestedDecision))) {
       throw new Error(`${reviewId}: suggestedDecision er ugyldig eller ikke tillatt for posten.`)
     }
     if (decision !== 'PENDING' && suggestedDecision && suggestedDecision !== decision) {

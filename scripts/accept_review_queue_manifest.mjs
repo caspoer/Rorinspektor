@@ -76,6 +76,7 @@ if (!manifestPath) {
       SUM(CASE WHEN decision='PENDING' THEN 1 ELSE 0 END) AS pending_count,
       SUM(CASE WHEN suggested_decision<>'' THEN 1 ELSE 0 END) AS suggested_count,
       SUM(CASE WHEN decision='EXCLUDE' THEN 1 ELSE 0 END) AS exclude_count,
+      SUM(CASE WHEN decision='NEGATIVE' THEN 1 ELSE 0 END) AS negative_count,
       SUM(CASE WHEN decision='REx1' THEN 1 ELSE 0 END) AS final_re_count,
       SUM(CASE WHEN decision IN ('TKx1','TKx2') THEN 1 ELSE 0 END) AS final_tk_count
       FROM review_queue_items`).get()

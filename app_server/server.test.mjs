@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
 import { createAppServer } from './server.mjs'
+import { openDatabase } from './db.mjs'
 import { buildReportSnapshot, REPORT_REVIEW_CHECKLIST, REPORT_REVIEW_CHECKLIST_VERSION } from '../src/lib/reportSnapshot.js'
 
 const ORIGIN = 'http://localhost:5173'
@@ -27,6 +28,46 @@ function inspectionGroupsForSplit(split, seed, count) {
   }
   return groups
 }
+
+test('databasen migrerer eldre vurderingskø til eksplisitt NEGATIVE-beslutning', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'rorinspektor-negative-migration-'))
+  const dbPath = join(root, 'legacy.sqlite')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const legacy = new DatabaseSync(dbPath)
+  legacy.exec(`CREATE TABLE review_queue_items (
+    id TEXT PRIMARY KEY,
+    review_queue_id TEXT NOT NULL,
+    review_id TEXT NOT NULL,
+    image_file_id TEXT NOT NULL,
+    inspection_group TEXT NOT NULL,
+    observation_bundle TEXT NOT NULL DEFAULT '',
+    source_image_path TEXT NOT NULL,
+    source_image_sha256 TEXT NOT NULL,
+    allowed_decisions_json TEXT NOT NULL DEFAULT '[]',
+    box_rule TEXT NOT NULL DEFAULT '',
+    decision TEXT NOT NULL DEFAULT 'PENDING' CHECK (decision IN ('PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE')),
+    suggested_decision TEXT NOT NULL DEFAULT '' CHECK (suggested_decision IN ('', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE')),
+    annotations_json TEXT NOT NULL DEFAULT '[]',
+    reviewer_note TEXT NOT NULL DEFAULT '',
+    reviewed_by_user_id TEXT,
+    reviewed_at TEXT,
+    revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    promoted_dataset_item_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(review_queue_id, review_id)
+  )`)
+  legacy.close()
+
+  const migrated = openDatabase(dbPath)
+  try {
+    const tableSql = migrated.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='review_queue_items'").get().sql
+    assert.match(tableSql, /'NEGATIVE'/)
+    assert.deepEqual(migrated.prepare('PRAGMA foreign_key_check').all(), [])
+  } finally {
+    migrated.close()
+  }
+})
 
 function noResponseMissAnalysis({
   evaluationKey = 'TK',
@@ -460,6 +501,13 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 201)
   const reviewImageFileId = result.payload.file.id
   const reviewImageSha256 = createHash('sha256').update(reviewImageBytes).digest('hex').toUpperCase()
+  const negativeReviewImageBytes = Buffer.from('independent-negative-review-image')
+  result = await readResponse(await api('/api/uploads?kind=dataset_image&filename=ZAP-TEST-NEGATIVE.jpg', {
+    method: 'POST', raw: true, body: negativeReviewImageBytes, headers: { 'content-type': 'image/jpeg' },
+  }))
+  assert.equal(result.response.status, 201)
+  const negativeReviewImageFileId = result.payload.file.id
+  const negativeReviewImageSha256 = createHash('sha256').update(negativeReviewImageBytes).digest('hex').toUpperCase()
   const reviewSourceSha256 = createHash('sha256').update('zapit-review-queue-test').digest('hex').toUpperCase()
 
   result = await readResponse(await api('/api/uploads?kind=dataset_image&filename=ZAP-TEST-001-rerun.jpg', {
@@ -517,7 +565,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   const reviewItemImport = {
     reviewId: 'ZAP-TEST-001', imageFileId: reviewImageFileId, inspectionGroup: '#AM-TEST-REVIEW',
     observationBundle: '#AM-TEST-REVIEW::abc123', sourceImagePath: 'images/ZAP-TEST-001.jpg',
-    sourceImageSha256: reviewImageSha256, allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'EXCLUDE'],
+    sourceImageSha256: reviewImageSha256, allowedDecisions: ['TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'],
     boxRule: 'TK-boksen dekker bare tilkoblingspunktet.', decision: 'PENDING', suggestedDecision: 'TKx1', annotations: [],
   }
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
@@ -534,6 +582,20 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   }))
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.idempotent, true)
+
+  const negativeReviewItemImport = {
+    reviewId: 'ZAP-TEST-NEGATIVE', imageFileId: negativeReviewImageFileId, inspectionGroup: '#AM-TEST-NEGATIVE',
+    observationBundle: '#AM-TEST-NEGATIVE::normal', sourceImagePath: 'images/ZAP-TEST-NEGATIVE.jpg',
+    sourceImageSha256: negativeReviewImageSha256, allowedDecisions: ['TKx1', 'REx1', 'NEGATIVE', 'EXCLUDE'],
+    boxRule: 'NEGATIVE krever eksplisitt kontroll av at bildet ikke inneholder TK eller RE.',
+    decision: 'PENDING', suggestedDecision: 'NEGATIVE', annotations: [],
+  }
+  result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
+    method: 'POST', body: negativeReviewItemImport,
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.item.suggestedDecision, 'NEGATIVE')
+  const negativeReviewQueueItemId = result.payload.item.id
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/items`, {
     method: 'POST', body: { ...reviewItemImport, reviewerNote: 'Avvikende importinnhold.' },
@@ -565,20 +627,20 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
     method: 'POST', body: {
-      confirmed: true, expectedItemCount: 2, expectedPendingCount: 1,
-      expectedInspectionGroupCount: 1, expectedObservationBundleCount: 1,
+      confirmed: true, expectedItemCount: 3, expectedPendingCount: 2,
+      expectedInspectionGroupCount: 2, expectedObservationBundleCount: 2,
     },
   }))
   assert.equal(result.response.status, 409)
   assert.deepEqual(result.payload.details.actual, {
-    itemCount: 1, pendingCount: 1, inspectionGroupCount: 1, observationBundleCount: 1,
+    itemCount: 2, pendingCount: 2, inspectionGroupCount: 2, observationBundleCount: 2,
   })
   const backupsBeforeCutover = (await readdir(join(root, 'backups'))).filter(name => name.endsWith('.sqlite'))
   assert.deepEqual(backupsBeforeCutover, [importBackup.fileName])
 
   const cutoverBody = {
-    confirmed: true, expectedItemCount: 1, expectedPendingCount: 1,
-    expectedInspectionGroupCount: 1, expectedObservationBundleCount: 1,
+    confirmed: true, expectedItemCount: 2, expectedPendingCount: 2,
+    expectedInspectionGroupCount: 2, expectedObservationBundleCount: 2,
   }
   await writeFile(importBackupPath, Buffer.from('manipulert backup'))
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/cutover`, {
@@ -609,7 +671,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   try {
     const backedUpQueue = backupDb.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(reviewQueueId)
     assert.equal(backedUpQueue.cutover_at, '')
-    assert.equal(Number(backupDb.prepare('SELECT COUNT(*) AS count FROM review_queue_items WHERE review_queue_id=?').get(reviewQueueId).count), 1)
+    assert.equal(Number(backupDb.prepare('SELECT COUNT(*) AS count FROM review_queue_items WHERE review_queue_id=?').get(reviewQueueId).count), 2)
   } finally {
     backupDb.close()
   }
@@ -652,6 +714,25 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.payload.item.suggestedDecision, '')
   assert.equal(result.payload.item.revision, 1)
 
+  result = await readResponse(await api(`/api/review-queue-items/${negativeReviewQueueItemId}`, {
+    method: 'PATCH', body: {
+      revision: 0, decision: 'NEGATIVE', annotations: [{ className: 'stikkledning', bbox: tkBox }],
+    },
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /NEGATIVE kan ikke ha positive treningsbokser/i)
+
+  result = await readResponse(await api(`/api/review-queue-items/${negativeReviewQueueItemId}`, {
+    method: 'PATCH', body: {
+      revision: 0, decision: 'NEGATIVE', annotations: [],
+      reviewerNote: 'Visuelt kontrollert: ingen TK eller RE i bildet.',
+    },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.item.decision, 'NEGATIVE')
+  assert.equal(result.payload.item.suggestedDecision, '')
+  assert.deepEqual(result.payload.item.annotations, [])
+
   result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {
     method: 'POST', body: { datasetVersionId: datasetId },
   }))
@@ -661,6 +742,15 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.payload.datasetItem.reviewStatus, 'approved')
   assert.equal(result.payload.datasetItem.annotations[0].metadata.reviewQueueId, reviewQueueId)
   const promotedDatasetItemId = result.payload.datasetItem.id
+
+  result = await readResponse(await api(`/api/review-queue-items/${negativeReviewQueueItemId}/promote`, {
+    method: 'POST', body: { datasetVersionId: datasetId },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.datasetItem.clientEntryId, 'ZAP-TEST-NEGATIVE')
+  assert.equal(result.payload.datasetItem.reviewStatus, 'approved')
+  assert.equal(result.payload.datasetItem.isNegative, true)
+  assert.deepEqual(result.payload.datasetItem.annotations, [])
 
   result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {
     method: 'POST', body: { datasetVersionId: datasetId },
@@ -693,9 +783,11 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
 
   result = await readResponse(await api(`/api/review-queues/${reviewQueueId}/export`))
   assert.equal(result.response.status, 200)
-  assert.equal(result.payload.items.length, 1)
+  assert.equal(result.payload.items.length, 2)
   assert.equal(result.payload.items[0].decision, 'TKx1')
   assert.ok(result.payload.items[0].promotedDatasetItemId)
+  assert.equal(result.payload.items[1].decision, 'NEGATIVE')
+  assert.ok(result.payload.items[1].promotedDatasetItemId)
 
   result = await readResponse(await api(`/api/datasets/${datasetId}/freeze`, {
     method: 'POST', body: { confirmed: true },

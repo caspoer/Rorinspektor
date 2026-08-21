@@ -8,7 +8,7 @@ Tillatt produsent av manifest: Claude eller et kontrollert lokalt script
 
 Manifestet er den eneste tillatte broen fra den eksisterende, manuelle CSV-køen til appserverens vurderingskø. Importen er énveis. Etter eksplisitt cutover er serverdatabasen autoritativ, og kilde-CSV-en blir skrivebeskyttet historikk.
 
-Manifestet oppretter ikke treningsdata direkte. Positive poster må først vurderes i appen og deretter promoteres eksplisitt til et datasettutkast. `PENDING` og `EXCLUDE` kan ikke promoteres.
+Manifestet oppretter ikke treningsdata direkte. Positive poster og eksplisitt bekreftede `NEGATIVE`-poster må først vurderes i appen og deretter promoteres eksplisitt til et datasettutkast. `PENDING` og `EXCLUDE` kan ikke promoteres.
 
 ## Komplett eksempel
 
@@ -26,7 +26,7 @@ Manifestet oppretter ikke treningsdata direkte. Positive poster må først vurde
       "observationBundle": "#AM0174::9e1d8af698",
       "sourceImagePath": "D:\\rorinspektor\\zapit_bilder\\images\\eksempel.jpg",
       "sourceImageSha256": "FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210",
-      "allowedDecisions": ["TKx1", "TKx2", "REx1", "EXCLUDE"],
+      "allowedDecisions": ["TKx1", "TKx2", "REx1", "NEGATIVE", "EXCLUDE"],
       "boxRule": "Marker bare selve tilkoblingspunktet.",
       "decision": "PENDING",
       "suggestedDecision": "TKx1",
@@ -61,9 +61,9 @@ Relative stier løses relativt til mappen som inneholder manifestfilen. Absolutt
 | `observationBundle` | tekst | Kan være tom; bevares uten sammenslåing av bilder |
 | `sourceImagePath` | tekst | Påkrevd; må eksistere og ligge under `imageRoot` |
 | `sourceImageSha256` | tekst | Påkrevd, korrekt og unik i manifestet |
-| `allowedDecisions` | liste | Ikke tom delmengde av `TKx1`, `TKx2`, `REx1`, `EXCLUDE` |
+| `allowedDecisions` | liste | Ikke tom delmengde av `TKx1`, `TKx2`, `REx1`, `NEGATIVE`, `EXCLUDE` |
 | `boxRule` | tekst | Bevar køens regel/instruksjon for bildet |
-| `decision` | tekst | `PENDING`, `TKx1`, `TKx2`, `REx1` eller `EXCLUDE` |
+| `decision` | tekst | `PENDING`, `TKx1`, `TKx2`, `REx1`, `NEGATIVE` eller `EXCLUDE` |
 | `suggestedDecision` | tekst | Valgfri. Brukes bare for å bevare en brukeravklart klasse når eksakt boks mangler; tom eller en tillatt, ikke-`PENDING` beslutning |
 | `annotations` | liste | Må samsvare eksakt med beslutningen |
 | `reviewerNote` | tekst | Bevar eksisterende vurderingsnotat; kan være tomt |
@@ -101,6 +101,7 @@ Beslutningsinvarianter:
 | `TKx1` | Nøyaktig én `stikkledning`-boks |
 | `TKx2` | Nøyaktig to `stikkledning`-bokser |
 | `REx1` | Nøyaktig én `retningsendring`-boks |
+| `NEGATIVE` | Ingen bokser; bildet er visuelt kontrollert og inneholder ingen treningsklasse |
 | `EXCLUDE` | Ingen bokser |
 
 Alle koordinater er normaliserte YOLO-koordinater. Boksen må ligge helt inne i bildet. Importverktøyet avviser bredde/høyde over `0.9`, areal over `0.45`, null/negative dimensjoner og bokser som går utenfor bildekanten. Dette er en teknisk minsteport; visuell semantikk må fortsatt kontrolleres av operatøren.
@@ -111,6 +112,7 @@ Semantiske regler:
 - RE dekker bare den lokaliserte overgangen, ikke hele røret eller bildet.
 - To uavhengige sidegrener er `TKx2`.
 - To åpninger som viser hovedløpets fortsettelse gjennom en retningsendring er `REx1`.
+- Et tydelig og visuelt kontrollert bilde uten TK eller RE er `NEGATIVE`; det kan promoteres som et eksplisitt hardt negativt bilde.
 - Uklart bilde er `EXCLUDE`, aldri automatisk negativt.
 - Umerket eller manglende label er aldri automatisk negativt.
 

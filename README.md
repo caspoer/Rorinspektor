@@ -134,7 +134,9 @@ som godkjent modell. Python-serveren krever at filens eksakte SHA-256,
 klassekart, taksonomi og frosne terskel samsvarer med en godkjent
 `model_contract.json`. Zapit-bilder kan først inngå etter eksplisitt visuell
 gjennomgang, standardiserte TK/RE-bokser, duplikatkontroll og inspeksjonsbasert
-frysing; umerkede eller uklare bilder blir aldri automatisk negative.
+frysing. Bare bilder som operatøren uttrykkelig godkjenner som `NEGATIVE` brukes
+som harde negativer; umerkede, ventende eller uklare bilder blir aldri automatisk
+negative.
 
 ## Sikkerhet
 

@@ -15,8 +15,9 @@ const JSON_LIMIT = 5 * 1024 * 1024
 const DEFAULT_UPLOAD_LIMIT = 8 * 1024 * 1024 * 1024
 const ROLES = new Set(['admin', 'employee', 'inspector'])
 const FILE_KINDS = new Set(['video', 'image', 'report_pdf', 'report_docx', 'dataset_image', 'model', 'other'])
-const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
+const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
 const REVIEW_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1'])
+const REVIEW_PROMOTABLE_DECISIONS = new Set([...REVIEW_POSITIVE_DECISIONS, 'NEGATIVE'])
 const MISS_CLASSIFICATIONS = new Set([
   'no_response', 'low_confidence', 'localization_error',
   'wrong_structure', 'evaluator_error', 'ground_truth_problem',
@@ -349,6 +350,7 @@ function validateReviewAnnotations(decisionValue, annotationsValue) {
   if (decision === 'TKx1' && (tk !== 1 || re !== 0)) throw new HttpError(400, 'TKx1 krever nøyaktig én TK-boks.')
   if (decision === 'TKx2' && (tk !== 2 || re !== 0)) throw new HttpError(400, 'TKx2 krever nøyaktig to TK-bokser.')
   if (decision === 'REx1' && (tk !== 0 || re !== 1)) throw new HttpError(400, 'REx1 krever nøyaktig én RE-boks.')
+  if (decision === 'NEGATIVE' && normalized.length !== 0) throw new HttpError(400, 'NEGATIVE kan ikke ha positive treningsbokser.')
   if (decision === 'EXCLUDE' && normalized.length !== 0) throw new HttpError(400, 'EXCLUDE kan ikke ha treningsbokser.')
   return { decision, annotations: normalized }
 }
@@ -1605,7 +1607,9 @@ export function createAppServer({
         if (item.queue_status !== 'active') throw new HttpError(409, 'En arkivert vurderingskø kan ikke promoteres.')
         const queue = db.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(item.review_queue_id)
         if (!queue?.cutover_at) throw new HttpError(409, 'Vurderingskøen er ikke aktivert gjennom kontrollert cutover.')
-        if (!REVIEW_POSITIVE_DECISIONS.has(item.decision)) throw new HttpError(409, 'Bare ferdig godkjente TK/RE-poster kan promoteres.')
+        if (!REVIEW_PROMOTABLE_DECISIONS.has(item.decision)) {
+          throw new HttpError(409, 'Bare ferdig godkjente TK/RE-poster og eksplisitt bekreftede NEGATIVE-poster kan promoteres.')
+        }
         const body = await readJson(req)
         const dataset = db.prepare('SELECT * FROM dataset_versions WHERE id=?').get(requireText(body.datasetVersionId, 'Datasettversjon', 160))
         if (!dataset) throw new HttpError(404, 'Datasettversjonen finnes ikke.')
@@ -1631,6 +1635,7 @@ export function createAppServer({
         if (existingDatasetItem) throw new HttpError(409, 'Review-ID-en finnes allerede i datasettutkastet uten gyldig kobling tilbake til køen.')
         const datasetItemId = randomUUID()
         const timestamp = nowIso()
+        const isNegative = item.decision === 'NEGATIVE'
         const enrichedAnnotations = annotations.map(annotation => ({
           ...annotation,
           metadata: {
@@ -1643,9 +1648,9 @@ export function createAppServer({
           db.prepare(`INSERT INTO dataset_items
             (id, dataset_version_id, image_file_id, client_entry_id, inspection_group, source_image_path,
              source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, '', ?, NULL, 0, 'approved', ?, ?)`)
+             VALUES (?, ?, ?, ?, ?, ?, '', ?, NULL, ?, 'approved', ?, ?)`)
             .run(datasetItemId, dataset.id, file.id, item.review_id, item.inspection_group, item.source_image_path,
-              item.source_image_sha256, json(enrichedAnnotations, []), timestamp)
+              item.source_image_sha256, isNegative ? 1 : 0, json(enrichedAnnotations, []), timestamp)
           db.prepare(`UPDATE review_queue_items SET promoted_dataset_item_id=?, revision=revision+1, updated_at=? WHERE id=?`)
             .run(datasetItemId, timestamp, item.id)
           db.exec('COMMIT')

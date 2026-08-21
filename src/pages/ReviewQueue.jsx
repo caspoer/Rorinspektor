@@ -9,6 +9,7 @@ const DECISIONS = {
   TKx1: { label: 'Én TK', className: 'stikkledning', count: 1, color: '#2563EB', help: 'Marker bare selve tilkoblingspunktet, ikke hele grenrøret, veggen eller skyggen.' },
   TKx2: { label: 'To TK', className: 'stikkledning', count: 2, color: '#2563EB', help: 'Marker de to selvstendige tilkoblingspunktene med én boks per sidegren.' },
   REx1: { label: 'Én RE', className: 'retningsendring', count: 1, color: '#D97706', help: 'Marker den lokaliserte overgangen i hovedløpet, ikke hele røret eller bildet.' },
+  NEGATIVE: { label: 'Ingen TK/RE', className: null, count: 0, color: T.success, help: 'Bruk bare når bildet er visuelt kontrollert og sikkert ikke inneholder TK eller RE. Bildet blir et eksplisitt hardt negativt treningseksempel.' },
   EXCLUDE: { label: 'Ekskluder', className: null, count: 0, color: T.danger, help: 'Uklart eller uten stabil TK/RE-betydning. Dette blir ikke et negativt eksempel.' },
 }
 
@@ -138,10 +139,12 @@ export default function ReviewQueue() {
     if (!current || current.promotedDatasetItemId || !selectedQueue?.cutoverAt) return
     const definition = DECISIONS[nextDecision]
     if (!definition || !current.allowedDecisions.includes(nextDecision)) return
-    if (nextDecision === 'EXCLUDE') {
-      setDecision('EXCLUDE')
+    if (nextDecision === 'EXCLUDE' || nextDecision === 'NEGATIVE') {
+      setDecision(nextDecision)
       setBoxes([])
-      setMessage('Ekskludering er valgt. Bildet blir ikke brukt som negativt treningsdata.')
+      setMessage(nextDecision === 'NEGATIVE'
+        ? 'Eksplisitt negativ er valgt. Lagre bare hvis du har kontrollert at bildet ikke inneholder TK eller RE.'
+        : 'Ekskludering er valgt. Bildet blir ikke brukt som negativt treningsdata.')
       return
     }
     setDrawerDecision(nextDecision)
@@ -149,7 +152,7 @@ export default function ReviewQueue() {
 
   const save = async () => {
     if (!current || decision === 'PENDING') {
-      setMessage('✕ Velg TK, RE eller EXCLUDE før lagring.')
+      setMessage('✕ Velg TK, RE, Ingen TK/RE eller EXCLUDE før lagring.')
       return
     }
     setSaving(true)
@@ -213,7 +216,7 @@ export default function ReviewQueue() {
   const queueReady = Boolean(selectedQueue?.cutoverAt)
   const currentDefinition = DECISIONS[decision]
   const canSave = queueReady && current && !current.promotedDatasetItemId && decision !== 'PENDING'
-    && (decision === 'EXCLUDE' || boxes.length === currentDefinition?.count)
+    && (currentDefinition?.count === 0 || boxes.length === currentDefinition?.count)
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
@@ -222,7 +225,7 @@ export default function ReviewQueue() {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 18 }}>
           <div>
             <h1 style={{ margin: '0 0 5px', fontSize: 22, color: T.textPrimary }}>TK/RE-vurderingskø</h1>
-            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: T.textMuted }}>Serveren er fasit etter kontrollert import. EXCLUDE og PENDING blir aldri negative treningsbilder.</p>
+            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: T.textMuted }}>NEGATIVE krever eksplisitt visuell bekreftelse. EXCLUDE og PENDING blir aldri negative treningsbilder.</p>
           </div>
           <button onClick={exportQueue} disabled={!queueId} style={{ padding: '9px 13px', border: `1px solid ${T.border}`, borderRadius: 9, background: T.card, color: queueId ? T.textBody : T.textMuted, fontWeight: 700, cursor: queueId ? 'pointer' : 'not-allowed' }}>
             Eksporter gjeldende status
@@ -343,7 +346,7 @@ export default function ReviewQueue() {
 
               {decision !== 'PENDING' && (
                 <div style={{ marginTop: 10, padding: '9px 10px', borderRadius: 8, background: T.input, color: T.textMuted, fontSize: 11, lineHeight: 1.45 }}>
-                  {currentDefinition?.help} {decision !== 'EXCLUDE' && <strong>{boxes.length}/{currentDefinition?.count} bokser klare.</strong>}
+                  {currentDefinition?.help} {currentDefinition?.count > 0 && <strong>{boxes.length}/{currentDefinition?.count} bokser klare.</strong>}
                 </div>
               )}
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 
-VALID_DECISIONS = {"PENDING", "TKx1", "TKx2", "REx1", "EXCLUDE"}
+VALID_DECISIONS = {"PENDING", "TKx1", "TKx2", "REx1", "NEGATIVE", "EXCLUDE"}
 FINAL_DECISIONS = VALID_DECISIONS - {"PENDING"}
 BOX_PATTERN = re.compile(
     r"^(TK|RE)@\(\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*\)$"
@@ -136,7 +136,7 @@ def validate_decision_boxes(decision: str, annotations: list[dict[str, Any]], re
         raise ManifestBuildError(f"{review_id}: TKx2 krever nøyaktig to TK-bokser")
     if decision == "REx1" and (tk_count, re_count) != (0, 1):
         raise ManifestBuildError(f"{review_id}: REx1 krever nøyaktig én RE-boks")
-    if decision in {"PENDING", "EXCLUDE"} and annotations:
+    if decision in {"PENDING", "NEGATIVE", "EXCLUDE"} and annotations:
         raise ManifestBuildError(f"{review_id}: {decision} kan ikke ha fasitbokser")
 
 
@@ -200,7 +200,7 @@ def build_manifest(csv_path: Path, image_root: Path, queue_version: str) -> dict
                 decision = "PENDING"
                 suggested_decision = source_decision
                 annotations: list[dict[str, Any]] = []
-            elif source_decision in {"PENDING", "EXCLUDE"}:
+            elif source_decision in {"PENDING", "NEGATIVE", "EXCLUDE"}:
                 decision = source_decision
                 annotations = []
                 if source_annotations:
