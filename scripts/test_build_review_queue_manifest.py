@@ -15,6 +15,8 @@ FIELDNAMES = [
     "box_rule",
     "final_decision",
     "final_boxes_yolo",
+    "box_action",
+    "source_boxes",
     "reviewer_note",
 ]
 
@@ -95,6 +97,49 @@ class BuildReviewQueueManifestTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ManifestBuildError, "TKx1 krever nøyaktig én TK-boks"):
             build_manifest(self.csv_path, self.images, "queue-v1")
+
+    def test_keep_reuses_only_tk_re_geometry_and_relabels_to_final_decision(self):
+        self.write_rows(
+            [
+                {
+                    "review_id": "ZAP-0001",
+                    "inspection_group": "#AM0001",
+                    "observation_bundle": "#AM0001::A",
+                    "source_path": self.images / "a.jpg",
+                    "allowed_final_decisions": "REx1 | EXCLUDE",
+                    "box_rule": "Marker overgangen.",
+                    "final_decision": "REx1",
+                    "final_boxes_yolo": "",
+                    "box_action": "KEEP",
+                    "source_boxes": "TK@(0.5,0.5,0.2,0.2)",
+                    "reviewer_note": "Behold geometrien, relabel til RE.",
+                },
+                {
+                    "review_id": "ZAP-0002",
+                    "inspection_group": "#AM0002",
+                    "observation_bundle": "#AM0002::B",
+                    "source_path": self.images / "b.jpg",
+                    "allowed_final_decisions": "TKx1 | EXCLUDE",
+                    "box_rule": "Marker tilkoblingspunktet.",
+                    "final_decision": "TKx1",
+                    "final_boxes_yolo": "",
+                    "box_action": "KEEP",
+                    "source_boxes": "false_positive@(0.7,0.7,0.1,0.1); TK@(0.3,0.4,0.2,0.3)",
+                    "reviewer_note": "Behold bare TK-boksen.",
+                },
+            ]
+        )
+
+        manifest = build_manifest(self.csv_path, self.images, "queue-v1")
+
+        self.assertEqual(manifest["items"][0]["decision"], "REx1")
+        self.assertEqual(manifest["items"][0]["annotations"], [
+            {"className": "retningsendring", "bbox": {"cx": 0.5, "cy": 0.5, "w": 0.2, "h": 0.2}}
+        ])
+        self.assertEqual(manifest["items"][1]["decision"], "TKx1")
+        self.assertEqual(manifest["items"][1]["annotations"], [
+            {"className": "stikkledning", "bbox": {"cx": 0.3, "cy": 0.4, "w": 0.2, "h": 0.3}}
+        ])
 
 
 if __name__ == "__main__":

@@ -20,6 +20,9 @@ FINAL_DECISIONS = VALID_DECISIONS - {"PENDING"}
 BOX_PATTERN = re.compile(
     r"^(TK|RE)@\(\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*\)$"
 )
+SOURCE_BOX_PATTERN = re.compile(
+    r"^([A-Za-z_][A-Za-z0-9_]*)@\(\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)\s*\)$"
+)
 REQUIRED_COLUMNS = {
     "review_id",
     "inspection_group",
@@ -29,6 +32,8 @@ REQUIRED_COLUMNS = {
     "box_rule",
     "final_decision",
     "final_boxes_yolo",
+    "box_action",
+    "source_boxes",
     "reviewer_note",
 }
 
@@ -101,6 +106,27 @@ def parse_annotations(value: str, review_id: str) -> list[dict[str, Any]]:
     return annotations
 
 
+def annotations_from_kept_source_boxes(value: str, decision: str, review_id: str) -> list[dict[str, Any]]:
+    raw_boxes = [raw_box.strip() for raw_box in value.split(";") if raw_box.strip()]
+    reusable_boxes: list[dict[str, float]] = []
+    for index, raw_box in enumerate(raw_boxes, start=1):
+        match = SOURCE_BOX_PATTERN.fullmatch(raw_box)
+        if not match:
+            raise ManifestBuildError(f"{review_id}: kan ikke tolke kildeboks {index}: {raw_box!r}")
+        source_class, *values = match.groups()
+        if source_class in {"TK", "RE"}:
+            reusable_boxes.append(normalize_bbox(tuple(values), review_id, index))
+
+    expected_count = 2 if decision == "TKx2" else 1
+    if len(reusable_boxes) != expected_count:
+        raise ManifestBuildError(
+            f"{review_id}: KEEP for {decision} krever {expected_count} gjenbrukbar TK/RE-kildeboks, "
+            f"fant {len(reusable_boxes)}"
+        )
+    target_class = "retningsendring" if decision == "REx1" else "stikkledning"
+    return [{"className": target_class, "bbox": bbox} for bbox in reusable_boxes]
+
+
 def validate_decision_boxes(decision: str, annotations: list[dict[str, Any]], review_id: str) -> None:
     tk_count = sum(item["className"] == "stikkledning" for item in annotations)
     re_count = sum(item["className"] == "retningsendring" for item in annotations)
@@ -162,9 +188,15 @@ def build_manifest(csv_path: Path, image_root: Path, queue_version: str) -> dict
             if source_decision not in VALID_DECISIONS:
                 raise ManifestBuildError(f"{review_id}: ugyldig final_decision {source_decision!r}")
             source_annotations = parse_annotations(row.get("final_boxes_yolo") or "", review_id)
+            box_action = (row.get("box_action") or "").strip().upper()
 
             suggested_decision = ""
-            if source_decision in {"TKx1", "TKx2", "REx1"} and not source_annotations:
+            if source_decision in {"TKx1", "TKx2", "REx1"} and not source_annotations and box_action == "KEEP":
+                decision = source_decision
+                annotations = annotations_from_kept_source_boxes(
+                    row.get("source_boxes") or "", source_decision, review_id
+                )
+            elif source_decision in {"TKx1", "TKx2", "REx1"} and not source_annotations:
                 decision = "PENDING"
                 suggested_decision = source_decision
                 annotations: list[dict[str, Any]] = []
