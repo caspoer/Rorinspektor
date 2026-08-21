@@ -77,14 +77,18 @@ før køen opprettes, og en ny backup rett før kontrollert cutover. Begge
 registreres med SHA-256 og størrelse. Cutover blokkeres dersom backupen fra før
 importen mangler eller ikke består integritetskontrollen.
 
-Datasett-API-et bruker versjonerte taksonomier. `GET /api/dataset-taxonomies`
-viser klassekart, frysekrav og om treningspipelinen støtter hver versjon:
+Datasett-API-et bruker versjonerte taksonomier fra den autoritative filen
+`server/dataset_taxonomies.json`. Node-serveren og Python-treningen leser den
+samme filen. `GET /api/dataset-taxonomies` viser klassekart, evalueringsnøkler,
+frysekrav og om treningspipelinen støtter hver versjon:
 
 - `fp-tk-re-v1` er dagens aktive og trenbare TK/RE-kontrakt.
 - `pipe-findings-v2-draft` gjør datasettlagring og kontrollport klar for TK, RE,
-  rørbrudd (`rorbrudd`) og forskjøvet skjøt (`skjot_forsk`). Den er bevisst
-  markert som ikke trenbar før Python-pipelinen, evalueringen og brukerflaten
-  støtter det samme klassekartet ende til ende.
+  rørbrudd (`rorbrudd`) og forskjøvet skjøt (`skjot_forsk`). Python-byggeren,
+  treningskontrakten, modellevalueringen og klienteksporten bruker samme
+  klasse-ID-er. `draft` betyr at taksonomien fortsatt kan utvides i en ny
+  versjon; den skal ikke brukes til slutt-trening før et faktisk datasett
+  tilfredsstiller fryseporten.
 
 Fryseporten beregner klassefordelingen fra valgt taksonomi, krever minst 20
 bokser per klasse, maksimalt 3:1 klasseubalanse, minst 20 eksplisitt bekreftede

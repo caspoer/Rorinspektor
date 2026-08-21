@@ -395,7 +395,8 @@ function datasetItemToTrainingEntries(item) {
 }
 
 function eligibleForPrototype(entry) {
-  return ['normal', 'stikkledning', 'retningsendring'].includes(entry.observation_type)
+  const positiveClasses = new Set(Object.values(activeDatasetVersion?.classMap || {}))
+  return (entry.observation_type === 'normal' || positiveClasses.has(entry.observation_type))
     && Boolean(entry.image_url)
     && Boolean(entry.group_id || entry.inspection_group || entry.source_file)
 }

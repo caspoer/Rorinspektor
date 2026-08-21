@@ -15,11 +15,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from dataset_preparation import (
-    TRAINING_CLASSES,
-    TRAINING_TAXONOMY_VERSION,
-    prepare_tk_re_dataset,
+    prepare_detection_dataset,
+    training_taxonomy,
     validate_frozen_manifest,
 )
+from training_contract import TrainingContractError, validate_training_provenance
 
 app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
 
@@ -120,6 +120,8 @@ _training_state = {
     "dataset_summary": None,
     "dataset_version_id": None,
     "dataset_fingerprint": None,
+    "taxonomy_version": None,
+    "class_map": None,
     "run_id": None,
     "artifact_dir": None,
     "best_epoch": None,
@@ -368,8 +370,8 @@ def analyze(req: AnalyzeRequest):
 
 
 def _prepare_dataset(entries, root: Path):
-    """Compatibility wrapper for the strict two-class app dataset builder."""
-    return prepare_tk_re_dataset(entries, root)
+    """Compatibility wrapper for the default versioned app dataset builder."""
+    return prepare_detection_dataset(entries, root)
 
 
 def _write_training_metadata(path: Path, metadata: dict):
@@ -422,6 +424,7 @@ def _run_training(
     minimum_confirmed_negatives: int,
     dataset_version_id: str,
     dataset_fingerprint: str,
+    taxonomy_version: str,
     split_manifest: dict,
 ):
     global _training_state
@@ -436,13 +439,13 @@ def _run_training(
     root = SERVER_DIR / "training_runs" / run_id
     metadata_path = root / "training_metadata.json"
     metadata = {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "preparing",
         "run_id": run_id,
         "dataset": {
             "version_id": dataset_version_id,
             "fingerprint": dataset_fingerprint,
-            "taxonomy_version": TRAINING_TAXONOMY_VERSION,
+            "taxonomy_version": taxonomy_version,
             "split_seed": split_seed,
             "split_manifest": split_manifest,
         },
@@ -455,7 +458,7 @@ def _run_training(
             "minimum_class_boxes": minimum_class_boxes,
             "maximum_class_ratio": maximum_class_ratio,
             "minimum_confirmed_negatives": minimum_confirmed_negatives,
-            "class_map": {index: name for index, name in enumerate(TRAINING_CLASSES)},
+            "class_map": split_manifest["classMap"],
         },
         "started_at_unix": time.time(),
         "validation_threshold": None,
@@ -466,18 +469,21 @@ def _run_training(
             "started_at": time.time(), "finished_at": None, "error": None,
             "dataset_summary": None, "dataset_version_id": dataset_version_id,
             "dataset_fingerprint": dataset_fingerprint, "run_id": run_id,
+            "taxonomy_version": taxonomy_version,
+            "class_map": split_manifest["classMap"],
             "artifact_dir": str(root), "best_epoch": None,
             "validation_threshold": None,
         })
         _write_training_metadata(metadata_path, metadata)
 
-        summary = prepare_tk_re_dataset(
+        summary = prepare_detection_dataset(
             entries,
             root,
+            taxonomy_version=taxonomy_version,
             seed=split_seed,
-            minimum_class_boxes=max(20, minimum_class_boxes),
+            minimum_class_boxes=minimum_class_boxes,
             maximum_class_ratio=maximum_class_ratio,
-            minimum_confirmed_negatives=max(20, minimum_confirmed_negatives),
+            minimum_confirmed_negatives=minimum_confirmed_negatives,
         )
         validate_frozen_manifest(summary, split_manifest, split_seed)
         _training_state["samples"] = summary["unique_images"]
@@ -565,6 +571,7 @@ def train(req: TrainRequest, background_tasks: BackgroundTasks):
         req.minimum_confirmed_negatives,
         dataset_version_id,
         fingerprint,
+        req.taxonomy_version,
         req.split_manifest,
     )
 
@@ -574,39 +581,19 @@ def train(req: TrainRequest, background_tasks: BackgroundTasks):
         "epochs": epochs,
         "seed": req.seed,
         "split_seed": req.split_seed,
-        "classes": list(TRAINING_CLASSES),
-        "minimum_class_boxes": max(20, req.minimum_class_boxes),
-        "minimum_confirmed_negatives": max(20, req.minimum_confirmed_negatives),
+        "classes": list(training_taxonomy(req.taxonomy_version)["classMap"].values()),
+        "minimum_class_boxes": req.minimum_class_boxes,
+        "minimum_confirmed_negatives": req.minimum_confirmed_negatives,
         "dataset_version_id": dataset_version_id,
         "dataset_fingerprint": fingerprint,
     }
 
 
 def _validate_training_provenance(req: TrainRequest) -> tuple[str, str]:
-    dataset_version_id = req.dataset_version_id.strip()
-    fingerprint = req.dataset_fingerprint.strip().upper()
-    fingerprint_hex = fingerprint.removeprefix("SHA256:")
-    if req.dataset_status != "frozen":
-        raise HTTPException(status_code=409, detail="Datasettversjonen er ikke fryst.")
-    if not dataset_version_id:
-        raise HTTPException(status_code=400, detail="Datasettversjon-ID mangler.")
-    if not fingerprint.startswith("SHA256:") or len(fingerprint_hex) != 64 or any(
-        character not in "0123456789ABCDEF" for character in fingerprint_hex
-    ):
-        raise HTTPException(status_code=400, detail="Datasettets SHA-256-fingeravtrykk er ugyldig.")
-    if req.taxonomy_version != TRAINING_TAXONOMY_VERSION:
-        raise HTTPException(status_code=409, detail="Treningsserveren støtter ikke datasettets taksonomiversjon.")
-    if req.split_manifest.get("taxonomyVersion") != req.taxonomy_version:
-        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik taksonomiversjon.")
-    if req.split_manifest.get("trainingSeed") != req.seed:
-        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik treningsseed.")
-    if req.split_manifest.get("splitSeed") != req.split_seed:
-        raise HTTPException(status_code=409, detail="Splitmanifestet og treningskallet har ulik split-seed.")
-    class_map = req.split_manifest.get("classMap") or {}
-    ordered_classes = [class_map.get(str(index), class_map.get(index)) for index in range(len(TRAINING_CLASSES))]
-    if ordered_classes != list(TRAINING_CLASSES):
-        raise HTTPException(status_code=409, detail="Splitmanifestets klassekart støttes ikke av TK/RE-treningen.")
-    return dataset_version_id, fingerprint
+    try:
+        return validate_training_provenance(req)
+    except TrainingContractError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @app.get("/training-status")

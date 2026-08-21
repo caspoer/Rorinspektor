@@ -1,4 +1,4 @@
-"""Safe preparation of the app's reviewed TK/RE dataset for Ultralytics.
+"""Safe preparation of the app's reviewed detection dataset for Ultralytics.
 
 The app stores one record per annotation.  This module deliberately treats an
 image as the unit of export: repeated records for the same image are merged
@@ -22,8 +22,15 @@ from typing import Any, Iterable
 from PIL import Image
 
 
-TRAINING_CLASSES = ("stikkledning", "retningsendring")
+TAXONOMY_CONFIG_PATH = Path(__file__).resolve().parent / "dataset_taxonomies.json"
+with TAXONOMY_CONFIG_PATH.open(encoding="utf-8") as taxonomy_config_file:
+    TAXONOMY_CONFIG = json.load(taxonomy_config_file)
+if TAXONOMY_CONFIG.get("schemaVersion") != 1 or not isinstance(TAXONOMY_CONFIG.get("taxonomies"), dict):
+    raise RuntimeError("server/dataset_taxonomies.json har ukjent eller ugyldig skjema")
+
+TRAINING_TAXONOMIES = TAXONOMY_CONFIG["taxonomies"]
 TRAINING_TAXONOMY_VERSION = "fp-tk-re-v1"
+TRAINING_CLASSES = tuple(TRAINING_TAXONOMIES[TRAINING_TAXONOMY_VERSION]["classMap"].values())
 TRAINING_CLASS_TO_ID = {name: index for index, name in enumerate(TRAINING_CLASSES)}
 SPLITS = ("train", "val", "test")
 MIN_BOX_PIXELS = 4.0
@@ -33,6 +40,33 @@ MAX_BOX_SIDE = 0.90
 
 class DatasetPreparationError(ValueError):
     """Raised when reviewed data cannot safely form a training dataset."""
+
+
+def training_taxonomy(version: str) -> dict[str, Any]:
+    """Return and validate one shared, versioned training taxonomy."""
+    taxonomy = TRAINING_TAXONOMIES.get(version)
+    if not isinstance(taxonomy, dict):
+        raise DatasetPreparationError(f"ukjent taksonomiversjon: {version}")
+    if taxonomy.get("trainingSupported") is not True:
+        raise DatasetPreparationError(f"taksonomiversjonen er ikke aktivert for trening: {version}")
+    class_map = taxonomy.get("classMap")
+    if not isinstance(class_map, dict) or not class_map:
+        raise DatasetPreparationError(f"taksonomiversjonen mangler klassekart: {version}")
+    expected_keys = [str(index) for index in range(len(class_map))]
+    if list(class_map) != expected_keys or len(set(class_map.values())) != len(class_map):
+        raise DatasetPreparationError(f"taksonomiversjonen har et ugyldig klassekart: {version}")
+    evaluation_keys = taxonomy.get("evaluationKeyByClass")
+    if (
+        not isinstance(evaluation_keys, dict)
+        or set(evaluation_keys) != set(class_map.values())
+        or any(not isinstance(value, str) or not value.strip() for value in evaluation_keys.values())
+        or len(set(evaluation_keys.values())) != len(evaluation_keys)
+    ):
+        raise DatasetPreparationError(f"taksonomiversjonen har ugyldige evalueringsnøkler: {version}")
+    policy = taxonomy.get("freezePolicy")
+    if not isinstance(policy, dict):
+        raise DatasetPreparationError(f"taksonomiversjonen mangler frysepolicy: {version}")
+    return taxonomy
 
 
 @dataclass(frozen=True)
@@ -84,7 +118,7 @@ def _group(entry: Any) -> str:
 def _normalise_bbox(entry: Any, image: Image.Image) -> tuple[float, float, float, float]:
     bbox = _value(entry, "bbox")
     if bbox is None:
-        raise DatasetPreparationError("positivt TK/RE-bilde mangler eksplisitt boks")
+        raise DatasetPreparationError("positivt bilde mangler eksplisitt boks")
 
     values = tuple(float(_value(bbox, field)) for field in ("cx", "cy", "w", "h"))
     if not all(math.isfinite(value) for value in values):
@@ -113,14 +147,14 @@ def split_for_group(group: str, seed: int) -> str:
     return "test"
 
 
-def _build_records(entries: Iterable[Any]) -> tuple[list[ImageRecord], Counter, Counter]:
+def _build_records(entries: Iterable[Any], training_classes: tuple[str, ...]) -> tuple[list[ImageRecord], Counter, Counter]:
     records: dict[str, ImageRecord] = {}
     skipped = Counter()
     unsupported = Counter()
 
     for index, entry in enumerate(entries):
         class_name = str(_value(entry, "observation_type", "") or "").strip()
-        if class_name not in (*TRAINING_CLASSES, "normal"):
+        if class_name not in (*training_classes, "normal"):
             if class_name:
                 unsupported[class_name] += 1
             continue
@@ -148,12 +182,12 @@ def _build_records(entries: Iterable[Any]) -> tuple[list[ImageRecord], Counter, 
                         records.pop(digest, None)
                     continue
                 if record.annotations:
-                    raise DatasetPreparationError("samme bilde er både normal og TK/RE")
+                    raise DatasetPreparationError("samme bilde er både normal og positivt funn")
                 record.is_confirmed_negative = True
                 continue
 
             if record.is_confirmed_negative:
-                raise DatasetPreparationError("samme bilde er både normal og TK/RE")
+                raise DatasetPreparationError("samme bilde er både normal og positivt funn")
             annotation = Annotation(class_name, _normalise_bbox(entry, image))
             if annotation not in record.annotations:
                 record.annotations.append(annotation)
@@ -165,14 +199,14 @@ def _build_records(entries: Iterable[Any]) -> tuple[list[ImageRecord], Counter, 
 
 def _validate_distribution(
     records: list[ImageRecord], minimum_class_boxes: int, maximum_class_ratio: float,
-    minimum_confirmed_negatives: int, seed: int,
+    minimum_confirmed_negatives: int, seed: int, training_classes: tuple[str, ...],
 ) -> tuple[Counter, dict[str, list[ImageRecord]]]:
     class_counts = Counter(
         annotation.class_name for record in records for annotation in record.annotations
     )
     missing = {
         name: class_counts[name]
-        for name in TRAINING_CLASSES
+        for name in training_classes
         if class_counts[name] < minimum_class_boxes
     }
     if missing:
@@ -181,8 +215,8 @@ def _validate_distribution(
             f"for få verifiserte bokser (minimum {minimum_class_boxes} per klasse): {detail}"
         )
 
-    smallest = min(class_counts[name] for name in TRAINING_CLASSES)
-    largest = max(class_counts[name] for name in TRAINING_CLASSES)
+    smallest = min(class_counts[name] for name in training_classes)
+    largest = max(class_counts[name] for name in training_classes)
     if largest / smallest > maximum_class_ratio:
         raise DatasetPreparationError(
             f"klasseubalansen er {largest / smallest:.2f}:1; maksimum er {maximum_class_ratio:.2f}:1"
@@ -209,7 +243,7 @@ def _validate_distribution(
             for record in by_split[split]
             for annotation in record.annotations
         }
-        missing_classes = set(TRAINING_CLASSES) - split_classes
+        missing_classes = set(training_classes) - split_classes
         if missing_classes:
             raise DatasetPreparationError(
                 f"{split} mangler klassen(e) {', '.join(sorted(missing_classes))}; "
@@ -235,27 +269,45 @@ def _validate_distribution(
     return class_counts, by_split
 
 
-def prepare_tk_re_dataset(
+def prepare_detection_dataset(
     entries: Iterable[Any],
     root: Path,
     *,
+    taxonomy_version: str = TRAINING_TAXONOMY_VERSION,
     seed: int = 20260820,
-    minimum_class_boxes: int = 20,
-    maximum_class_ratio: float = 3.0,
-    minimum_confirmed_negatives: int = 20,
+    minimum_class_boxes: int | None = None,
+    maximum_class_ratio: float | None = None,
+    minimum_confirmed_negatives: int | None = None,
 ) -> dict[str, Any]:
-    """Validate, merge, split, and write a clean two-class YOLO dataset."""
-    if minimum_class_boxes < 20:
-        raise DatasetPreparationError("minimum_class_boxes kan ikke være lavere enn 20")
-    if maximum_class_ratio < 1:
-        raise DatasetPreparationError("maximum_class_ratio må være minst 1")
-    if minimum_confirmed_negatives < 20:
-        raise DatasetPreparationError("minimum_confirmed_negatives kan ikke være lavere enn 20")
+    """Validate, merge, split, and write a clean versioned YOLO dataset."""
+    taxonomy = training_taxonomy(taxonomy_version)
+    training_classes = tuple(taxonomy["classMap"].values())
+    class_to_id = {name: index for index, name in enumerate(training_classes)}
+    freeze_policy = taxonomy["freezePolicy"]
+    policy_minimum_boxes = int(freeze_policy["minBoxesPerClass"])
+    policy_maximum_ratio = float(freeze_policy["maxClassRatio"])
+    policy_minimum_negatives = int(freeze_policy["minConfirmedNegatives"])
+    minimum_class_boxes = policy_minimum_boxes if minimum_class_boxes is None else minimum_class_boxes
+    maximum_class_ratio = policy_maximum_ratio if maximum_class_ratio is None else maximum_class_ratio
+    minimum_confirmed_negatives = policy_minimum_negatives if minimum_confirmed_negatives is None else minimum_confirmed_negatives
 
-    records, skipped, unsupported = _build_records(entries)
+    if minimum_class_boxes < policy_minimum_boxes:
+        raise DatasetPreparationError(
+            f"minimum_class_boxes kan ikke være lavere enn taksonomiens frysekrav ({policy_minimum_boxes})"
+        )
+    if maximum_class_ratio < 1 or maximum_class_ratio > policy_maximum_ratio:
+        raise DatasetPreparationError(
+            f"maximum_class_ratio må være mellom 1 og taksonomiens frysekrav ({policy_maximum_ratio:g})"
+        )
+    if minimum_confirmed_negatives < policy_minimum_negatives:
+        raise DatasetPreparationError(
+            f"minimum_confirmed_negatives kan ikke være lavere enn taksonomiens frysekrav ({policy_minimum_negatives})"
+        )
+
+    records, skipped, unsupported = _build_records(entries, training_classes)
     class_counts, by_split = _validate_distribution(
         records, minimum_class_boxes, maximum_class_ratio,
-        minimum_confirmed_negatives, seed,
+        minimum_confirmed_negatives, seed, training_classes,
     )
 
     for split in SPLITS:
@@ -275,7 +327,7 @@ def prepare_tk_re_dataset(
             label_path = root / "labels" / split / f"{stem}.txt"
             record.image.save(image_path, "JPEG", quality=95)
             label_lines = [
-                f"{TRAINING_CLASS_TO_ID[annotation.class_name]} "
+                f"{class_to_id[annotation.class_name]} "
                 + " ".join(f"{value:.6f}" for value in annotation.box)
                 for annotation in record.annotations
             ]
@@ -300,7 +352,7 @@ def prepare_tk_re_dataset(
             "confirmed_negatives": negatives,
             "classes": {
                 name: split_class_counts[name]
-                for name in TRAINING_CLASSES
+                for name in training_classes
             },
         }
 
@@ -310,7 +362,7 @@ def prepare_tk_re_dataset(
         "val: images/val\n"
         "test: images/test\n"
         "names:\n"
-        + "".join(f"  {index}: {name}\n" for index, name in enumerate(TRAINING_CLASSES)),
+        + "".join(f"  {index}: {name}\n" for index, name in enumerate(training_classes)),
         encoding="utf-8",
     )
     with (root / "split_manifest.csv").open("w", newline="", encoding="utf-8") as handle:
@@ -319,10 +371,13 @@ def prepare_tk_re_dataset(
         writer.writerows(manifest_rows)
 
     summary = {
-        "taxonomy_version": TRAINING_TAXONOMY_VERSION,
+        "taxonomy_version": taxonomy_version,
         "split_seed": seed,
         "split_policy": "sha256(seed:inspection_group) 70/15/15",
-        "classes": list(TRAINING_CLASSES),
+        "classes": list(training_classes),
+        "class_map": {str(index): name for index, name in enumerate(training_classes)},
+        "evaluation_key_by_class": taxonomy["evaluationKeyByClass"],
+        "freeze_policy": freeze_policy,
         "class_counts": dict(sorted(class_counts.items())),
         "confirmed_negatives": sum(record.is_confirmed_negative for record in records),
         "unique_images": len(records),
@@ -341,21 +396,47 @@ def prepare_tk_re_dataset(
     return summary
 
 
+def prepare_tk_re_dataset(
+    entries: Iterable[Any],
+    root: Path,
+    *,
+    seed: int = 20260820,
+    minimum_class_boxes: int = 20,
+    maximum_class_ratio: float = 3.0,
+    minimum_confirmed_negatives: int = 20,
+) -> dict[str, Any]:
+    """Backward-compatible wrapper for the original fp-tk-re-v1 pipeline."""
+    return prepare_detection_dataset(
+        entries,
+        root,
+        taxonomy_version=TRAINING_TAXONOMY_VERSION,
+        seed=seed,
+        minimum_class_boxes=minimum_class_boxes,
+        maximum_class_ratio=maximum_class_ratio,
+        minimum_confirmed_negatives=minimum_confirmed_negatives,
+    )
+
+
 def validate_frozen_manifest(summary: dict[str, Any], manifest: dict[str, Any], seed: int) -> None:
     """Prove that a Node-frozen manifest describes the Python-built dataset."""
     if not isinstance(manifest, dict):
         raise DatasetPreparationError("fryst splitmanifest mangler")
+    taxonomy_version = str(summary.get("taxonomy_version") or "")
+    taxonomy = training_taxonomy(taxonomy_version)
+    training_classes = tuple(taxonomy["classMap"].values())
     if manifest.get("splitSeed") != seed:
         raise DatasetPreparationError("splitmanifestets split-seed samsvarer ikke med datasettbyggingen")
-    if manifest.get("taxonomyVersion") != TRAINING_TAXONOMY_VERSION:
-        raise DatasetPreparationError("splitmanifestets taksonomiversjon støttes ikke av TK/RE-treningen")
-    if summary.get("taxonomy_version") != TRAINING_TAXONOMY_VERSION:
-        raise DatasetPreparationError("det eksporterte datasettet har feil taksonomiversjon")
+    if manifest.get("taxonomyVersion") != taxonomy_version:
+        raise DatasetPreparationError("splitmanifestet og det eksporterte datasettet har ulik taksonomiversjon")
 
     class_map = manifest.get("classMap") or {}
-    ordered_classes = [class_map.get(str(index), class_map.get(index)) for index in range(len(TRAINING_CLASSES))]
-    if ordered_classes != list(TRAINING_CLASSES):
-        raise DatasetPreparationError("splitmanifestets klassekart er ikke TK/RE-kartet som treningen krever")
+    ordered_classes = [class_map.get(str(index), class_map.get(index)) for index in range(len(training_classes))]
+    if ordered_classes != list(training_classes) or len(class_map) != len(training_classes):
+        raise DatasetPreparationError("splitmanifestets klassekart samsvarer ikke med den versjonerte treningstaksonomien")
+    if manifest.get("evaluationKeyByClass") != taxonomy.get("evaluationKeyByClass"):
+        raise DatasetPreparationError("splitmanifestets evalueringsnøkler samsvarer ikke med den versjonerte taksonomien")
+    if manifest.get("freezePolicy") != taxonomy.get("freezePolicy"):
+        raise DatasetPreparationError("splitmanifestets frysepolicy samsvarer ikke med den versjonerte taksonomien")
     if manifest.get("classCounts") != summary.get("class_counts"):
         raise DatasetPreparationError("splitmanifestets klassetall samsvarer ikke med eksporterte bokser")
     if manifest.get("confirmedNegatives") != summary.get("confirmed_negatives"):

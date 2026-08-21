@@ -64,6 +64,21 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 | `GET /training-status` | Live status (phase, epoch, errors) |
 | `GET /docs` | Swagger UI |
 
+## Versjonert treningskontrakt
+
+`dataset_taxonomies.json` er felles kontrakt med Node-appserveren. Den låser
+YOLO-ID, klassenavn, evalueringsnøkler og frysekrav per taksonomiversjon.
+Treningsserveren avviser et kall dersom klassekart, seed, frysepolicy eller
+taksonomiversjon avviker fra det fryste manifestet.
+
+Støttede kontrakter:
+
+- `fp-tk-re-v1`: TK og RE.
+- `pipe-findings-v2-draft`: TK, RE, RB (`rorbrudd`) og FS (`skjot_forsk`).
+
+V2-koden er treningsklar, men navnet `draft` er bevisst: ingen slutt-trening
+skal kjøres før det konkrete fireklassedatasettet passerer hele fryseporten.
+
 ## Sikkerhet
 
 Serveren har ingen autentisering — alle med URL-en kan kalle `/analyze` og

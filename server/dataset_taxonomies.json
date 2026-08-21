@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "taxonomies": {
+    "fp-tk-re-v1": {
+      "label": "FP – intern TK/RE",
+      "status": "active",
+      "trainingSupported": true,
+      "classMap": {
+        "0": "stikkledning",
+        "1": "retningsendring"
+      },
+      "evaluationKeyByClass": {
+        "stikkledning": "TK",
+        "retningsendring": "RE"
+      },
+      "freezePolicy": {
+        "minBoxesPerClass": 20,
+        "maxClassRatio": 3,
+        "minConfirmedNegatives": 20,
+        "requireEveryClassInEverySplit": true,
+        "requireNegativesInEverySplit": true
+      }
+    },
+    "pipe-findings-v2-draft": {
+      "label": "Rørfunn – TK/RE/RB/FS (utkast)",
+      "status": "draft",
+      "trainingSupported": true,
+      "classMap": {
+        "0": "stikkledning",
+        "1": "retningsendring",
+        "2": "rorbrudd",
+        "3": "skjot_forsk"
+      },
+      "evaluationKeyByClass": {
+        "stikkledning": "TK",
+        "retningsendring": "RE",
+        "rorbrudd": "RB",
+        "skjot_forsk": "FS"
+      },
+      "freezePolicy": {
+        "minBoxesPerClass": 20,
+        "maxClassRatio": 3,
+        "minConfirmedNegatives": 20,
+        "requireEveryClassInEverySplit": true,
+        "requireNegativesInEverySplit": true
+      }
+    }
+  }
+}

@@ -6,9 +6,23 @@ function getServerUrl() {
 }
 
 const BATCH_SIZE = 10
-const FP_TRAINING_CLASSES = ['stikkledning', 'retningsendring']
-const MINIMUM_BOXES_PER_CLASS = 20
-const MAXIMUM_CLASS_RATIO = 3
+
+function orderedTrainingClasses(classMap) {
+  if (!classMap || typeof classMap !== 'object' || Array.isArray(classMap)) {
+    throw new Error('Den fryste datasettversjonen mangler et versjonert klassekart.')
+  }
+  const entries = Object.entries(classMap).sort(([left], [right]) => Number(left) - Number(right))
+  const classes = entries.map(([key, className], index) => {
+    if (Number(key) !== index || typeof className !== 'string' || !className.trim()) {
+      throw new Error('Datasettets klassekart må ha sammenhengende YOLO-ID-er fra 0.')
+    }
+    return className
+  })
+  if (!classes.length || new Set(classes).size !== classes.length) {
+    throw new Error('Datasettets klassekart er tomt eller inneholder duplikater.')
+  }
+  return classes
+}
 
 async function toDataImageUrl(imageUrl) {
   if (imageUrl?.startsWith('data:image')) return imageUrl
@@ -95,39 +109,46 @@ export async function startTraining(datasetEntries, epochs = 50, datasetVersion 
   const trainingSeed = Number(datasetVersion.trainingSeed)
   if (!Number.isSafeInteger(splitSeed)) throw new Error('Den fryste datasettversjonen mangler gyldig split-seed.')
   if (!Number.isSafeInteger(trainingSeed)) throw new Error('Den fryste datasettversjonen mangler gyldig treningsseed.')
-  if (datasetVersion.taxonomyVersion !== 'fp-tk-re-v1') {
-    throw new Error(`Treningsserveren støtter ikke taksonomien ${datasetVersion.taxonomyVersion || '(mangler)'}.`)
+  const trainingClasses = orderedTrainingClasses(datasetVersion.classMap)
+  const freezePolicy = datasetVersion.splitManifest?.freezePolicy
+  const minimumBoxesPerClass = Number(freezePolicy?.minBoxesPerClass)
+  const maximumClassRatio = Number(freezePolicy?.maxClassRatio)
+  const minimumConfirmedNegatives = Number(freezePolicy?.minConfirmedNegatives)
+  if (!Number.isSafeInteger(minimumBoxesPerClass) || minimumBoxesPerClass < 1
+    || !Number.isFinite(maximumClassRatio) || maximumClassRatio < 1
+    || !Number.isSafeInteger(minimumConfirmedNegatives) || minimumConfirmedNegatives < 1) {
+    throw new Error('Den fryste datasettversjonen mangler gyldig frysepolicy.')
   }
 
-  const fpEntries = datasetEntries.filter(e => FP_TRAINING_CLASSES.includes(e.observation_type))
-  const invalidPositives = fpEntries.filter(e =>
+  const positiveEntries = datasetEntries.filter(e => trainingClasses.includes(e.observation_type))
+  const invalidPositives = positiveEntries.filter(e =>
     !e.verified || !e.bbox || !(e.group_id || e.inspection_group || e.source_file)
   )
   if (invalidPositives.length > 0) {
     throw new Error(
-      `${invalidPositives.length} TK/RE-oppføringer mangler verifisering, eksplisitt boks eller inspeksjonsgruppe. ` +
+      `${invalidPositives.length} positive oppføringer mangler verifisering, eksplisitt boks eller inspeksjonsgruppe. ` +
       'Rett disse før trening; serveren lager ikke reservebokser.'
     )
   }
 
-  const classCounts = Object.fromEntries(FP_TRAINING_CLASSES.map(className => [
+  const classCounts = Object.fromEntries(trainingClasses.map(className => [
     className,
-    fpEntries.filter(entry => entry.observation_type === className).length,
+    positiveEntries.filter(entry => entry.observation_type === className).length,
   ]))
-  const tooSmall = Object.entries(classCounts).filter(([, count]) => count < MINIMUM_BOXES_PER_CLASS)
+  const tooSmall = Object.entries(classCounts).filter(([, count]) => count < minimumBoxesPerClass)
   if (tooSmall.length > 0) {
-    const details = tooSmall.map(([name, count]) => `${name}: ${count}/${MINIMUM_BOXES_PER_CLASS}`).join(', ')
+    const details = tooSmall.map(([name, count]) => `${name}: ${count}/${minimumBoxesPerClass}`).join(', ')
     throw new Error(`Datasettet er ikke treningsklart. For få verifiserte bokser — ${details}.`)
   }
   const ratio = Math.max(...Object.values(classCounts)) / Math.min(...Object.values(classCounts))
-  if (ratio > MAXIMUM_CLASS_RATIO) {
-    throw new Error(`TK/RE-balansen er ${ratio.toFixed(2)}:1; maksimum er ${MAXIMUM_CLASS_RATIO}:1.`)
+  if (ratio > maximumClassRatio) {
+    throw new Error(`Klassebalansen er ${ratio.toFixed(2)}:1; maksimum er ${maximumClassRatio}:1.`)
   }
 
   const selectedEntries = datasetEntries
     .filter(e => {
       if (!e.image_url || !e.verified) return false
-      if (FP_TRAINING_CLASSES.includes(e.observation_type)) return Boolean(e.bbox)
+      if (trainingClasses.includes(e.observation_type)) return Boolean(e.bbox)
       return e.observation_type === 'normal' && e.negative_confirmed === true
     })
   const entries = await Promise.all(selectedEntries.map(async e => ({
@@ -152,9 +173,9 @@ export async function startTraining(datasetEntries, epochs = 50, datasetVersion 
       epochs,
       seed: trainingSeed,
       split_seed: splitSeed,
-      minimum_class_boxes: MINIMUM_BOXES_PER_CLASS,
-      maximum_class_ratio: MAXIMUM_CLASS_RATIO,
-      minimum_confirmed_negatives: 20,
+      minimum_class_boxes: minimumBoxesPerClass,
+      maximum_class_ratio: maximumClassRatio,
+      minimum_confirmed_negatives: minimumConfirmedNegatives,
       dataset_version_id: datasetVersion.id,
       dataset_fingerprint: datasetVersion.sourceFingerprint,
       dataset_status: datasetVersion.status,

@@ -11,6 +11,7 @@ from PIL import Image
 from dataset_preparation import (
     DatasetPreparationError,
     SPLITS,
+    prepare_detection_dataset,
     prepare_tk_re_dataset,
     split_for_group,
     validate_frozen_manifest,
@@ -32,7 +33,7 @@ def group_for(split: str, seed: int, suffix: str) -> str:
     raise AssertionError(f"fant ingen gruppe for {split}")
 
 
-def valid_entries(seed: int = 20260820):
+def valid_entries(seed: int = 20260820, classes=("stikkledning", "retningsendring")):
     groups = {
         split: group_for(split, seed, f"inspection-{split}")
         for split in SPLITS
@@ -40,7 +41,7 @@ def valid_entries(seed: int = 20260820):
     split_counts = {"train": 14, "val": 3, "test": 3}
     entries = []
     serial = 0
-    for class_index, class_name in enumerate(("stikkledning", "retningsendring")):
+    for class_index, class_name in enumerate(classes):
         for split, count in split_counts.items():
             for _ in range(count):
                 serial += 1
@@ -97,6 +98,8 @@ class DatasetPreparationTests(unittest.TestCase):
                 "trainingSeed": 42,
                 "taxonomyVersion": summary["taxonomy_version"],
                 "classMap": {"0": "stikkledning", "1": "retningsendring"},
+                "evaluationKeyByClass": summary["evaluation_key_by_class"],
+                "freezePolicy": summary["freeze_policy"],
                 "classCounts": summary["class_counts"],
                 "confirmedNegatives": summary["confirmed_negatives"],
                 "groupSplit": summary["group_split"],
@@ -165,8 +168,49 @@ class DatasetPreparationTests(unittest.TestCase):
             "negative_confirmed": True,
         })
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(DatasetPreparationError, "både normal og TK/RE"):
+            with self.assertRaisesRegex(DatasetPreparationError, "både normal og positivt funn"):
                 prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_four_class_taxonomy_uses_shared_ids_and_freeze_policy(self):
+        classes = ("stikkledning", "retningsendring", "rorbrudd", "skjot_forsk")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary = prepare_detection_dataset(
+                valid_entries(classes=classes),
+                root,
+                taxonomy_version="pipe-findings-v2-draft",
+            )
+
+            self.assertEqual(summary["classes"], list(classes))
+            self.assertEqual(summary["class_map"], {
+                "0": "stikkledning", "1": "retningsendring", "2": "rorbrudd", "3": "skjot_forsk",
+            })
+            self.assertEqual(summary["class_counts"], {class_name: 20 for class_name in sorted(classes)})
+            self.assertEqual(summary["confirmed_negatives"], 20)
+            self.assertIn("  2: rorbrudd", (root / "data.yaml").read_text(encoding="utf-8"))
+            self.assertIn("  3: skjot_forsk", (root / "data.yaml").read_text(encoding="utf-8"))
+
+            manifest = {
+                "splitSeed": summary["split_seed"],
+                "trainingSeed": 42,
+                "taxonomyVersion": summary["taxonomy_version"],
+                "classMap": summary["class_map"],
+                "evaluationKeyByClass": summary["evaluation_key_by_class"],
+                "freezePolicy": summary["freeze_policy"],
+                "classCounts": summary["class_counts"],
+                "confirmedNegatives": summary["confirmed_negatives"],
+                "groupSplit": summary["group_split"],
+                "splits": {
+                    split: {
+                        "images": values["images"],
+                        "groups": values["groups"],
+                        "negatives": values["confirmed_negatives"],
+                        "classes": values["classes"],
+                    }
+                    for split, values in summary["splits"].items()
+                },
+            }
+            validate_frozen_manifest(summary, manifest, summary["split_seed"])
 
 
 if __name__ == "__main__":

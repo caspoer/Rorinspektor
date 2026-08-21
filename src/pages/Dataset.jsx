@@ -94,6 +94,12 @@ export default function Dataset() {
   const [freezing, setFreezing] = useState(false)
   const [matTrainStatus, setMatTrainStatus] = useState(null)
   const [matTrainMsg, setMatTrainMsg] = useState('')
+  const trainingClasses = Object.entries(datasetVersion?.classMap || {})
+    .sort(([left], [right]) => Number(left) - Number(right))
+    .map(([, className]) => className)
+  const trainingClassSet = new Set(trainingClasses)
+  const trainingClassLabel = trainingClasses.map(className => OBSERVATIONS.find(item => item.id === className)?.kode || className).join('/')
+  const trainingBoxCount = entries.filter(entry => trainingClassSet.has(entry.observation_type) && entry.bbox).length
 
   const reload = async () => setEntries(await getDataset())
 
@@ -148,9 +154,11 @@ export default function Dataset() {
       const result = await freezeActiveDataset()
       setDatasetVersion(result.dataset)
       setEntries(result.entries)
+      const classSummary = Object.entries(result.manifest.classCounts)
+        .map(([className, count]) => `${OBSERVATIONS.find(item => item.id === className)?.kode || className} ${count}`)
+        .join(', ')
       setFreezeMsg(
-        `✓ Fryst: TK ${result.manifest.classCounts.stikkledning}, RE ${result.manifest.classCounts.retningsendring}, ` +
-        `${result.manifest.confirmedNegatives} normalbilder.`
+        `✓ Fryst: ${classSummary}, ${result.manifest.confirmedNegatives} normalbilder.`
       )
     } catch (error) {
       setFreezeMsg(`✕ ${error.message}`)
@@ -181,6 +189,7 @@ export default function Dataset() {
   }
 
   const exportYOLO = () => {
+    const classIdByName = Object.fromEntries(Object.entries(datasetVersion?.classMap || {}).map(([classId, className]) => [className, Number(classId)]))
     const manifest = filtered
       .filter(entry => entry.image_url?.startsWith('data:image'))
       .map(entry => ({
@@ -188,7 +197,7 @@ export default function Dataset() {
         inspection_group: entry.group_id || entry.inspection_group || entry.source_file || '',
         source_file: entry.source_file || '',
         class_name: entry.observation_type,
-        class_id: entry.observation_type === 'stikkledning' ? 0 : entry.observation_type === 'retningsendring' ? 1 : null,
+        class_id: classIdByName[entry.observation_type] ?? null,
         bbox: entry.bbox || null,
         verified: entry.verified === true,
         negative_confirmed: entry.negative_confirmed === true,
@@ -241,7 +250,7 @@ export default function Dataset() {
       return
     }
     if (importCategory === 'normal' && !confirmNormalImport) {
-      setImportMsg('✕ Bekreft uttrykkelig at alle valgte bilder er kontrollert og uten TK/RE.')
+      setImportMsg(`✕ Bekreft uttrykkelig at alle valgte bilder er kontrollert og uten ${trainingClassLabel || 'positive treningsfunn'}.`)
       if (imageRef.current) imageRef.current.value = ''
       return
     }
@@ -334,8 +343,8 @@ export default function Dataset() {
     const isNormal = ann.type === 'normal'
     const isInfo = !isNormal && isInfoType(ann.type)
     const obs = isNormal ? null : OBSERVATIONS.find(o => o.id === ann.type)
-    if (['stikkledning', 'retningsendring'].includes(ann.type) && !ann.bbox) {
-      alert('TK og RE må ha en eksplisitt boks. Marker selve tilkoblingspunktet eller overgangen først.')
+    if (trainingClassSet.has(ann.type) && !ann.bbox) {
+      alert(`${OBSERVATIONS.find(item => item.id === ann.type)?.kode || ann.type} må ha en eksplisitt og tett boks rundt selve fenomenet.`)
       return
     }
     await saveToDataset({
@@ -423,7 +432,7 @@ export default function Dataset() {
           <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 8 }}>YOLO TRENING (SERVER)</div>
             <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 12, marginTop: 0 }}>
-              Trener kun de interne FP-klassene TK og RE. Serveren krever minst 20 verifiserte bokser per klasse,
+              Trener det versjonerte klassekartet {trainingClassLabel || '(mangler)'}. Serveren krever minst 20 verifiserte bokser per klasse,
               eksplisitt bekreftede normalbilder og en fast 70/15/15-splitt per inspeksjonsgruppe.
             </p>
 
@@ -457,7 +466,7 @@ export default function Dataset() {
                 fontSize: 14, fontWeight: 700, cursor: trainStatus?.running || datasetVersion?.status !== 'frozen' ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
               {trainStatus?.running ? 'Trening pågår...'
                 : datasetVersion?.status !== 'frozen' ? 'Frys datasettet før trening'
-                : `🚀 Tren TK/RE (${entries.filter(e => ['stikkledning', 'retningsendring'].includes(e.observation_type) && e.bbox).length} bokser)`}
+                : `🚀 Tren ${trainingClassLabel} (${trainingBoxCount} bokser)`}
             </button>
 
             {trainMsg && <div style={{ marginTop: 8, fontSize: 12, color: trainMsg.startsWith('✓') ? T.success : T.danger }}>{trainMsg}</div>}
@@ -525,7 +534,7 @@ export default function Dataset() {
           {importCategory === 'normal' && (
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 12, padding: 10, border: `1px solid ${T.successBorder}`, borderRadius: 8, background: T.successLight, color: T.textBody, fontSize: 12, cursor: 'pointer' }}>
               <input type="checkbox" checked={confirmNormalImport} onChange={e => setConfirmNormalImport(e.target.checked)} />
-              <span>Jeg har kontrollert alle valgte bilder: de inneholder verken TK eller RE. Umerkede bilder regnes aldri automatisk som negative.</span>
+              <span>Jeg har kontrollert alle valgte bilder: de inneholder ingen av treningsklassene {trainingClassLabel || '(mangler)'}. Umerkede bilder regnes aldri automatisk som negative.</span>
             </label>
           )}
 
@@ -685,7 +694,7 @@ export default function Dataset() {
                                     initialBox: ann.bbox || null,
                                   })}
                                   style={{ width: '100%', padding: '7px', marginBottom: 6, border: `1px dashed ${ann.bbox ? '#EF4444' : T.border}`, borderRadius: 8, background: ann.bbox ? '#FEF2F2' : T.input, color: ann.bbox ? '#EF4444' : T.textMuted, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
-                                  {ann.bbox ? '✓ Område markert — endre' : ['stikkledning', 'retningsendring'].includes(ann.type) ? '✏️ Marker område (påkrevd for TK/RE)' : '✏️ Marker område'}
+                                  {ann.bbox ? '✓ Område markert — endre' : trainingClassSet.has(ann.type) ? `✏️ Marker område (påkrevd for ${OBSERVATIONS.find(item => item.id === ann.type)?.kode || ann.type})` : '✏️ Marker område'}
                                 </button>
                                 <button onClick={() => saveFrame(i)}
                                   style={{ width: '100%', padding: '8px', border: 'none', borderRadius: 8, background: obs?.farge ? `${obs.farge}15` : T.accentLight, color: obs?.farge || T.accent, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>

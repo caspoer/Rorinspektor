@@ -89,18 +89,21 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
 
   result = await readResponse(await api('/api/dataset-taxonomies'))
   assert.equal(result.response.status, 200)
+  assert.equal(result.payload.schemaVersion, 1)
   assert.deepEqual(result.payload.taxonomies, [
     {
       version: 'fp-tk-re-v1', label: 'FP – intern TK/RE', status: 'active', trainingSupported: true,
       classMap: { 0: 'stikkledning', 1: 'retningsendring' },
+      evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE' },
       freezePolicy: {
         minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
         requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
       },
     },
     {
-      version: 'pipe-findings-v2-draft', label: 'Rørfunn – TK/RE/RB/FS (utkast)', status: 'draft', trainingSupported: false,
+      version: 'pipe-findings-v2-draft', label: 'Rørfunn – TK/RE/RB/FS (utkast)', status: 'draft', trainingSupported: true,
       classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
+      evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE', rorbrudd: 'RB', skjot_forsk: 'FS' },
       freezePolicy: {
         minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
         requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
@@ -355,11 +358,6 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.match(result.payload.error, /retningsendring=0/)
   assert.match(result.payload.error, /rorbrudd=1/)
   assert.match(result.payload.error, /skjot_forsk=1/)
-
-  app.db.prepare("UPDATE dataset_versions SET status='frozen' WHERE id=?").run(multiClassDatasetId)
-  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/models`, { method: 'POST', body: {} }))
-  assert.equal(result.response.status, 409)
-  assert.match(result.payload.error, /treningspipelinen støtter den ikke ennå/i)
 
   result = await readResponse(await api(`/api/datasets/${datasetId}/items`, {
     method: 'POST',
@@ -853,6 +851,44 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.payload.models[0].weightsFileId, weightsFileId)
   assert.equal(result.payload.models[0].subtypeReportFileId, subtypeReportFileId)
   assert.equal(result.payload.models[0].visualMissReportFileId, visualMissReportFileId)
+
+  const multiClassFingerprint = `SHA256:${'B'.repeat(64)}`
+  app.db.prepare("UPDATE dataset_versions SET status='frozen', source_fingerprint=?, split_manifest_json=? WHERE id=?")
+    .run(multiClassFingerprint, JSON.stringify({
+      splitSeed: 42,
+      trainingSeed: 42,
+      taxonomyVersion: 'pipe-findings-v2-draft',
+      classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
+      evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE', rorbrudd: 'RB', skjot_forsk: 'FS' },
+      freezePolicy: {
+        minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
+        requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
+      },
+    }), multiClassDatasetId)
+  const multiClassRegistration = {
+    ...modelRegistration,
+    name: 'v2-kontrakttest',
+    taxonomyVersion: 'pipe-findings-v2-draft',
+    classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
+    subtypeEvaluation: {
+      groupsEvaluated: 4,
+      classes: {
+        TK: { matches: 1, groundTruth: 2 }, RE: { matches: 2, groundTruth: 3 },
+        RB: { matches: 3, groundTruth: 4 }, FS: { matches: 4, groundTruth: 5 },
+      },
+    },
+  }
+  result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/models`, {
+    method: 'POST', body: multiClassRegistration,
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.model.taxonomyVersion, 'pipe-findings-v2-draft')
+  assert.equal(result.payload.model.artifactManifest.dataset.fingerprint, multiClassFingerprint)
+  assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.RB.groundTruth, 4)
+  assert.equal(result.payload.model.artifactManifest.reports.visualMiss.fileId, visualMissReportFileId)
+  assert.match(result.payload.model.artifactManifest.reports.visualMiss.sha256, /^[A-F0-9]{64}$/)
+  assert.ok(result.payload.model.artifactManifest.reports.visualMiss.byteSize > 0)
+  assert.equal(result.payload.model.artifactManifest.reports.visualTkMiss, undefined)
 
   result = await readResponse(await api('/api/jobs/JOB-TEST-001'))
   assert.equal(result.response.status, 200)

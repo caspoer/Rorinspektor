@@ -17,29 +17,12 @@ const ROLES = new Set(['admin', 'employee', 'inspector'])
 const FILE_KINDS = new Set(['video', 'image', 'report_pdf', 'report_docx', 'dataset_image', 'model', 'other'])
 const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
 const REVIEW_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1'])
-const DEFAULT_FREEZE_POLICY = Object.freeze({
-  minBoxesPerClass: 20,
-  maxClassRatio: 3,
-  minConfirmedNegatives: 20,
-  requireEveryClassInEverySplit: true,
-  requireNegativesInEverySplit: true,
-})
-const DATASET_TAXONOMIES = Object.freeze({
-  'fp-tk-re-v1': Object.freeze({
-    label: 'FP – intern TK/RE',
-    status: 'active',
-    trainingSupported: true,
-    classMap: Object.freeze({ 0: 'stikkledning', 1: 'retningsendring' }),
-    freezePolicy: DEFAULT_FREEZE_POLICY,
-  }),
-  'pipe-findings-v2-draft': Object.freeze({
-    label: 'Rørfunn – TK/RE/RB/FS (utkast)',
-    status: 'draft',
-    trainingSupported: false,
-    classMap: Object.freeze({ 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' }),
-    freezePolicy: DEFAULT_FREEZE_POLICY,
-  }),
-})
+const DATASET_TAXONOMY_CONFIG_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'server', 'dataset_taxonomies.json')
+const DATASET_TAXONOMY_CONFIG = JSON.parse(readFileSync(DATASET_TAXONOMY_CONFIG_PATH, 'utf8'))
+if (DATASET_TAXONOMY_CONFIG.schemaVersion !== 1 || !DATASET_TAXONOMY_CONFIG.taxonomies) {
+  throw new Error('server/dataset_taxonomies.json har ukjent eller ugyldig skjema.')
+}
+const DATASET_TAXONOMIES = Object.freeze(DATASET_TAXONOMY_CONFIG.taxonomies)
 
 class HttpError extends Error {
   constructor(status, message, details) {
@@ -388,6 +371,7 @@ function publicTaxonomy(version, taxonomy) {
     status: taxonomy.status,
     trainingSupported: taxonomy.trainingSupported,
     classMap: { ...taxonomy.classMap },
+    evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
     freezePolicy: { ...taxonomy.freezePolicy },
   }
 }
@@ -397,6 +381,12 @@ function sameClassMap(actual, expected) {
   const actualEntries = Object.entries(actual).sort(([a], [b]) => Number(a) - Number(b))
   const expectedEntries = Object.entries(expected).sort(([a], [b]) => Number(a) - Number(b))
   return JSON.stringify(actualEntries) === JSON.stringify(expectedEntries)
+}
+
+function sameFlatObject(actual, expected) {
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false
+  const ordered = value => Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
+  return JSON.stringify(ordered(actual)) === JSON.stringify(ordered(expected))
 }
 
 function frozenDatasetManifest(dataset, items) {
@@ -469,6 +459,7 @@ function frozenDatasetManifest(dataset, items) {
     trainingSeed: dataset.training_seed,
     taxonomyVersion,
     classMap: taxonomyClassMap,
+    evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
     freezePolicy: { ...freezePolicy },
     classCounts,
     confirmedNegatives,
@@ -1449,7 +1440,7 @@ export function createAppServer({
       if (req.method === 'GET' && pathname === '/api/dataset-taxonomies') {
         authenticate(req)
         const taxonomies = Object.entries(DATASET_TAXONOMIES).map(([version, taxonomy]) => publicTaxonomy(version, taxonomy))
-        return sendJson(res, 200, { taxonomies }, headers)
+        return sendJson(res, 200, { schemaVersion: DATASET_TAXONOMY_CONFIG.schemaVersion, taxonomies }, headers)
       }
 
       if (req.method === 'POST' && pathname === '/api/datasets') {
@@ -1512,6 +1503,7 @@ export function createAppServer({
           trainingSeed: dataset.training_seed,
           taxonomyVersion: dataset.taxonomy_version,
           classMap: manifest.classMap,
+          evaluationKeyByClass: manifest.evaluationKeyByClass,
           freezePolicy: manifest.freezePolicy,
           items: items.map(item => ({
             clientEntryId: item.client_entry_id,
@@ -1625,6 +1617,12 @@ export function createAppServer({
         if (!taxonomy.trainingSupported) {
           throw new HttpError(409, `Taksonomien ${dataset.taxonomy_version} kan annoteres og fryses, men treningspipelinen støtter den ikke ennå.`)
         }
+        const frozenManifest = parseJson(dataset.split_manifest_json, {})
+        if (!sameClassMap(frozenManifest.classMap, taxonomy.classMap)
+          || !sameFlatObject(frozenManifest.evaluationKeyByClass, taxonomy.evaluationKeyByClass)
+          || !sameFlatObject(frozenManifest.freezePolicy, taxonomy.freezePolicy)) {
+          throw new HttpError(409, 'Det frosne datasettmanifestet samsvarer ikke med gjeldende versjonerte taksonomikontrakt.')
+        }
         const body = await readJson(req)
         const taxonomyVersion = requireText(body.taxonomyVersion, 'Taksonomiversjon', 100)
         if (taxonomyVersion !== dataset.taxonomy_version) throw new HttpError(409, 'Modellen og datasettet har ulik taksonomiversjon.')
@@ -1656,16 +1654,17 @@ export function createAppServer({
         const groupsEvaluated = Number(subtypeEvaluation?.groupsEvaluated)
         if (!Number.isSafeInteger(groupsEvaluated) || groupsEvaluated < 1) throw new HttpError(400, 'Subtype-rapporten mangler antall evaluerte inspeksjonsgrupper.')
         const subtypeClasses = subtypeEvaluation?.classes
-        for (const className of ['TK', 'RE']) {
-          const matches = Number(subtypeClasses?.[className]?.matches)
-          const groundTruth = Number(subtypeClasses?.[className]?.groundTruth)
+        for (const evaluationKey of Object.values(taxonomy.evaluationKeyByClass)) {
+          const matches = Number(subtypeClasses?.[evaluationKey]?.matches)
+          const groundTruth = Number(subtypeClasses?.[evaluationKey]?.groundTruth)
           if (!Number.isSafeInteger(matches) || !Number.isSafeInteger(groundTruth) || matches < 0 || groundTruth < 0 || matches > groundTruth) {
-            throw new HttpError(400, `Subtype-rapporten har ugyldig ${className}-resultat.`)
+            throw new HttpError(400, `Subtype-rapporten har ugyldig ${evaluationKey}-resultat.`)
           }
         }
         const weightsFile = await requireStoredArtifactFile(user, body.weightsFileId, { label: 'Modellvektene', kinds: ['model'], exactName: 'best.pt' })
         const subtypeReportFile = await requireStoredArtifactFile(user, body.subtypeReportFileId, { label: 'Subtype-rapporten', kinds: ['other'] })
-        const visualMissReportFile = await requireStoredArtifactFile(user, body.visualMissReportFileId, { label: 'Den visuelle TK-missrapporten', kinds: ['other'] })
+        const visualMissReportFile = await requireStoredArtifactFile(user, body.visualMissReportFileId, { label: 'Den visuelle missrapporten', kinds: ['other'] })
+        const visualMissArtifact = { fileId: visualMissReportFile.id, sha256: visualMissReportFile.sha256, byteSize: Number(visualMissReportFile.byte_size) }
         const artifactManifest = {
           schemaVersion: 1,
           dataset: {
@@ -1676,13 +1675,15 @@ export function createAppServer({
             splitSeed: Number(dataset.split_seed),
             trainingSeed: seed,
             classMap: datasetClassMap,
+            evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
             splitManifest: parseJson(dataset.split_manifest_json, {}),
           },
           checkpoint: { fileId: weightsFile.id, filename: weightsFile.original_name, sha256: weightsFile.sha256, byteSize: Number(weightsFile.byte_size), bestEpoch },
           evaluation: { validationThreshold, thresholdSelection, subtypeEvaluation },
           reports: {
             subtype: { fileId: subtypeReportFile.id, sha256: subtypeReportFile.sha256, byteSize: Number(subtypeReportFile.byte_size) },
-            visualTkMiss: { fileId: visualMissReportFile.id, sha256: visualMissReportFile.sha256, byteSize: Number(visualMissReportFile.byte_size) },
+            visualMiss: visualMissArtifact,
+            ...(taxonomyVersion === 'fp-tk-re-v1' ? { visualTkMiss: visualMissArtifact } : {}),
           },
           environment,
         }
