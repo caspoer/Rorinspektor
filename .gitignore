@@ -62,6 +62,13 @@ zapit_bilder/
 # Trained YOLO checkpoints — regenerable, ship separately from git when ready
 server/*.pt
 
+# Importmanifester for vurderingskøen inneholder kundeidentifiserende
+# filstier (91 av 115 poster). Manifestet bygges lokalt fra CSV-en med
+# scripts/build_review_queue_manifest.py og skal ikke sjekkes inn.
+# NB: de to manifestene fra 20260820 er allerede sporet, og gitignore
+# untracker ikke eksisterende filer. Se PERSONVERN_FUNN_20260821.md.
+/.codex_review/zapit_tk_re_import_manifest*.json
+
 # Karantene fra opprydding — flyttede, ikke slettede filer. Beholdes lokalt
 # til innholdet er verifisert re-hjemlet, og skal aldri sjekkes inn.
 _to_delete_*/
