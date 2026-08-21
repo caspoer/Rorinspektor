@@ -24,6 +24,7 @@ class TrainingContractTests(unittest.TestCase):
                 "taxonomyVersion": "fp-tk-re-v1",
                 "classMap": {"0": "stikkledning", "1": "retningsendring"},
                 "evaluationKeyByClass": {"stikkledning": "TK", "retningsendring": "RE"},
+                "operationalAggregates": {"FP": ["stikkledning", "retningsendring"]},
                 "freezePolicy": {
                     "minBoxesPerClass": 20,
                     "maxClassRatio": 3,
@@ -104,6 +105,15 @@ class TrainingContractTests(unittest.TestCase):
         version_id, fingerprint = validate_training_provenance(self.request(payload))
         self.assertEqual(version_id, "DATASET-TEST-001")
         self.assertEqual(fingerprint, "SHA256:" + "A" * 64)
+
+    def test_operational_aggregates_are_part_of_frozen_provenance(self):
+        split_manifest = {
+            **self.base_payload["split_manifest"],
+            "operationalAggregates": {"FP": ["stikkledning"]},
+        }
+        payload = {**self.base_payload, "split_manifest": split_manifest}
+        with self.assertRaisesRegex(TrainingContractError, "operasjonelle aggregater"):
+            validate_training_provenance(self.request(payload))
 
     def test_training_call_cannot_weaken_the_frozen_policy(self):
         payload = {**self.base_payload, "minimum_class_boxes": 10}

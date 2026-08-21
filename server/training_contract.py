@@ -53,6 +53,8 @@ def validate_training_provenance(request: Any) -> tuple[str, str]:
         raise TrainingContractError(409, "Splitmanifestets klassekart samsvarer ikke med treningstaksonomien.")
     if manifest.get("evaluationKeyByClass") != taxonomy.get("evaluationKeyByClass"):
         raise TrainingContractError(409, "Splitmanifestets evalueringsnøkler samsvarer ikke med treningstaksonomien.")
+    if manifest.get("operationalAggregates") != taxonomy.get("operationalAggregates"):
+        raise TrainingContractError(409, "Splitmanifestets operasjonelle aggregater samsvarer ikke med treningstaksonomien.")
 
     freeze_policy = taxonomy["freezePolicy"]
     if manifest.get("freezePolicy") != freeze_policy:

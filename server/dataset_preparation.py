@@ -63,6 +63,23 @@ def training_taxonomy(version: str) -> dict[str, Any]:
         or len(set(evaluation_keys.values())) != len(evaluation_keys)
     ):
         raise DatasetPreparationError(f"taksonomiversjonen har ugyldige evalueringsnøkler: {version}")
+    aggregates = taxonomy.get("operationalAggregates")
+    class_names = set(class_map.values())
+    if not isinstance(aggregates, dict) or not aggregates:
+        raise DatasetPreparationError(f"taksonomiversjonen mangler operasjonelle aggregater: {version}")
+    for aggregate_name, members in aggregates.items():
+        if (
+            not isinstance(aggregate_name, str)
+            or not aggregate_name.strip()
+            or not isinstance(members, list)
+            or not members
+            or any(not isinstance(member, str) or not member.strip() for member in members)
+            or len(set(members)) != len(members)
+            or not set(members).issubset(class_names)
+        ):
+            raise DatasetPreparationError(f"taksonomiversjonen har ugyldige operasjonelle aggregater: {version}")
+    if set(aggregates.get("FP", [])) != {"stikkledning", "retningsendring"}:
+        raise DatasetPreparationError(f"taksonomiversjonen må definere FP som nøyaktig TK ∪ RE: {version}")
     policy = taxonomy.get("freezePolicy")
     if not isinstance(policy, dict):
         raise DatasetPreparationError(f"taksonomiversjonen mangler frysepolicy: {version}")
@@ -377,6 +394,7 @@ def prepare_detection_dataset(
         "classes": list(training_classes),
         "class_map": {str(index): name for index, name in enumerate(training_classes)},
         "evaluation_key_by_class": taxonomy["evaluationKeyByClass"],
+        "operational_aggregates": taxonomy["operationalAggregates"],
         "freeze_policy": freeze_policy,
         "class_counts": dict(sorted(class_counts.items())),
         "confirmed_negatives": sum(record.is_confirmed_negative for record in records),
@@ -435,6 +453,8 @@ def validate_frozen_manifest(summary: dict[str, Any], manifest: dict[str, Any], 
         raise DatasetPreparationError("splitmanifestets klassekart samsvarer ikke med den versjonerte treningstaksonomien")
     if manifest.get("evaluationKeyByClass") != taxonomy.get("evaluationKeyByClass"):
         raise DatasetPreparationError("splitmanifestets evalueringsnøkler samsvarer ikke med den versjonerte taksonomien")
+    if manifest.get("operationalAggregates") != taxonomy.get("operationalAggregates"):
+        raise DatasetPreparationError("splitmanifestets operasjonelle aggregater samsvarer ikke med den versjonerte taksonomien")
     if manifest.get("freezePolicy") != taxonomy.get("freezePolicy"):
         raise DatasetPreparationError("splitmanifestets frysepolicy samsvarer ikke med den versjonerte taksonomien")
     if manifest.get("classCounts") != summary.get("class_counts"):

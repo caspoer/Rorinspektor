@@ -99,6 +99,7 @@ class DatasetPreparationTests(unittest.TestCase):
                 "taxonomyVersion": summary["taxonomy_version"],
                 "classMap": {"0": "stikkledning", "1": "retningsendring"},
                 "evaluationKeyByClass": summary["evaluation_key_by_class"],
+                "operationalAggregates": summary["operational_aggregates"],
                 "freezePolicy": summary["freeze_policy"],
                 "classCounts": summary["class_counts"],
                 "confirmedNegatives": summary["confirmed_negatives"],
@@ -185,6 +186,9 @@ class DatasetPreparationTests(unittest.TestCase):
             self.assertEqual(summary["class_map"], {
                 "0": "stikkledning", "1": "retningsendring", "2": "rorbrudd", "3": "skjot_forsk",
             })
+            self.assertEqual(summary["operational_aggregates"], {
+                "FP": ["stikkledning", "retningsendring"],
+            })
             self.assertEqual(summary["class_counts"], {class_name: 20 for class_name in sorted(classes)})
             self.assertEqual(summary["confirmed_negatives"], 20)
             self.assertIn("  2: rorbrudd", (root / "data.yaml").read_text(encoding="utf-8"))
@@ -196,6 +200,7 @@ class DatasetPreparationTests(unittest.TestCase):
                 "taxonomyVersion": summary["taxonomy_version"],
                 "classMap": summary["class_map"],
                 "evaluationKeyByClass": summary["evaluation_key_by_class"],
+                "operationalAggregates": summary["operational_aggregates"],
                 "freezePolicy": summary["freeze_policy"],
                 "classCounts": summary["class_counts"],
                 "confirmedNegatives": summary["confirmed_negatives"],

@@ -82,7 +82,9 @@ importen mangler eller ikke består integritetskontrollen.
 Datasett-API-et bruker versjonerte taksonomier fra den autoritative filen
 `server/dataset_taxonomies.json`. Node-serveren og Python-treningen leser den
 samme filen. `GET /api/dataset-taxonomies` viser klassekart, evalueringsnøkler,
-frysekrav og om treningspipelinen støtter hver versjon:
+operasjonelle aggregater, frysekrav og om treningspipelinen støtter hver
+versjon. `FP` er versjonert som nøyaktig TK ∪ RE; RB og FS forblir separate
+interne funn:
 
 - `fp-tk-re-v1` er dagens aktive og trenbare TK/RE-kontrakt.
 - `pipe-findings-v2-draft` gjør datasettlagring og kontrollport klar for TK, RE,

@@ -121,6 +121,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
       version: 'fp-tk-re-v1', label: 'FP – intern TK/RE', status: 'active', trainingSupported: true,
       classMap: { 0: 'stikkledning', 1: 'retningsendring' },
       evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE' },
+      operationalAggregates: { FP: ['stikkledning', 'retningsendring'] },
       freezePolicy: {
         minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
         requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
@@ -130,6 +131,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
       version: 'pipe-findings-v2-draft', label: 'Rørfunn – TK/RE/RB/FS (utkast)', status: 'draft', trainingSupported: true,
       classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
       evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE', rorbrudd: 'RB', skjot_forsk: 'FS' },
+      operationalAggregates: { FP: ['stikkledning', 'retningsendring'] },
       freezePolicy: {
         minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
         requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
@@ -809,6 +811,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.match(result.payload.dataset.sourceFingerprint, /^SHA256:[A-F0-9]{64}$/)
   const frozenFingerprint = result.payload.dataset.sourceFingerprint
   assert.equal(result.payload.manifest.taxonomyVersion, 'fp-tk-re-v1')
+  assert.deepEqual(result.payload.manifest.operationalAggregates, { FP: ['stikkledning', 'retningsendring'] })
   assert.deepEqual(result.payload.manifest.classCounts, { stikkledning: 21, retningsendring: 21 })
   assert.equal(result.payload.manifest.confirmedNegatives, 21)
   for (const split of ['train', 'val', 'test']) {
@@ -1111,6 +1114,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
       taxonomyVersion: 'pipe-findings-v2-draft',
       classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
       evaluationKeyByClass: { stikkledning: 'TK', retningsendring: 'RE', rorbrudd: 'RB', skjot_forsk: 'FS' },
+      operationalAggregates: { FP: ['stikkledning', 'retningsendring'] },
       freezePolicy: {
         minBoxesPerClass: 20, maxClassRatio: 3, minConfirmedNegatives: 20,
         requireEveryClassInEverySplit: true, requireNegativesInEverySplit: true,
@@ -1137,6 +1141,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 201)
   assert.equal(result.payload.model.taxonomyVersion, 'pipe-findings-v2-draft')
   assert.equal(result.payload.model.artifactManifest.dataset.fingerprint, multiClassFingerprint)
+  assert.deepEqual(result.payload.model.artifactManifest.dataset.operationalAggregates, { FP: ['stikkledning', 'retningsendring'] })
   assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.RB.groundTruth, 4)
   assert.equal(result.payload.model.artifactManifest.reports.visualMiss.fileId, visualMissReportFileId)
   assert.match(result.payload.model.artifactManifest.reports.visualMiss.sha256, /^[A-F0-9]{64}$/)

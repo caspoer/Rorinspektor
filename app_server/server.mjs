@@ -240,9 +240,7 @@ function buildOperationalModelContract({ activationId, model, dataset, taxonomy,
         diagnosticOnly: true,
         diagnosticThreshold: Number(artifactManifest.evaluation.thresholdSelection.diagnosticThreshold),
       },
-      operationalAggregates: {
-        FP: ['stikkledning', 'retningsendring'],
-      },
+      operationalAggregates: operationalAggregatesForTaxonomy(taxonomy),
     },
     evidence: {
       subtypeReport: artifactManifest.reports.subtype,
@@ -415,7 +413,31 @@ function splitForInspectionGroup(group, seed) {
 function taxonomyForVersion(version) {
   const taxonomy = DATASET_TAXONOMIES[version]
   if (!taxonomy) throw new HttpError(400, `Ukjent taksonomiversjon: ${version}.`)
+  operationalAggregatesForTaxonomy(taxonomy)
   return taxonomy
+}
+
+function operationalAggregatesForTaxonomy(taxonomy) {
+  const classNames = new Set(Object.values(taxonomy?.classMap || {}))
+  const aggregates = taxonomy?.operationalAggregates
+  if (!aggregates || typeof aggregates !== 'object' || Array.isArray(aggregates) || !Object.keys(aggregates).length) {
+    throw new HttpError(500, 'Taksonomien mangler operasjonelle aggregater.')
+  }
+  const normalized = {}
+  for (const [rawName, rawMembers] of Object.entries(aggregates)) {
+    const name = String(rawName || '').trim()
+    const members = Array.isArray(rawMembers) ? rawMembers.map(member => String(member || '').trim()) : []
+    if (!name || !members.length || members.some(member => !member)
+      || new Set(members).size !== members.length || members.some(member => !classNames.has(member))) {
+      throw new HttpError(500, `Taksonomien har et ugyldig operasjonelt aggregat: ${name || '(uten navn)'}.`)
+    }
+    normalized[name] = members
+  }
+  const fp = new Set(normalized.FP || [])
+  if (fp.size !== 2 || !fp.has('stikkledning') || !fp.has('retningsendring')) {
+    throw new HttpError(500, 'Taksonomien må definere FP som nøyaktig TK ∪ RE.')
+  }
+  return normalized
 }
 
 function validateVisualMissAnalysis(value, { taxonomy, subtypeEvaluation, validationThreshold, diagnosticThreshold }) {
@@ -526,6 +548,7 @@ function publicTaxonomy(version, taxonomy) {
     trainingSupported: taxonomy.trainingSupported,
     classMap: { ...taxonomy.classMap },
     evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
+    operationalAggregates: operationalAggregatesForTaxonomy(taxonomy),
     freezePolicy: { ...taxonomy.freezePolicy },
   }
 }
@@ -541,6 +564,14 @@ function sameFlatObject(actual, expected) {
   if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false
   const ordered = value => Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
   return JSON.stringify(ordered(actual)) === JSON.stringify(ordered(expected))
+}
+
+function sameStringArrayMap(actual, expected) {
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false
+  const canonical = value => Object.entries(value)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, members]) => [key, Array.isArray(members) ? [...members].sort() : members])
+  return JSON.stringify(canonical(actual)) === JSON.stringify(canonical(expected))
 }
 
 function frozenDatasetManifest(dataset, items) {
@@ -614,6 +645,7 @@ function frozenDatasetManifest(dataset, items) {
     taxonomyVersion,
     classMap: taxonomyClassMap,
     evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
+    operationalAggregates: operationalAggregatesForTaxonomy(taxonomy),
     freezePolicy: { ...freezePolicy },
     classCounts,
     confirmedNegatives,
@@ -1723,6 +1755,7 @@ export function createAppServer({
           taxonomyVersion: dataset.taxonomy_version,
           classMap: manifest.classMap,
           evaluationKeyByClass: manifest.evaluationKeyByClass,
+          operationalAggregates: manifest.operationalAggregates,
           freezePolicy: manifest.freezePolicy,
           items: items.map(item => ({
             clientEntryId: item.client_entry_id,
@@ -1845,6 +1878,7 @@ export function createAppServer({
         const frozenManifest = parseJson(dataset.split_manifest_json, {})
         if (!sameClassMap(frozenManifest.classMap, taxonomy.classMap)
           || !sameFlatObject(frozenManifest.evaluationKeyByClass, taxonomy.evaluationKeyByClass)
+          || !sameStringArrayMap(frozenManifest.operationalAggregates, operationalAggregatesForTaxonomy(taxonomy))
           || !sameFlatObject(frozenManifest.freezePolicy, taxonomy.freezePolicy)) {
           throw new HttpError(409, 'Det frosne datasettmanifestet samsvarer ikke med gjeldende versjonerte taksonomikontrakt.')
         }
@@ -1910,6 +1944,7 @@ export function createAppServer({
             trainingSeed: seed,
             classMap: datasetClassMap,
             evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
+            operationalAggregates: operationalAggregatesForTaxonomy(taxonomy),
             splitManifest: parseJson(dataset.split_manifest_json, {}),
           },
           checkpoint: { fileId: weightsFile.id, filename: weightsFile.original_name, sha256: weightsFile.sha256, byteSize: Number(weightsFile.byte_size), bestEpoch },

@@ -13,6 +13,12 @@
         "stikkledning": "TK",
         "retningsendring": "RE"
       },
+      "operationalAggregates": {
+        "FP": [
+          "stikkledning",
+          "retningsendring"
+        ]
+      },
       "freezePolicy": {
         "minBoxesPerClass": 20,
         "maxClassRatio": 3,
@@ -36,6 +42,12 @@
         "retningsendring": "RE",
         "rorbrudd": "RB",
         "skjot_forsk": "FS"
+      },
+      "operationalAggregates": {
+        "FP": [
+          "stikkledning",
+          "retningsendring"
+        ]
       },
       "freezePolicy": {
         "minBoxesPerClass": 20,

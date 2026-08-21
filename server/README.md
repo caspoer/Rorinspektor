@@ -76,8 +76,10 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 ## Versjonert treningskontrakt
 
 `dataset_taxonomies.json` er felles kontrakt med Node-appserveren. Den låser
-YOLO-ID, klassenavn, evalueringsnøkler og frysekrav per taksonomiversjon.
-Treningsserveren avviser et kall dersom klassekart, seed, frysepolicy eller
+YOLO-ID, klassenavn, evalueringsnøkler, operasjonelle aggregater og frysekrav
+per taksonomiversjon. `FP` er eksplisitt definert som nøyaktig TK ∪ RE; RB og
+FS er egne interne funn og blir ikke stille lagt inn i FP. Treningsserveren
+avviser et kall dersom klassekart, aggregater, seed, frysepolicy eller
 taksonomiversjon avviker fra det fryste manifestet.
 
 Støttede kontrakter:
