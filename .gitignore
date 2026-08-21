@@ -62,6 +62,19 @@ zapit_bilder/
 # Trained YOLO checkpoints — regenerable, ship separately from git when ready
 server/*.pt
 
+# Karantene fra opprydding — flyttede, ikke slettede filer. Beholdes lokalt
+# til innholdet er verifisert re-hjemlet, og skal aldri sjekkes inn.
+_to_delete_*/
+nuclear_cleanup.ps1
+
+# Lokalt arbeidsdatasett-skratsj (regenererbart)
+/tmp/
+
+# Ad-hoc TK/RE-probe: omgår frysegaten og bruker invertert klasserekkefølge
+# (0:RE, 1:TK) mot taksonomiens 0:stikkledning, 1:retningsendring.
+# Ikke en sanksjonert treningsvei — holdes utenfor repoet.
+/train_re_tk_test.py
+
 # design-sync: staged converter scripts + generated build output
 .ds-sync/
 ds-bundle/
