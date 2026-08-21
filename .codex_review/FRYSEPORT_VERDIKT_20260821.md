@@ -1,159 +1,139 @@
 # Fryseport-verdikt for `fp-tk-re-v1`
 
-Fra: Claude, 2026-08-21.
+Fra: Claude, 2026-08-21. **Revidert samme dag etter fullstendig kildekartlegging.**
 
 Kjørt uten database. `app_data/` finnes ikke, så `POST /api/datasets/:id/freeze`
-kan ikke kjøres. Gaten er i stedet reprodusert offline med
+kan ikke kjøres. Gaten er reprodusert offline med
 `training/simulate_freeze_gate.py`, som leser policyen fra
 `server/dataset_taxonomies.json` og bruker serverens egen splittregel
 `sha256(f"{seed}:{group}") % 100` med 70/15/15.
 
+## Rettelse av første versjon
+
+Den første utgaven av dette verdiktet konkluderte med at det bare fantes 23
+TK-bokser i 14 grupper, og at porten derfor ikke burde passeres. **Den
+konklusjonen var feil.** Den bygget på én enkelt kilde,
+`D:\YOLO_reannotation_broad_boxes_v1`, fordi det var den eneste eksterne
+kilden noe i repoet pekte på. Jeg kartla aldri disken.
+
+Casper spurte om `D:\Ny mappe` var sjekket. Det var den ikke. Den viste seg å
+være **originalprosjektet** som reannoteringskøen ble klippet ut av, med 713
+labelfiler og 375 TK-bokser. På samme disk lå også `YOLO_normaler_godkjent`
+med 837 operatørgodkjente normalbilder — nettopp de bekreftede negativene
+første utgave meldte som manglende.
+
 ## Kortversjonen
 
-**Gaten kan passere.** Med alt tilgjengelig gjennomgått materiale slått sammen
-og RE begrenset til 69 bokser består 721 av 1000 frø.
+**Gaten passerer, komfortabelt.** Alle 1000 testede frø består. Klassene er
+nesten i balanse, og både val og test har solid TK-dekning.
 
-**Men den bør ikke passeres ennå,** av to grunner:
+| | verdi | krav |
+|---|---:|---|
+| stikkledning (TK) | **379 bokser** i 136 grupper | ≥ 20 |
+| retningsendring (RE) | **252 bokser** i 137 grupper | ≥ 20 |
+| klasseforhold | **1,50:1** | ≤ 3:1 |
+| bekreftede normalbilder | **837** i 362 grupper | ≥ 20 |
+| frø som består (0:1000) | **1000 av 1000** | — |
 
-1. De 42 normalbildene er *kandidater*, ikke eksplisitt bekreftede. Policyen
-   krever bekreftede negative, og prosjektregelen er at et umerket bilde
-   aldri automatisk er negativt. Dette er den eneste harde gjenstående
-   blokkeringen.
-2. TK har 23 bokser totalt. Splitten tvinger fram et valg mellom skjør
-   evaluering og utsultet trening. Ingen av delene gir en modell som kan
-   aktiveres.
-
-## Beholdning etter full gjennomgang
-
-| kilde | TK-bokser | RE-bokser | normalbilder | status |
-|---|---:|---:|---:|---|
-| `D:\YOLO_reannotation_broad_boxes_v1` | 20 | 227 | 42 | menneskelig reannotert |
-| Zapit-køen (manifest 20260821) | 3 | 6 | 0 | menneskelig vurdert |
-| **sum** | **23** | **233** | **42** | |
-
-TK ligger i 14 inspeksjonsgrupper, RE i 129. Ingen byte-identiske bilder på
-tvers av de to kildene — duplikatkontrollen i simuleringen slo ikke ut.
-
-Den eksterne kilden er ikke rå maskinannotering. `README.md` der beskriver en
-reannoteringskø der operatøren skulle slette den gamle store boksen og tegne én
-tett boks rundt den faktiske observasjonen, eller slette boksen helt hvis det
-ikke var en observasjon. De 20 TK-boksene er altså kvalitetssikret.
-
-## Gatens regnestykke
-
-Policyen er `minBoxesPerClass: 20`, `maxClassRatio: 3`,
-`minConfirmedNegatives: 20`, `requireEveryClassInEverySplit: true`,
-`requireNegativesInEverySplit: true`.
-
-TK er over minimum med 23. Den eneste bindende skranken er forholdstallet:
-233 RE mot 23 TK er 10,13:1, langt over 3:1. Løsningen er ikke mer RE, men
-**mindre** RE — taket blir 3 × 23 = 69.
-
-Kappingen dropper hele inspeksjonsgrupper, aldri deler av en gruppe, og
-beskytter alle grupper som inneholder en menneskevurdert Zapit-post
-(`--protect-origin manifest`). Uten den beskyttelsen ble `AM1804`, altså
-ZAP-0099, kappet bort.
-
-Med frø 42:
+Splitten ved frø 42:
 
 | split | bilder | grupper | normale | TK | RE |
 |---|---:|---:|---:|---:|---:|
-| train | 77 | 58 | 12 | 17 | 51 |
-| val | 18 | 16 | 6 | 3 | 9 |
-| test | 36 | 7 | 24 | 3 | 9 |
+| train | 957 | 337 | 578 | 248 | 180 |
+| val | 253 | 82 | 163 | 71 | 41 |
+| test | 176 | 50 | 96 | 60 | 31 |
 
-Forhold 3,00:1, 42 normalbilder, alle klasser og normalbilder til stede i alle
-tre splitter. **Gaten består.**
+71 TK-bokser i val og 60 i test er et helt annet grunnlag enn v3-kjøringen,
+som hadde 3 i hver og traff 0 av 3. Ingen frø-jakt er nødvendig; standardfrøet
+holder.
 
-## Hvorfor den likevel ikke bør passeres
+## Kildene og hvordan de settes sammen
 
-### TK-volumet tvinger fram et umulig valg
+| kilde | rolle |
+|---|---|
+| `D:\Ny mappe` | originalprosjektet, 713 labelfiler, 12-klasseskjema |
+| `D:\YOLO_reannotation_broad_boxes_v1` | reannoteringskø for 331 av dem, autoritativ for sine filer |
+| `.codex_review/zapit_tk_re_import_manifest_20260821.json` | Zapit-køen, 9 menneskevurderte poster |
+| `D:\YOLO_normaler_godkjent` | 837 operatørgodkjente normalbilder |
 
-Med bare 23 TK-bokser kan man ikke få både brukbar trening og brukbar
-evaluering. Frø-sveipet viser hele spekteret:
+Reannoteringskøen har forrang. Dens `README.md` beskriver en menneskelig
+gjennomgang: slett den gamle store boksen, tegn én tett boks rundt den faktiske
+observasjonen, og hvis det ikke er en observasjon, slett boksen og la bildet stå
+uten label. Alle 331 filnavn finnes i originalprosjektet.
 
-| frø | TK train | TK val | TK test |
-|---:|---:|---:|---:|
-| 42 (standard) | 17 | 3 | 3 |
-| 8 | 9 | 7 | 7 |
-| 387 | 7 | 7 | 9 |
-| 643 | 6 | 8 | 9 |
+Det betyr at en **tom** labelfil i reannoteringskøen er en beslutning, ikke et
+hull: operatøren fjernet boksen med vilje. Simulatoren respekterer dette — en
+kilde med forrang legger beslag på alle filnavn den har en labelfil for, også de
+tomme, slik at originalens slettede boks ikke kan snike seg inn igjen. Uten den
+regelen ble beholdningen feilaktig 381 TK i stedet for 379.
 
-Av 721 beståtte frø gir bare ett eneste 8 TK-bokser i både val og test, og det
-frøet lar modellen lære TK fra 6 bokser. Motsatt gir standardfordelingen 17
-bokser å lære av, men bare 3 å måle på i hver splitt.
+20 av TK-boksene i originalprosjektet faller på geometrigaten (`w,h ≤ 0.9`,
+`areal ≤ 0.45`, helt innenfor bildet) og telles ikke med.
 
-Det er nøyaktig samme grunnlag som v3-kjøringen, som hadde TK 3 i val og 3 i
-test — og traff **0 av 3** på test. `FP_INTERNAL_TK_RE_RESULT_20260819.md` og
-`TRAINING_RESULT_20260819.md` viser det samme: TK har aldri produsert en
-eneste offisiell deteksjon i noen kjøring.
+Duplikatkontrollen slo ikke ut: ingen byte-identiske bilder på tvers av kildene.
 
-Det er ikke en tilfeldighet som en ny trening kan rette opp. Aktivering krever
-at både TK og RE har minst ett treff (`app_server/server.mjs:2018-2027`), så en
-modell trent på dette grunnlaget vil etter all sannsynlighet være
-aktiveringsudyktig av samme grunn som forrige gang.
+## To ting som må bekreftes før frysing
 
-### Normalbildene er ikke bekreftet
+**1. At `YOLO_normaler_godkjent` faktisk er godkjente negative.**
+Mappenavnet sier det, og prosjektet skiller tydelig: `YOLO_rorobservasjoner_v3_positive`
+har en `unreviewed_negative_candidates.csv` der hver rad har status
+`UNREVIEWED_DO_NOT_TRAIN_AS_NEGATIVE` og peker tilbake på `D:\Ny mappe\images`.
+Skillet mellom godkjent og uvurdert er altså etablert praksis her. Men
+prosjektregelen er at et umerket bilde aldri automatisk er negativt, så dette
+bør bekreftes eksplisitt før de 837 brukes som fasit.
 
-Simuleringen teller 42 normalbilder fordi de har tom labelfil. Serveren teller
-bare poster med `is_negative = 1`, satt gjennom en eksplisitt operatørhandling.
-Tom label er ikke bekreftelse. Før frysing må minst 20 av de 42 bekreftes
-enkeltvis, og minst ett i hver splitt.
+Simulatoren teller derfor **ikke** tomme labelfiler som negative. Det krever
+`--empty-label-as-negative`, som er av som standard.
 
-Merk også at fordelingen er skjev: ved frø 42 havner 24 av 42 normalbilder i
-test og bare 12 i train. Det bør vurderes ved valg av frø.
+**2. Hvor grundig originalprosjektets labels er gjennomgått.**
+`D:\Ny mappe` har ingen README, bare `project.json`. At reannoteringskøen bare
+plukket ut filene med en boks som dekket 50 % eller mer, tilsier at resten ble
+ansett som brukbare — men det er en slutning, ikke et dokumentert kvalitetsstempel.
 
-## Hvor mer TK kan hentes
+Det finnes ett moteksempel verdt å ta med: 38 rammer i
+`zapit_bilder/yoloyolo/YOLO_Trainer_Project/labels/` har en TK-boks, og de 16 av
+dem som har vært gjennom Zapit-vurderingskøen overlevde **ingen** som TK — fire
+ble `REx1` og tolv `EXCLUDE`. Det var et annet prosjekt med et annet
+annoteringsopplegg, men det viser at rå TK-merking i dette materialet har vært
+upålitelig minst én gang.
 
-Målet bør være rundt **70 TK-bokser fordelt på minst 30 grupper**. Det gir
-omtrent 50 i train og 10 i hver av val og test ved 70/15/15 — nok til at et
-TK-treff er mulig og at metrikken ikke er degenerert. Det er omtrent en
-tredobling fra dagens 23.
+Med 379 TK-bokser er det uansett rom for å stikkprøve. En gjennomgang av for
+eksempel 30 tilfeldige TK-bokser fra originalprosjektet vil si mye om
+kvaliteten før man binder seg.
 
-Tre kilder, med ærlige forventninger:
+## Kilder som ikke er kartlagt
 
-**1. 22 uvurderte TK-merkede rammer i 14 grupper.**
-`zapit_bilder/yoloyolo/YOLO_Trainer_Project/labels/` har 97 labelfiler i
-13-klasseskjemaet, hvorav 38 har en TK-boks. De overlapper ikke i det hele tatt
-med reannoteringskilden. Alle 97 har matchende bilder i `zapit_bilder/images/`.
+Kartleggingen av `D:\` avdekket flere prosjekter som ikke er undersøkt, og som
+kan inneholde mer materiale:
 
-Men treffraten er dårlig dokumentert på verste måte: 16 av de 38 TK-merkede
-rammene har allerede vært gjennom vurderingskøen, og **ingen av dem overlevde
-som TK**. Fire ble omgjort til `REx1` og tolv til `EXCLUDE`. De resterende 22
-bør vurderes, men forventet utbytte er lavt.
+- `YOLO_rorobservasjoner_v1_full`, `v2`, `v3`, `v3_positive`, `v4` — v4 alene
+  har 1484 labelfiler under `labels/train` og `labels/test`. `v3_positive` og
+  `v1_full` bruker et enklasseskjema (`observasjon`), så de er neppe direkte
+  brukbare for TK/RE.
+- `YOLO_annotation_priority_v1` — 1063 bilder sortert i klassemapper, blant dem
+  `RB`, `RE`, `Forskjøvet_skjøt`, `Hindring`, `Rust_Korrosjon`, `Deformasjon`.
+  Ser mest relevant ut for den senere RB/FS-utvidelsen.
+- `YOLO_Trainer_Projectq323`, `Zapit_midframes_*`, `Zapit_random_frame_candidates_*`.
 
-Disse 97 filene lå i `_to_delete_20260821_022259/` og har aldri vært sporet i
-git. Hadde karantenemappen blitt slettet, ville de vært tapt uten
-gjenopprettingsvei.
-
-**2. Fire ekte inspeksjonsvideoer** i `D:\Ny mappe (2)` — tre `.avi` og én
-`.mp4`, til sammen omtrent 550 MB. `/extract-frames` i `server/main.py` håndterer
-`.avi` via OpenCV. Dette er den eneste kilden til reelt nytt materiale.
-
-**3. Det brede Zapit-arkivet.** `zapit_bilder/` inneholder 9806 bilder, men bare
-625 ligger i `images/`, og vurderingskøen dekket 115 rammer. Resten er ikke
-kartlagt for TK.
+De er ikke nødvendige for å passere gaten nå, men bør kartlegges før man
+konkluderer om hva prosjektet totalt har av data.
 
 ## Anbefaling
 
-Ikke frys datasettet nå, og ikke start trening. Rekkefølgen bør være:
+Gaten er ikke lenger blokkeringen. Rekkefølgen bør være:
 
-1. Bekreft normalbildene eksplisitt — minst 20 av de 42 kandidatene.
-2. Vurder de 22 uvurderte TK-rammene, med lav forventning.
-3. Hent nytt TK-materiale fra videoene, som er den eneste reelle kilden til
-   volum.
-4. Kjør denne simuleringen på nytt. Frys først når TK er nær 70 bokser og
-   både val og test får minst 10.
+1. Bekreft at `YOLO_normaler_godkjent` er eksplisitt godkjente negative.
+2. Stikkprøv TK-kvaliteten i originalprosjektet før datasettet fryses.
+3. Bygg datasettutkastet av de fire kildene med reannoteringskøen først, frys
+   med frø 42, og tren.
 
-Hvis dere likevel vil fryse på dagens grunnlag, er frø 42 det minst dårlige
-valget: det bevarer 17 TK-bokser til trening. Da må det være uttalt at
-evalueringen hviler på 3 TK-bokser per splitt og at aktivering sannsynligvis
-ikke vil være mulig.
+Steg 11 i arbeidslisten — «samle mer TK-data hvis porten eller gruppefordelingen
+er for svak» — er ikke lenger nødvendig for å komme gjennom porten.
 
 ## Reproduksjon
 
 ```bash
-python training/simulate_freeze_gate.py --yolo-source "D:/YOLO_reannotation_broad_boxes_v1" --source-class 3=stikkledning --source-class 5=retningsendring --manifest ".codex_review/zapit_tk_re_import_manifest_20260821.json" --cap retningsendring=69 --protect-origin manifest --seed 42 --seed-sweep 0:1000
+python training/simulate_freeze_gate.py --yolo-source "D:/YOLO_reannotation_broad_boxes_v1" --yolo-source "D:/Ny mappe" --first-source-wins --source-class 3=stikkledning --source-class 5=retningsendring --manifest ".codex_review/zapit_tk_re_import_manifest_20260821.json" --negatives "D:/YOLO_normaler_godkjent" --seed 42 --seed-sweep 0:1000
 ```
 
 Simulatoren skriver ingenting. Den henter policyen fra taksonomikontrakten, så

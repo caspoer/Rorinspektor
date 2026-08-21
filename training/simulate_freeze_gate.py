@@ -14,7 +14,11 @@ Sources can be combined:
 
 * ``--yolo-source DIR`` with ``--source-class ID=name`` reads a YOLO project
   (``labels/*.txt`` plus ``images/``); an empty label file is a candidate
-  negative.
+  negative.  Repeat the flag to combine projects; with ``--first-source-wins``
+  an earlier project's label overrides a later one for the same stem, which is
+  how a reannotation queue supersedes the original project it was cut from.
+* ``--negatives DIR`` reads a directory of operator-approved normal images as
+  explicit confirmed negatives.
 * ``--manifest FILE`` reads a review-queue import manifest and uses only the
   items whose decision is a positive finding or ``NEGATIVE``.
 
@@ -78,7 +82,8 @@ def group_for_stem(stem: str) -> str:
     return stem.split("_", 1)[0]
 
 
-def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool) -> list[Item]:
+def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool,
+                     empty_is_negative: bool = False) -> list[Item]:
     labels, images = root / "labels", root / "images"
     if not labels.is_dir():
         raise SystemExit(f"Fant ingen labels/ under {root}")
@@ -104,6 +109,10 @@ def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool)
         # A label file with rows only for classes we do not map is neither a
         # positive nor a confirmed negative; it must not become either.
         if text and not counts:
+            continue
+        if not text and not empty_is_negative:
+            # Project rule: an unlabelled image is never automatically a
+            # negative.  Only an explicit operator confirmation makes one.
             continue
         items.append(Item(
             key=label.stem,
@@ -228,6 +237,12 @@ def main() -> int:
     ap.add_argument("--source-class", action="append", default=[],
                     help="Kilde-klasseid til taksonomiklasse, f.eks. 3=stikkledning")
     ap.add_argument("--manifest", type=Path, action="append", default=[])
+    ap.add_argument("--negatives", type=Path, action="append", default=[],
+                    help="Katalog med operatorgodkjente normalbilder")
+    ap.add_argument("--empty-label-as-negative", action="store_true",
+                    help="Tell tom labelfil som bekreftet negativ (bryter prosjektregelen; av som standard)")
+    ap.add_argument("--first-source-wins", action="store_true",
+                    help="Ved samme filnavn vinner den forste --yolo-source")
     ap.add_argument("--taxonomy", default="fp-tk-re-v1")
     ap.add_argument("--cap", action="append", default=[],
                     help="Tak for en klasse, f.eks. retningsendring=60")
@@ -247,8 +262,23 @@ def main() -> int:
         class_by_id[int(cid)] = name
 
     items: list[Item] = []
+    seen_stems: set[str] = set()
     for root in args.yolo_source:
-        items += read_yolo_source(root, class_by_id, not args.no_hash)
+        batch = read_yolo_source(root, class_by_id, not args.no_hash, args.empty_label_as_negative)
+        if args.first_source_wins:
+            batch = [it for it in batch if it.key not in seen_stems]
+        # Claim every stem the source has a label file for, including the empty
+        # ones.  An empty label in a reannotation queue is the operator's
+        # decision that the image holds no observation, so a later source must
+        # not reintroduce the box that was deliberately deleted.
+        seen_stems.update(p.stem for p in (root / "labels").glob("*.txt"))
+        items += batch
+    for root in args.negatives:
+        for image in sorted(root.iterdir()):
+            if image.suffix.lower() in IMAGE_SUFFIXES:
+                items.append(Item(image.stem, group_for_stem(image.stem),
+                                  sha256_file(image) if not args.no_hash else f"NOHASH:{image.stem}",
+                                  True, {}, root.name))
     for path in args.manifest:
         items += read_manifest(path, not args.no_hash)
     if not items:
