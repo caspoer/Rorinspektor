@@ -10,6 +10,8 @@ Manifestet er den eneste tillatte broen fra den eksisterende, manuelle CSV-køen
 
 Manifestet oppretter ikke treningsdata direkte. Positive poster og eksplisitt bekreftede `NEGATIVE`-poster må først vurderes i appen og deretter promoteres eksplisitt til et datasettutkast. `PENDING` og `EXCLUDE` kan ikke promoteres.
 
+Denne køtypen er taksonomibundet til `fp-tk-re-v1`. Verken positive poster eller `NEGATIVE`-poster kan promoteres til et flerklassedatasett: et bilde som er kontrollert for TK/RE er ikke dermed kontrollert for RB, FS eller senere klasser. Slike datasett krever en ny full vurdering av alle aktive klasser.
+
 ## Komplett eksempel
 
 ```json

@@ -733,6 +733,12 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.payload.item.suggestedDecision, '')
   assert.deepEqual(result.payload.item.annotations, [])
 
+  result = await readResponse(await api(`/api/review-queue-items/${negativeReviewQueueItemId}/promote`, {
+    method: 'POST', body: { datasetVersionId: multiClassDatasetId },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /bare promoteres til taksonomien fp-tk-re-v1/i)
+
   result = await readResponse(await api(`/api/review-queue-items/${reviewQueueItemId}/promote`, {
     method: 'POST', body: { datasetVersionId: datasetId },
   }))

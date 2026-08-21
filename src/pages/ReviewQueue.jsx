@@ -5,6 +5,7 @@ import BBoxDrawer from '../components/BBoxDrawer.jsx'
 import { appApi, ApiError } from '../lib/api.js'
 import { T } from '../theme.js'
 
+const REVIEW_QUEUE_TAXONOMY_VERSION = 'fp-tk-re-v1'
 const DECISIONS = {
   TKx1: { label: 'Én TK', className: 'stikkledning', count: 1, color: '#2563EB', help: 'Marker bare selve tilkoblingspunktet, ikke hele grenrøret, veggen eller skyggen.' },
   TKx2: { label: 'To TK', className: 'stikkledning', count: 2, color: '#2563EB', help: 'Marker de to selvstendige tilkoblingspunktene med én boks per sidegren.' },
@@ -73,7 +74,9 @@ export default function ReviewQueue() {
       .then(([queueResult, datasetResult]) => {
         if (!active) return
         const loadedQueues = queueResult.queues || []
-        const draftDatasets = (datasetResult.datasets || []).filter(dataset => dataset.status === 'draft')
+        const draftDatasets = (datasetResult.datasets || []).filter(dataset => (
+          dataset.status === 'draft' && dataset.taxonomyVersion === REVIEW_QUEUE_TAXONOMY_VERSION
+        ))
         setQueues(loadedQueues)
         setQueueId(current => current || loadedQueues[0]?.id || '')
         setDatasets(draftDatasets)
@@ -225,7 +228,7 @@ export default function ReviewQueue() {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 18 }}>
           <div>
             <h1 style={{ margin: '0 0 5px', fontSize: 22, color: T.textPrimary }}>TK/RE-vurderingskø</h1>
-            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: T.textMuted }}>NEGATIVE krever eksplisitt visuell bekreftelse. EXCLUDE og PENDING blir aldri negative treningsbilder.</p>
+            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: T.textMuted }}>Køen er bundet til TK/RE-taksonomien. NEGATIVE krever eksplisitt visuell bekreftelse; EXCLUDE og PENDING blir aldri negative treningsbilder.</p>
           </div>
           <button onClick={exportQueue} disabled={!queueId} style={{ padding: '9px 13px', border: `1px solid ${T.border}`, borderRadius: 9, background: T.card, color: queueId ? T.textBody : T.textMuted, fontWeight: 700, cursor: queueId ? 'pointer' : 'not-allowed' }}>
             Eksporter gjeldende status

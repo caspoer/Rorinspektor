@@ -15,6 +15,7 @@ const JSON_LIMIT = 5 * 1024 * 1024
 const DEFAULT_UPLOAD_LIMIT = 8 * 1024 * 1024 * 1024
 const ROLES = new Set(['admin', 'employee', 'inspector'])
 const FILE_KINDS = new Set(['video', 'image', 'report_pdf', 'report_docx', 'dataset_image', 'model', 'other'])
+const REVIEW_QUEUE_TAXONOMY_VERSION = 'fp-tk-re-v1'
 const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
 const REVIEW_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1'])
 const REVIEW_PROMOTABLE_DECISIONS = new Set([...REVIEW_POSITIVE_DECISIONS, 'NEGATIVE'])
@@ -1614,6 +1615,9 @@ export function createAppServer({
         const dataset = db.prepare('SELECT * FROM dataset_versions WHERE id=?').get(requireText(body.datasetVersionId, 'Datasettversjon', 160))
         if (!dataset) throw new HttpError(404, 'Datasettversjonen finnes ikke.')
         if (dataset.status !== 'draft') throw new HttpError(409, 'Vurderingsposter kan bare promoteres til et datasettutkast.')
+        if (dataset.taxonomy_version !== REVIEW_QUEUE_TAXONOMY_VERSION) {
+          throw new HttpError(409, `TK/RE-vurderingskøen kan bare promoteres til taksonomien ${REVIEW_QUEUE_TAXONOMY_VERSION}. Flerklassedatasett krever ny full vurdering av alle aktive klasser.`)
+        }
         const annotations = parseJson(item.annotations_json, [])
         const classNames = new Set(Object.values(parseJson(dataset.class_map_json, {})))
         if (annotations.some(annotation => !classNames.has(annotation.className))) {

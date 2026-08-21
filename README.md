@@ -136,7 +136,8 @@ klassekart, taksonomi og frosne terskel samsvarer med en godkjent
 gjennomgang, standardiserte TK/RE-bokser, duplikatkontroll og inspeksjonsbasert
 frysing. Bare bilder som operatøren uttrykkelig godkjenner som `NEGATIVE` brukes
 som harde negativer; umerkede, ventende eller uklare bilder blir aldri automatisk
-negative.
+negative. Zapit-køens vurderinger er bundet til `fp-tk-re-v1` og kan ikke
+promoteres til flerklassedatasett, fordi «ingen TK/RE» ikke betyr «ingen RB/FS».
 
 ## Sikkerhet
 
