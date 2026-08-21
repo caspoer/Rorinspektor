@@ -38,6 +38,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 TAXONOMIES = REPO_ROOT / "server" / "dataset_taxonomies.json"
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 
+# Same limits as normalize_bbox in scripts/build_review_queue_manifest.py and
+# MAX_BOX_AREA / MAX_BOX_SIDE in server/dataset_preparation.py.  A box outside
+# these never reaches a dataset, so counting it would overstate the inventory.
+MAX_BOX_SIDE = 0.90
+MAX_BOX_AREA = 0.45
+
+
+def box_passes_gate(cx: float, cy: float, w: float, h: float) -> bool:
+    if not (0 < w <= MAX_BOX_SIDE and 0 < h <= MAX_BOX_SIDE):
+        return False
+    if w * h > MAX_BOX_AREA:
+        return False
+    return not (cx - w / 2 < 0 or cx + w / 2 > 1 or cy - h / 2 < 0 or cy + h / 2 > 1)
+
 
 class Item:
     __slots__ = ("key", "group", "digest", "negative", "classes", "origin")
@@ -93,6 +107,7 @@ def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool,
             by_stem.setdefault(path.stem, path)
 
     items = []
+    rejected = collections.Counter()
     for label in sorted(labels.glob("*.txt")):
         text = label.read_text(encoding="utf-8", errors="ignore").strip()
         counts = collections.Counter()
@@ -101,8 +116,12 @@ def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool,
             if not parts:
                 continue
             name = class_by_id.get(int(parts[0]))
-            if name:
-                counts[name] += 1
+            if not name:
+                continue
+            if len(parts) == 5 and not box_passes_gate(*(float(v) for v in parts[1:])):
+                rejected[name] += 1
+                continue
+            counts[name] += 1
         image = by_stem.get(label.stem)
         if image is None:
             continue
@@ -122,6 +141,9 @@ def read_yolo_source(root: Path, class_by_id: dict[int, str], hash_images: bool,
             classes=dict(counts),
             origin=root.name,
         ))
+    if rejected:
+        print(f"  {root.name}: {sum(rejected.values())} bokser avvist av geometrigaten "
+              f"({', '.join(f'{k}={v}' for k, v in sorted(rejected.items()))})")
     return items
 
 
