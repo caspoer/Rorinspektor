@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   activationReviewComplete,
+  candidateRegistrationPayload,
   emptyActivationReview,
   modelActivationBlockers,
   modelEvidence,
@@ -66,4 +67,43 @@ test('evidence is read from the immutable artifact manifest', () => {
   assert.equal(evidence.subtypeEvaluation.groupsEvaluated, 4)
   assert.equal(evidence.visualMissAnalysis.cases.length, 1)
   assert.equal(evidence.diagnosticThreshold, 0.001)
+})
+
+test('candidate registration payload preserves frozen provenance and uploaded file ids', () => {
+  const dataset = {
+    id: 'dataset-1',
+    sourceFingerprint: 'SHA256:ABC',
+    taxonomyVersion: 'fp-tk-re-v1',
+    classMap: { 0: 'stikkledning', 1: 'retningsendring' },
+  }
+  const manifest = {
+    schemaVersion: 1,
+    datasetVersionId: dataset.id,
+    datasetFingerprint: dataset.sourceFingerprint,
+    name: 'candidate-run-1',
+    seed: 42,
+    bestEpoch: 38,
+    validationThreshold: 0.15784055,
+    taxonomyVersion: dataset.taxonomyVersion,
+    classMap: { 1: 'retningsendring', 0: 'stikkledning' },
+    thresholdSelection: { split: 'validation', frozen: true, diagnosticOnly: true, diagnosticThreshold: 0.001 },
+    environment: { gpu: 'GPU', cuda: '12.8', pytorch: '2.9', ultralytics: '8.4' },
+    subtypeEvaluation: { groupsEvaluated: 4, classes: { TK: { matches: 2, groundTruth: 4 }, RE: { matches: 3, groundTruth: 5 } } },
+    visualMissAnalysis: { schemaVersion: 1, cases: [] },
+  }
+  const payload = candidateRegistrationPayload(manifest, {
+    weightsFileId: 'weights',
+    subtypeReportFileId: 'subtype',
+    visualMissReportFileId: 'miss',
+  }, dataset)
+  assert.equal(payload.status, 'candidate')
+  assert.equal(payload.weightsFileId, 'weights')
+  assert.equal(payload.validationThreshold, manifest.validationThreshold)
+})
+
+test('candidate registration rejects another dataset before upload registration', () => {
+  assert.throws(() => candidateRegistrationPayload({
+    schemaVersion: 1,
+    datasetVersionId: 'other',
+  }, {}, { id: 'dataset-1' }), /aktive datasettversjonen/)
 })

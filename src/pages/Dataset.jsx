@@ -18,13 +18,21 @@ import { appApi } from '../lib/api.js'
 import {
   ACTIVATION_APPROVALS,
   activationReviewComplete,
+  candidateRegistrationPayload,
   emptyActivationReview,
   modelActivationBlockers,
   modelEvidence,
 } from '../lib/modelRegistry.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER, isInfoType } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
-import { startTraining, getTrainingStatus, startMaterialTraining, getMaterialTrainingStatus } from '../lib/yolo.js'
+import {
+  getTrainingCandidateArtifact,
+  getTrainingCandidateManifest,
+  getTrainingStatus,
+  startMaterialTraining,
+  getMaterialTrainingStatus,
+  startTraining,
+} from '../lib/yolo.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
@@ -56,6 +64,11 @@ function formatThreshold(value) {
 
 function artifactUrl(fileId) {
   return fileId ? `/api/files/${encodeURIComponent(fileId)}` : null
+}
+
+async function sha256Blob(blob) {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase()
 }
 
 // Read an image file and downscale to a max-width JPEG base64 string (no prefix)
@@ -133,6 +146,7 @@ export default function Dataset() {
   const [selectedModelId, setSelectedModelId] = useState('')
   const [activationReview, setActivationReview] = useState(() => emptyActivationReview())
   const [activatingModel, setActivatingModel] = useState(false)
+  const [registeringCandidate, setRegisteringCandidate] = useState(false)
   const trainingClasses = Object.entries(datasetVersion?.classMap || {})
     .sort(([left], [right]) => Number(left) - Number(right))
     .map(([, className]) => className)
@@ -323,6 +337,49 @@ export default function Dataset() {
       setModelMsg(`✕ Aktivering ble avvist: ${error.message}`)
     } finally {
       setActivatingModel(false)
+    }
+  }
+
+  const handleRegisterCandidate = async () => {
+    setTrainMsg('')
+    setRegisteringCandidate(true)
+    try {
+      if (datasetVersion?.status !== 'frozen') throw new Error('Datasettversjonen må være fryst.')
+      const manifest = await getTrainingCandidateManifest()
+      const duplicate = models.find(model =>
+        model.artifactManifest?.checkpoint?.sha256 === manifest.files?.weights?.sha256)
+      if (duplicate) throw new Error(`Kandidaten er allerede registrert som ${duplicate.name}.`)
+
+      const artifactSpecs = [
+        ['weights', 'weightsFileId'],
+        ['subtypeReport', 'subtypeReportFileId'],
+        ['visualMissReport', 'visualMissReportFileId'],
+      ]
+      const uploadedFileIds = {}
+      for (const [artifactKey, targetKey] of artifactSpecs) {
+        const spec = manifest.files?.[artifactKey]
+        if (!spec?.filename || !spec?.sha256 || !spec?.kind) throw new Error(`Kandidatmanifestet mangler ${artifactKey}.`)
+        const blob = await getTrainingCandidateArtifact(artifactKey)
+        const downloadedSha256 = await sha256Blob(blob)
+        if (downloadedSha256 !== String(spec.sha256).toUpperCase()) {
+          throw new Error(`SHA-256 avviker for ${spec.filename}; kandidaten ble ikke registrert.`)
+        }
+        const uploaded = await appApi.uploadFile({ blob, filename: spec.filename, kind: spec.kind })
+        if (String(uploaded.file?.sha256 || '').toUpperCase() !== downloadedSha256) {
+          throw new Error(`Serverlagret SHA-256 avviker for ${spec.filename}.`)
+        }
+        uploadedFileIds[targetKey] = uploaded.file.id
+      }
+      const payload = candidateRegistrationPayload(manifest, uploadedFileIds, datasetVersion)
+      const registered = await appApi.registerModel(datasetVersion.id, payload)
+      setModels(current => [registered.model, ...current])
+      setSelectedModelId(registered.model.id)
+      setActivationReview(emptyActivationReview())
+      setTrainMsg(`✓ Kandidaten ${registered.model.name} er registrert, men ikke aktivert.`)
+    } catch (error) {
+      setTrainMsg(`✕ Kandidatregistrering mislyktes: ${error.message}`)
+    } finally {
+      setRegisteringCandidate(false)
     }
   }
 
@@ -571,6 +628,7 @@ export default function Dataset() {
                 <div style={{ fontWeight: 700, marginBottom: 2 }}>
                   {trainStatus.phase === 'preparing' && '⏳ Forbereder datasett...'}
                   {trainStatus.phase === 'training' && `🤖 Trener (epoke ${trainStatus.epoch}/${trainStatus.total_epochs})`}
+                  {trainStatus.phase === 'evaluating_candidate' && '🧪 Velger terskel på validering og evaluerer kandidaten på frosset testsett…'}
                   {trainStatus.phase === 'candidate_ready' && '✓ Kandidatmodell klar — ikke aktiv før evaluering og godkjenning'}
                   {trainStatus.phase === 'done_without_checkpoint' && '⚠ Trening fullført uten kandidatvekter'}
                   {trainStatus.phase === 'error' && `✕ Feil: ${trainStatus.error}`}
@@ -591,6 +649,20 @@ export default function Dataset() {
             </button>
 
             {trainMsg && <div style={{ marginTop: 8, fontSize: 12, color: trainMsg.startsWith('✓') ? T.success : T.danger }}>{trainMsg}</div>}
+
+            {trainStatus?.phase === 'candidate_ready' && trainStatus?.validation_threshold && (
+              <div style={{ marginTop: 12, padding: '11px', border: `1px solid ${T.successBorder}`, borderRadius: 9, background: T.successLight }}>
+                <div style={{ fontSize: 12, fontWeight: 750, color: T.textPrimary, marginBottom: 4 }}>Evaluert kandidat klar</div>
+                <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 8 }}>
+                  Offisiell terskel {formatThreshold(trainStatus.validation_threshold)} valgt kun på validering · diagnostisk terskel {formatThreshold(trainStatus.diagnostic_threshold)}.
+                  Kandidaten registreres med best.pt, subtype-rapport og visuell PDF-missrapport, men aktiveres ikke.
+                </div>
+                <button type="button" onClick={handleRegisterCandidate} disabled={registeringCandidate}
+                  style={{ width: '100%', padding: '10px', border: `1px solid ${T.successBorder}`, borderRadius: 8, background: registeringCandidate ? T.border : T.success, color: registeringCandidate ? T.textMuted : '#fff', fontSize: 12, fontWeight: 800, cursor: registeringCandidate ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+                  {registeringCandidate ? 'Verifiserer og registrerer artefakter…' : 'Registrer som kandidat for operatørkontroll'}
+                </button>
+              </div>
+            )}
 
             {/* Material model training */}
             <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>

@@ -51,8 +51,13 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 3. Gå til Datasett-fanen → **🚀 Tren YOLO** — datasettet sendes til serveren
 4. Server trener i bakgrunnen (1–3 timer på CPU, ~10 min på GPU)
 5. Når treningen er ferdig ligger vektene som en kandidat i den versjonerte
-   kjøringsmappen. Kandidaten aktiveres ikke før evaluering, visuell
-   miss-gjennomgang, terskelfrysing og eksplisitt godkjenning er fullført.
+   kjøringsmappen. Serveren velger den offisielle terskelen utelukkende på
+   valideringssettet, fryser den og kjører deretter subtype-evaluering på det
+   urørte testsettet. Testsettet brukes aldri til terskelvalg.
+6. Datasett-siden kan hente den ferdige kandidatpakken, kontrollere SHA-256 og
+   registrere den i Node-modellregisteret. Registrering aktiverer ikke modellen.
+7. Kandidaten aktiveres først etter visuell miss-gjennomgang og eksplisitt
+   administratorgodkjenning av alle fire kontrollpunktene.
 
 ---
 
@@ -64,6 +69,8 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 | `POST /analyze` | Send frames, få tilbake observasjoner |
 | `POST /train` | Start trening med datasett |
 | `GET /training-status` | Live status (phase, epoch, errors) |
+| `GET /training-candidate/manifest` | Offentlig kandidatmanifest uten lokale filbaner |
+| `GET /training-candidate/artifacts/{artifact_key}` | Hent allow-listet `weights`, `subtypeReport` eller `visualMissReport` |
 | `GET /docs` | Swagger UI |
 
 ## Versjonert treningskontrakt
@@ -102,6 +109,14 @@ nettsteder nettlesere lar lese svar fra serveren. Standard er åpent (`*`).
   generell COCO-fallback i operasjonell modus.
 - `/train` produserer kandidatvekter i `server/training_runs/<run_id>/`, men
   overskriver aldri den aktive modellen og laster aldri kandidaten automatisk.
+- Etter trening kjøres én lavterskelprediksjon på valideringssettet. Den
+  offisielle terskelen velges deterministisk etter makro-F1, deretter recall,
+  precision og høyeste terskel ved likhet. Først etter at denne terskelen er
+  fryst, åpnes testsettet og subtype-/missrapportene produseres.
+- Kandidatpakken inneholder `best.pt`, `threshold_selection.json`,
+  `subtype_report.json`, `visual_miss_report.json`, en operatørlesbar
+  `visual_miss_report.pdf`, overlays og `candidate_registration.json` med seed,
+  datasettfingeravtrykk, klassekart, miljøversjoner og SHA-256.
 - En modellkontrakt skal først opprettes etter at subtype-evaluering og visuell
   missrapport er godkjent. Missrapporten har ett strukturert case per utekket
   fasitfunn med overlay, prediksjoner ved begge terskler, nærmeste confidence og

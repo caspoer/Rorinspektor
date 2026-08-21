@@ -228,6 +228,30 @@ export async function getTrainingStatus() {
   }
 }
 
+export async function getTrainingCandidateManifest() {
+  const url = getServerUrl()
+  if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')
+  const response = await fetch(`${url}/training-candidate/manifest`)
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Error(payload?.detail || `Kunne ikke hente kandidatmanifest (${response.status}).`)
+  }
+  return payload
+}
+
+export async function getTrainingCandidateArtifact(artifactKey) {
+  const allowed = new Set(['weights', 'subtypeReport', 'visualMissReport'])
+  if (!allowed.has(artifactKey)) throw new Error(`Ukjent kandidat-artefakt: ${artifactKey}`)
+  const url = getServerUrl()
+  if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')
+  const response = await fetch(`${url}/training-candidate/artifacts/${encodeURIComponent(artifactKey)}`)
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null)
+    throw new Error(payload?.detail || `Kunne ikke hente kandidat-artefakt (${response.status}).`)
+  }
+  return response.blob()
+}
+
 export async function startMaterialTraining(datasetEntries, epochs = 30) {
   const url = getServerUrl()
   if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger og legg inn server-URL.')

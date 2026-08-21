@@ -82,3 +82,42 @@ export function modelEvidence(model) {
     diagnosticThreshold: diagnosticThreshold == null ? null : Number(diagnosticThreshold),
   }
 }
+
+function orderedClassMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  return Object.entries(value).sort(([left], [right]) => Number(left) - Number(right))
+}
+
+export function candidateRegistrationPayload(manifest, uploadedFileIds, datasetVersion) {
+  if (!manifest || manifest.schemaVersion !== 1) throw new Error('Kandidatmanifestet mangler eller har feil versjon.')
+  if (!datasetVersion?.id || manifest.datasetVersionId !== datasetVersion.id) {
+    throw new Error('Kandidaten tilhører ikke den aktive datasettversjonen.')
+  }
+  if (manifest.datasetFingerprint !== datasetVersion.sourceFingerprint) {
+    throw new Error('Kandidatens datasettfingeravtrykk avviker fra det frosne datasettet.')
+  }
+  if (manifest.taxonomyVersion !== datasetVersion.taxonomyVersion
+    || JSON.stringify(orderedClassMap(manifest.classMap)) !== JSON.stringify(orderedClassMap(datasetVersion.classMap))) {
+    throw new Error('Kandidatens taksonomi eller klassekart avviker fra det frosne datasettet.')
+  }
+  for (const key of ['weightsFileId', 'subtypeReportFileId', 'visualMissReportFileId']) {
+    if (typeof uploadedFileIds?.[key] !== 'string' || !uploadedFileIds[key]) {
+      throw new Error(`Opplastet kandidat mangler ${key}.`)
+    }
+  }
+  return {
+    name: manifest.name,
+    seed: manifest.seed,
+    bestEpoch: manifest.bestEpoch,
+    validationThreshold: manifest.validationThreshold,
+    taxonomyVersion: manifest.taxonomyVersion,
+    classMap: manifest.classMap,
+    thresholdSelection: manifest.thresholdSelection,
+    environment: manifest.environment,
+    subtypeEvaluation: manifest.subtypeEvaluation,
+    visualMissAnalysis: manifest.visualMissAnalysis,
+    metrics: manifest.metrics || {},
+    status: 'candidate',
+    ...uploadedFileIds,
+  }
+}

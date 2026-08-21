@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from dataset_preparation import (
@@ -19,6 +20,7 @@ from dataset_preparation import (
     training_taxonomy,
     validate_frozen_manifest,
 )
+from candidate_evaluation import evaluate_candidate_run
 from inference_contract import (
     InferenceContractError,
     load_inference_contract,
@@ -137,6 +139,13 @@ _training_state = {
     "artifact_dir": None,
     "best_epoch": None,
     "validation_threshold": None,
+    "diagnostic_threshold": None,
+    "threshold_selection": None,
+    "subtype_evaluation": None,
+    "visual_miss_analysis": None,
+    "evaluation_artifacts": None,
+    "environment": None,
+    "registration_manifest": None,
     "candidate_weights": None,
     "activation_required": False,
 }
@@ -468,11 +477,11 @@ def _runtime_environment() -> dict:
     return {
         "python": sys.version,
         "platform": platform.platform(),
-        "gpu": gpu_names,
+        "gpu": ", ".join(gpu_names) if gpu_names else "CPU",
         "cuda_available": torch.cuda.is_available(),
-        "cuda": torch.version.cuda,
-        "pytorch": torch.__version__,
-        "ultralytics": ultralytics.__version__,
+        "cuda": str(torch.version.cuda or "not_available"),
+        "pytorch": str(torch.__version__),
+        "ultralytics": str(ultralytics.__version__),
     }
 
 
@@ -544,7 +553,11 @@ def _run_training(
             "taxonomy_version": taxonomy_version,
             "class_map": split_manifest["classMap"],
             "artifact_dir": str(root), "best_epoch": None,
-            "validation_threshold": None, "candidate_weights": None,
+            "validation_threshold": None, "diagnostic_threshold": None,
+            "threshold_selection": None, "subtype_evaluation": None,
+            "visual_miss_analysis": None, "evaluation_artifacts": None,
+            "environment": None, "registration_manifest": None,
+            "candidate_weights": None,
             "activation_required": False,
         })
         _write_training_metadata(metadata_path, metadata)
@@ -565,7 +578,9 @@ def _run_training(
 
         from ultralytics import YOLO
 
-        metadata["environment"] = _runtime_environment()
+        environment = _runtime_environment()
+        metadata["environment"] = environment
+        _training_state["environment"] = environment
         metadata["status"] = "training"
         _write_training_metadata(metadata_path, metadata)
 
@@ -590,16 +605,92 @@ def _run_training(
         best_path = root / "run" / "weights" / "best.pt"
         best_epoch = _checkpoint_epoch(best_path) if best_path.exists() else None
 
+        evaluation = None
+        if best_path.exists():
+            metadata["status"] = "evaluating_candidate"
+            _training_state["phase"] = "evaluating_candidate"
+            _write_training_metadata(metadata_path, metadata)
+            candidate_model = YOLO(str(best_path))
+            taxonomy = training_taxonomy(taxonomy_version)
+            evaluation = evaluate_candidate_run(
+                candidate_model,
+                root,
+                {int(class_id): class_name for class_id, class_name in taxonomy["classMap"].items()},
+                taxonomy["evaluationKeyByClass"],
+            )
+
         metrics = {}
         for key, value in (getattr(results, "results_dict", {}) or {}).items():
             try:
                 metrics[str(key)] = float(value)
             except (TypeError, ValueError):
                 metrics[str(key)] = str(value)
+        registration_manifest = None
+        if evaluation and best_path.exists():
+            subtype_path = root / "subtype_report.json"
+            visual_miss_path = root / "visual_miss_report.pdf"
+            registration_manifest = {
+                "schemaVersion": 1,
+                "datasetVersionId": dataset_version_id,
+                "datasetFingerprint": dataset_fingerprint,
+                "name": f"candidate-{run_id}",
+                "seed": training_seed,
+                "bestEpoch": best_epoch,
+                "validationThreshold": evaluation["validation_threshold"],
+                "taxonomyVersion": taxonomy_version,
+                "classMap": split_manifest["classMap"],
+                "thresholdSelection": {
+                    "split": "validation",
+                    "frozen": True,
+                    "diagnosticOnly": True,
+                    "diagnosticThreshold": evaluation["diagnostic_threshold"],
+                },
+                "environment": environment,
+                "subtypeEvaluation": {
+                    "groupsEvaluated": evaluation["subtype_evaluation"]["groupsEvaluated"],
+                    "classes": evaluation["subtype_evaluation"]["classes"],
+                },
+                "visualMissAnalysis": evaluation["visual_miss_analysis"],
+                "metrics": metrics,
+                "status": "candidate",
+                "files": {
+                    "weights": {
+                        "filename": "best.pt",
+                        "kind": "model",
+                        "path": str(best_path.resolve()),
+                        "sha256": sha256_file(best_path),
+                    },
+                    "subtypeReport": {
+                        "filename": "subtype_report.json",
+                        "kind": "other",
+                        "path": str(subtype_path.resolve()),
+                        "sha256": sha256_file(subtype_path),
+                    },
+                    "visualMissReport": {
+                        "filename": "visual_miss_report.pdf",
+                        "kind": "other",
+                        "path": str(visual_miss_path.resolve()),
+                        "sha256": sha256_file(visual_miss_path),
+                    },
+                },
+            }
+            registration_path = root / "candidate_registration.json"
+            registration_path.write_text(
+                json.dumps(registration_manifest, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            evaluation["artifacts"]["candidate_registration.json"] = str(registration_path.resolve())
         metadata.update({
             "status": "candidate_ready" if best_path.exists() else "done_without_checkpoint",
             "finished_at_unix": time.time(),
             "best_epoch": best_epoch,
+            "validation_threshold": evaluation["validation_threshold"] if evaluation else None,
+            "diagnostic_threshold": evaluation["diagnostic_threshold"] if evaluation else None,
+            "threshold_selection": evaluation["threshold_selection"] if evaluation else None,
+            "subtype_evaluation": evaluation["subtype_evaluation"] if evaluation else None,
+            "visual_miss_analysis": evaluation["visual_miss_analysis"] if evaluation else None,
+            "evaluation_artifacts": evaluation["artifacts"] if evaluation else None,
+            "registration_manifest": registration_manifest,
             "candidate_weights": str(best_path) if best_path.exists() else None,
             "candidate_weights_sha256": sha256_file(best_path) if best_path.exists() else None,
             "activation_status": "candidate_only",
@@ -617,6 +708,13 @@ def _run_training(
             "phase": "candidate_ready" if best_path.exists() else "done_without_checkpoint",
             "running": False, "finished_at": time.time(),
             "best_epoch": best_epoch,
+            "validation_threshold": evaluation["validation_threshold"] if evaluation else None,
+            "diagnostic_threshold": evaluation["diagnostic_threshold"] if evaluation else None,
+            "threshold_selection": evaluation["threshold_selection"] if evaluation else None,
+            "subtype_evaluation": evaluation["subtype_evaluation"] if evaluation else None,
+            "visual_miss_analysis": evaluation["visual_miss_analysis"] if evaluation else None,
+            "evaluation_artifacts": evaluation["artifacts"] if evaluation else None,
+            "registration_manifest": registration_manifest,
             "candidate_weights": str(best_path) if best_path.exists() else None,
             "activation_required": best_path.exists(),
         })
@@ -678,7 +776,52 @@ def _validate_training_provenance(req: TrainRequest) -> tuple[str, str]:
 
 @app.get("/training-status")
 def training_status():
-    return _training_state
+    status = dict(_training_state)
+    status["artifact_dir"] = None
+    status["candidate_weights"] = "best.pt" if status.get("candidate_weights") else None
+    artifacts = status.get("evaluation_artifacts")
+    status["evaluation_artifacts"] = sorted(artifacts) if isinstance(artifacts, dict) else None
+    manifest = status.get("registration_manifest")
+    status["registration_manifest"] = _public_candidate_manifest(manifest) if isinstance(manifest, dict) else None
+    return status
+
+
+def _public_candidate_manifest(manifest: dict) -> dict:
+    return {**manifest, "files": {
+        key: {field: value for field, value in artifact.items() if field != "path"}
+        for key, artifact in manifest["files"].items()
+    }}
+
+
+@app.get("/training-candidate/manifest")
+def training_candidate_manifest():
+    manifest = _training_state.get("registration_manifest")
+    if _training_state.get("phase") != "candidate_ready" or not isinstance(manifest, dict):
+        raise HTTPException(status_code=409, detail="Ingen ferdig evaluert kandidat er tilgjengelig.")
+    # Local filesystem paths remain server-internal. The artifact endpoint below
+    # exposes only the three explicitly allow-listed files.
+    return _public_candidate_manifest(manifest)
+
+
+@app.get("/training-candidate/artifacts/{artifact_key}")
+def training_candidate_artifact(artifact_key: str):
+    manifest = _training_state.get("registration_manifest")
+    artifact_dir = _training_state.get("artifact_dir")
+    if _training_state.get("phase") != "candidate_ready" or not isinstance(manifest, dict) or not artifact_dir:
+        raise HTTPException(status_code=409, detail="Ingen ferdig evaluert kandidat er tilgjengelig.")
+    artifact = manifest.get("files", {}).get(artifact_key)
+    if not isinstance(artifact, dict) or artifact_key not in {"weights", "subtypeReport", "visualMissReport"}:
+        raise HTTPException(status_code=404, detail="Ukjent kandidat-artefakt.")
+    root = Path(artifact_dir).resolve()
+    path = Path(str(artifact.get("path") or "")).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=409, detail="Kandidat-artefakten mangler eller ligger utenfor treningspakken.")
+    media_types = {
+        "weights": "application/octet-stream",
+        "subtypeReport": "application/json",
+        "visualMissReport": "application/pdf",
+    }
+    return FileResponse(path, media_type=media_types[artifact_key], filename=artifact["filename"])
 
 
 class MaterialDatasetEntry(BaseModel):
