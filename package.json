@@ -7,6 +7,7 @@
     "dev": "vite",
     "app-server": "node app_server/server.mjs",
     "test:app-server": "node --test app_server/server.test.mjs",
+    "test:report-snapshot": "node --test src/lib/reportSnapshot.test.mjs",
     "test:review-import": "node --test scripts/import_review_queue_manifest.test.mjs",
     "test:review-manifest-builder": "python -m unittest scripts.test_build_review_queue_manifest",
     "accept:review-manifest": "node scripts/accept_review_queue_manifest.mjs",

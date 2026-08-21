@@ -250,6 +250,7 @@ export default function Report() {
   const [showVideoModal, setShowVideoModal] = useState(false)
   const [videoUrl, setVideoUrl] = useState(null)
   const [activeReport, setActiveReport] = useState(null)
+  const [reportHistory, setReportHistory] = useState([])
   const [reportAction, setReportAction] = useState('')
   const [reportError, setReportError] = useState('')
   const [reportValidationErrors, setReportValidationErrors] = useState([])
@@ -289,6 +290,7 @@ export default function Report() {
       .then(payload => {
         if (!active) return
         const report = payload.reports?.[0] || null
+        setReportHistory(payload.reports || [])
         setActiveReport(report)
         if (report?.summary) setReportText(report.summary)
         setReviewChecklist(report?.reviewChecklist && Object.keys(report.reviewChecklist).length
@@ -393,6 +395,8 @@ export default function Report() {
       })
       const attached = await appApi.attachReportArtifact(created.report.id, uploaded.file.id, 'pdf')
       setActiveReport(attached.report)
+      setReportHistory(current => [attached.report, ...current.filter(report => report.id !== attached.report.id)]
+        .sort((left, right) => right.version - left.version))
     } catch (error) {
       setReportError(error.message || 'Rapportutkastet kunne ikke lagres.')
     } finally {
@@ -407,6 +411,11 @@ export default function Report() {
     try {
       const result = await appApi.approveReport(activeReport.id, reviewChecklist, REPORT_REVIEW_CHECKLIST_VERSION)
       setActiveReport(result.report)
+      setReportHistory(current => current.map(report => {
+        if (report.id === result.report.id) return result.report
+        if (report.status === 'approved') return { ...report, status: 'superseded' }
+        return report
+      }).sort((left, right) => right.version - left.version))
     } catch (error) {
       setReportError(error.message || 'Rapporten kunne ikke godkjennes.')
     } finally {
@@ -535,6 +544,49 @@ export default function Report() {
               )}
             </div>
           </div>
+
+          {reportHistory.length > 0 && (
+            <section aria-label="Rapporthistorikk" style={{ border: `1px solid ${T.border}`, borderRadius: 8, padding: '12px 14px', marginBottom: 18, background: T.card }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: T.textBody, marginBottom: 8 }}>Rapporthistorikk</div>
+              <div style={{ display: 'grid', gap: 7 }}>
+                {reportHistory.map(report => {
+                  const status = {
+                    approved: { label: 'Godkjent', color: T.success, background: T.successLight, border: T.successBorder },
+                    superseded: { label: 'Erstattet', color: T.textMuted, background: '#F5F5F5', border: T.border },
+                    draft: { label: 'Utkast', color: T.warning, background: T.warningLight, border: T.warningBorder },
+                  }[report.status] || { label: report.status, color: T.textMuted, background: '#F5F5F5', border: T.border }
+                  return (
+                    <div key={report.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 9px', border: `1px solid ${status.border}`, borderRadius: 6, background: status.background }}>
+                      <div style={{ minWidth: 76 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: T.textBody }}>Versjon {report.version}</div>
+                        <div style={{ fontSize: 10.5, fontWeight: 700, color: status.color }}>{status.label}</div>
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0, fontSize: 10.5, color: T.textMuted }}>
+                        <div>Opprettet {new Date(report.createdAt).toLocaleString('nb-NO')}</div>
+                        {report.approvedAt && <div>Godkjent {new Date(report.approvedAt).toLocaleString('nb-NO')}</div>}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {report.pdfFileId && (
+                          <button type="button" onClick={() => window.open(`/api/files/${report.pdfFileId}`, '_blank', 'noopener,noreferrer')}
+                            aria-label={`Åpne PDF for rapportversjon ${report.version}`}
+                            style={{ padding: '5px 8px', borderRadius: 5, border: `1px solid ${T.border}`, background: '#fff', color: T.textBody, fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}>
+                            PDF
+                          </button>
+                        )}
+                        {report.docxFileId && (
+                          <button type="button" onClick={() => window.open(`/api/files/${report.docxFileId}`, '_blank', 'noopener,noreferrer')}
+                            aria-label={`Åpne DOCX for rapportversjon ${report.version}`}
+                            style={{ padding: '5px 8px', borderRadius: 5, border: `1px solid ${T.border}`, background: '#fff', color: T.textBody, fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}>
+                            DOCX
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Summary table */}
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 16 }}>

@@ -319,6 +319,47 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(approvedPdfBytes.subarray(0, 4).toString('ascii'), '%PDF')
   assert.ok(approvedPdfBytes.length > observationImageBytes.length)
 
+  const replacementSnapshot = buildReportSnapshot(
+    syncedJob,
+    'Ny operatørkontrollert vurdering som erstatter forrige godkjente rapport.',
+    '2026-08-20T13:00:00.000Z',
+  )
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001/reports', {
+    method: 'POST',
+    body: {
+      standard: 'Norsk Vann 234/2018', title: 'Revidert testinspeksjon',
+      summary: replacementSnapshot.summary, content: replacementSnapshot,
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  assert.equal(result.payload.report.version, 3)
+  const replacementReportId = result.payload.report.id
+  result = await readResponse(await api(`/api/reports/${replacementReportId}/artifacts`, {
+    method: 'POST', body: { fileId: reportFileId, kind: 'pdf' },
+  }))
+  assert.equal(result.response.status, 200)
+  result = await readResponse(await api(`/api/reports/${replacementReportId}/approve`, {
+    method: 'POST', body: { confirmed: true, checklistVersion: REPORT_REVIEW_CHECKLIST_VERSION, checklist },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.report.status, 'approved')
+  assert.equal(result.payload.report.version, 3)
+  assert.notEqual(result.payload.report.pdfFileId, approvedPdfFileId)
+  const replacementApprovedPdfFileId = result.payload.report.pdfFileId
+
+  result = await readResponse(await api('/api/jobs/JOB-TEST-001'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.reports.length, 3)
+  assert.deepEqual(result.payload.reports.map(report => [report.version, report.status]), [
+    [3, 'approved'], [2, 'superseded'], [1, 'draft'],
+  ])
+  assert.equal(result.payload.reports[1].pdfFileId, approvedPdfFileId)
+  assert.match(result.payload.reports[1].approvedPdfSha256, /^[A-F0-9]{64}$/)
+  const historicalApprovedPdf = await api(`/api/files/${approvedPdfFileId}`)
+  assert.equal(historicalApprovedPdf.status, 200)
+  const replacementApprovedPdf = await api(`/api/files/${replacementApprovedPdfFileId}`)
+  assert.equal(replacementApprovedPdf.status, 200)
+
   result = await readResponse(await api('/api/datasets', {
     method: 'POST',
     body: {
@@ -1112,10 +1153,11 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.job.segmenter.length, 1)
   assert.equal(result.payload.observations.length, 1)
-  assert.equal(result.payload.files.length, 4)
-  assert.equal(result.payload.files.filter(file => file.kind === 'report_pdf').length, 2)
-  assert.equal(result.payload.reports.length, 2)
+  assert.equal(result.payload.files.length, 5)
+  assert.equal(result.payload.files.filter(file => file.kind === 'report_pdf').length, 3)
+  assert.equal(result.payload.reports.length, 3)
   assert.equal(result.payload.reports[0].status, 'approved')
+  assert.equal(result.payload.reports[1].status, 'superseded')
   assert.match(result.payload.reports[0].approvedPdfSha256, /^[A-F0-9]{64}$/)
 
   result = await readResponse(await api('/api/auth/logout', { method: 'POST', body: {} }))
