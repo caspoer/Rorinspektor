@@ -51,6 +51,11 @@ server/material_training_run/
 # Raw labeled training images (~700 MB) — not needed to run the app
 zapit_bilder/
 
+# Derived VLM manifests contain customer addresses and absolute local paths.
+# Keep the local source data out of Git; publish only explicitly anonymized exports.
+/data/rorrapport_video/dataset_manifest.csv
+/data/rorrapport_video/rorrapport_video_sft.json
+
 # Generic pretrained base model — auto-downloaded by ultralytics if missing
 /yolov8n.pt
 
