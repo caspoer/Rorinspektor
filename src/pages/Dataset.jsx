@@ -14,6 +14,14 @@ import {
   saveToDataset,
 } from '../lib/storage.js'
 import { useAuth } from '../lib/auth-context.js'
+import { appApi } from '../lib/api.js'
+import {
+  ACTIVATION_APPROVALS,
+  activationReviewComplete,
+  emptyActivationReview,
+  modelActivationBlockers,
+  modelEvidence,
+} from '../lib/modelRegistry.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER, MATERIAL_KLASSER, isInfoType } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { startTraining, getTrainingStatus, startMaterialTraining, getMaterialTrainingStatus } from '../lib/yolo.js'
@@ -25,6 +33,30 @@ const YOLO_CLASSES = OBSERVATIONS.map((o, i) => ({ id: i, kode: o.kode, navn: o.
 const emptyAnnotation = () => ({ type: 'normal', kode: 'NORMAL', grad: 3, klokke: '12', merknad: '', reviewed: false })
 
 const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp,image/bmp,image/*'
+
+const MODEL_STATUS_LABELS = {
+  candidate: 'Kandidat',
+  baseline: 'Baseline',
+  retired: 'Pensjonert',
+}
+
+const MISS_CLASSIFICATION_LABELS = {
+  no_response: 'Ingen respons',
+  low_confidence: 'Lav confidence',
+  localization_error: 'Lokaliseringsfeil',
+  wrong_structure: 'Feil struktur',
+  evaluator_error: 'Evaluatorfeil',
+  ground_truth_problem: 'Fasitproblem',
+}
+
+function formatThreshold(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? number.toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '—'
+}
+
+function artifactUrl(fileId) {
+  return fileId ? `/api/files/${encodeURIComponent(fileId)}` : null
+}
 
 // Read an image file and downscale to a max-width JPEG base64 string (no prefix)
 function imageFileToBase64(file, maxW = 640) {
@@ -94,6 +126,13 @@ export default function Dataset() {
   const [freezing, setFreezing] = useState(false)
   const [matTrainStatus, setMatTrainStatus] = useState(null)
   const [matTrainMsg, setMatTrainMsg] = useState('')
+  const [models, setModels] = useState([])
+  const [activeModel, setActiveModel] = useState(null)
+  const [modelsLoading, setModelsLoading] = useState(false)
+  const [modelMsg, setModelMsg] = useState('')
+  const [selectedModelId, setSelectedModelId] = useState('')
+  const [activationReview, setActivationReview] = useState(() => emptyActivationReview())
+  const [activatingModel, setActivatingModel] = useState(false)
   const trainingClasses = Object.entries(datasetVersion?.classMap || {})
     .sort(([left], [right]) => Number(left) - Number(right))
     .map(([, className]) => className)
@@ -130,6 +169,28 @@ export default function Dataset() {
     const id = setInterval(poll, 5000)
     return () => clearInterval(id)
   }, [])
+
+  useEffect(() => {
+    if (!datasetVersion?.id || !['admin', 'inspector'].includes(user?.role)) return
+    let active = true
+    Promise.all([
+      appApi.listModels(datasetVersion.id),
+      appApi.getActiveModel(),
+    ]).then(([listing, operational]) => {
+      if (!active) return
+      const nextModels = listing.models || []
+      setModels(nextModels)
+      setActiveModel(operational.model || null)
+      setSelectedModelId(current => nextModels.some(model => model.id === current)
+        ? current
+        : (nextModels.find(model => model.status === 'candidate')?.id || ''))
+    }).catch(error => {
+      if (active) setModelMsg(`✕ Kunne ikke hente modellregisteret: ${error.message}`)
+    }).finally(() => {
+      if (active) setModelsLoading(false)
+    })
+    return () => { active = false }
+  }, [datasetVersion?.id, user?.role])
 
   const handleTrain = async () => {
     setTrainMsg('')
@@ -207,6 +268,62 @@ export default function Dataset() {
     a.href = URL.createObjectURL(blob)
     a.download = `ror_yolo_box_manifest_${Date.now()}.json`
     a.click()
+  }
+
+  const refreshModelRegistry = async () => {
+    if (!datasetVersion?.id) return
+    setModelsLoading(true)
+    try {
+      const [listing, operational] = await Promise.all([
+        appApi.listModels(datasetVersion.id),
+        appApi.getActiveModel(),
+      ])
+      setModels(listing.models || [])
+      setActiveModel(operational.model || null)
+      setSelectedModelId(current => (listing.models || []).some(model => model.id === current)
+        ? current
+        : ((listing.models || []).find(model => model.status === 'candidate')?.id || ''))
+    } catch (error) {
+      setModelMsg(`✕ Kunne ikke hente modellregisteret: ${error.message}`)
+    } finally {
+      setModelsLoading(false)
+    }
+  }
+
+  const handleActivateModel = async () => {
+    const model = models.find(item => item.id === selectedModelId)
+    const blockers = modelActivationBlockers(model, { role: user?.role, activeModelId: activeModel?.id })
+    setModelMsg('')
+    if (blockers.length) {
+      setModelMsg(`✕ ${blockers.join(' ')}`)
+      return
+    }
+    if (!activationReviewComplete(activationReview)) {
+      setModelMsg('✕ Alle fire kontrollpunkter og et operatørnotat må fylles ut.')
+      return
+    }
+    const confirmed = window.confirm(
+      `Aktivere ${model.name} som operasjonell modell? Dagens modell erstattes kontrollert, og analyseserveren må startes på nytt.`
+    )
+    if (!confirmed) return
+    setActivatingModel(true)
+    try {
+      const result = await appApi.activateModel(model.id, {
+        ...activationReview,
+        operatorNotes: activationReview.operatorNotes.trim(),
+      })
+      setActiveModel(result.model)
+      setModels(current => current.map(item => item.id === result.model.id ? result.model : item))
+      setActivationReview(emptyActivationReview())
+      setSelectedModelId('')
+      setModelMsg(result.deployment?.restartRequired
+        ? '✓ Modellen er aktivert og kontrakten er lagret. Start analyseserveren på nytt før nye analyser.'
+        : '✓ Modellen er aktivert.')
+    } catch (error) {
+      setModelMsg(`✕ Aktivering ble avvist: ${error.message}`)
+    } finally {
+      setActivatingModel(false)
+    }
   }
 
   const handleDelete = async (id) => {
@@ -407,6 +524,9 @@ export default function Dataset() {
   const counts = OBSERVATIONS.map(o => ({ ...o, count: entries.filter(e => e.observation_type === o.id).length }))
   const sevColor = (grad) => SEVERITY.find(s => s.grad === grad)?.farge || T.textMuted
   const obsInfo = (type) => OBSERVATIONS.find(o => o.id === type) || { ikon: '◦', farge: T.textMuted }
+  const selectedModel = models.find(model => model.id === selectedModelId) || null
+  const selectedModelBlockers = modelActivationBlockers(selectedModel, { role: user?.role, activeModelId: activeModel?.id })
+  const canActivateSelectedModel = selectedModelBlockers.length === 0 && activationReviewComplete(activationReview)
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
@@ -500,6 +620,192 @@ export default function Dataset() {
               </button>
               {matTrainMsg && <div style={{ marginTop: 8, fontSize: 12, color: matTrainMsg.startsWith('✓') ? T.success : T.danger }}>{matTrainMsg}</div>}
             </div>
+          </div>
+        )}
+
+        {/* ── OPERASJONELT MODELLREGISTER ── */}
+        {datasetVersion?.id && ['admin', 'inspector'].includes(user?.role) && (
+          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '16px', marginBottom: 20, boxShadow: T.shadow }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em' }}>OPERASJONELT MODELLREGISTER</div>
+              <button type="button" onClick={refreshModelRegistry} disabled={modelsLoading}
+                style={{ padding: '6px 9px', border: `1px solid ${T.border}`, borderRadius: 8, background: T.input, color: T.textBody, fontSize: 11, cursor: modelsLoading ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+                {modelsLoading ? 'Henter…' : 'Oppdater'}
+              </button>
+            </div>
+            <p style={{ fontSize: 12, color: T.textMuted, margin: '0 0 12px' }}>
+              En ferdig trening lager bare en kandidat. Aktivering krever en frossen datasettversjon, komplette artefakter,
+              treff for hver intern subtype og eksplisitt administratorgodkjenning. Ingen kandidat aktiveres automatisk.
+            </p>
+
+            <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${activeModel ? T.successBorder : T.border}`, background: activeModel ? T.successLight : T.input, marginBottom: 12 }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: activeModel ? T.success : T.textMuted, letterSpacing: '0.08em', marginBottom: 4 }}>AKTIV I PRODUKSJON</div>
+              {activeModel ? (
+                <>
+                  <div style={{ fontSize: 13, fontWeight: 750, color: T.textPrimary }}>{activeModel.name}</div>
+                  <div style={{ fontSize: 11, color: T.textMuted, marginTop: 3 }}>
+                    {activeModel.taxonomyVersion} · terskel {formatThreshold(activeModel.validationThreshold)} · epoke {activeModel.bestEpoch ?? '—'}
+                    {activeModel.operationalActivation?.activatedAt ? ` · aktivert ${new Date(activeModel.operationalActivation.activatedAt).toLocaleString('nb-NO')}` : ''}
+                  </div>
+                  {activeModel.operationalActivation?.contractSha256 && (
+                    <div style={{ fontSize: 10, color: T.textMuted, marginTop: 5, overflowWrap: 'anywhere' }}>
+                      Kontrakt SHA-256: <code>{activeModel.operationalActivation.contractSha256}</code>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div style={{ fontSize: 12, color: T.textMuted }}>Ingen operasjonell modell er registrert som aktiv.</div>
+              )}
+            </div>
+
+            {modelsLoading && models.length === 0 ? (
+              <div style={{ fontSize: 12, color: T.textMuted }}>Henter registrerte modeller…</div>
+            ) : models.length === 0 ? (
+              <div style={{ fontSize: 12, color: T.textMuted, padding: '10px 0' }}>
+                Ingen modell er registrert mot denne datasettversjonen ennå. Registrering må inneholde best.pt, subtype-rapport,
+                visuell missrapport, miljøversjoner, seed og den frosne terskelen.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {models.map(model => {
+                  const evidence = modelEvidence(model)
+                  const subtypeClasses = Object.entries(evidence.subtypeEvaluation?.classes || {})
+                  const missCases = evidence.visualMissAnalysis?.cases || []
+                  const isActive = activeModel?.id === model.id
+                  const blockers = modelActivationBlockers(model, { role: user?.role, activeModelId: activeModel?.id })
+                  const checkpoint = model.artifactManifest?.checkpoint || {}
+                  const subtypeArtifact = model.artifactManifest?.reports?.subtype || {}
+                  const missArtifact = model.artifactManifest?.reports?.visualMiss || {}
+                  return (
+                    <details key={model.id} open={selectedModelId === model.id}
+                      style={{ border: `1px solid ${isActive ? T.successBorder : T.border}`, borderRadius: 10, background: isActive ? T.successLight : T.input, overflow: 'hidden' }}>
+                      <summary style={{ listStyle: 'none', cursor: 'pointer', padding: '11px 12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 750, color: T.textPrimary }}>{model.name}</div>
+                            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 3 }}>
+                              {isActive ? 'Operasjonelt aktiv' : (MODEL_STATUS_LABELS[model.status] || model.status)} · {model.taxonomyVersion}
+                              {' · '}epoke {model.bestEpoch ?? '—'} · terskel {formatThreshold(model.validationThreshold)}
+                            </div>
+                          </div>
+                          <span style={{ flexShrink: 0, padding: '3px 7px', borderRadius: 999, fontSize: 10, fontWeight: 800, color: blockers.length ? T.danger : T.success, background: blockers.length ? T.dangerLight : T.successLight, border: `1px solid ${blockers.length ? T.dangerBorder : T.successBorder}` }}>
+                            {blockers.length ? `${blockers.length} sperre${blockers.length === 1 ? '' : 'r'}` : 'Klar for godkjenning'}
+                          </span>
+                        </div>
+                      </summary>
+
+                      <div style={{ borderTop: `1px solid ${T.border}`, padding: '12px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginBottom: 10 }}>
+                          <div style={{ fontSize: 11, color: T.textBody }}><b>Seed:</b> {model.seed}</div>
+                          <div style={{ fontSize: 11, color: T.textBody }}><b>Validering:</b> {formatThreshold(model.validationThreshold)}</div>
+                          <div style={{ fontSize: 11, color: T.textBody }}><b>Diagnostisk:</b> {formatThreshold(evidence.diagnosticThreshold)}</div>
+                          <div style={{ fontSize: 11, color: T.textBody }}><b>Grupper evaluert:</b> {evidence.subtypeEvaluation?.groupsEvaluated ?? '—'}</div>
+                        </div>
+
+                        <div style={{ fontSize: 10, fontWeight: 800, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 5 }}>SUBTYPE-RESULTAT</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                          {subtypeClasses.length ? subtypeClasses.map(([className, result]) => (
+                            <span key={className} style={{ padding: '5px 8px', borderRadius: 7, border: `1px solid ${Number(result.matches) > 0 ? T.successBorder : T.dangerBorder}`, background: Number(result.matches) > 0 ? T.successLight : T.dangerLight, color: T.textBody, fontSize: 11 }}>
+                              <b>{className}</b>: {result.matches}/{result.groundTruth}
+                            </span>
+                          )) : <span style={{ fontSize: 11, color: T.danger }}>Mangler subtype-evaluering.</span>}
+                        </div>
+
+                        <details style={{ marginBottom: 10 }}>
+                          <summary style={{ cursor: 'pointer', fontSize: 11, fontWeight: 750, color: T.textBody }}>
+                            Visuell missanalyse ({missCases.length} tilfelle{missCases.length === 1 ? '' : 'r'})
+                          </summary>
+                          <div style={{ display: 'grid', gap: 6, marginTop: 7 }}>
+                            {missCases.length ? missCases.map(item => (
+                              <div key={item.caseId} style={{ padding: '7px 8px', border: `1px solid ${item.classification === 'evaluator_error' || item.classification === 'ground_truth_problem' ? T.dangerBorder : T.border}`, borderRadius: 7, fontSize: 10, color: T.textBody }}>
+                                <b>{item.caseId}</b> · {item.evaluationKey} · {MISS_CLASSIFICATION_LABELS[item.classification] || item.classification}
+                                {' · '}offisiell/lav: {item.officialPredictions}/{item.diagnosticPredictions}
+                                {item.nearestPrediction ? ` · conf ${formatThreshold(item.nearestPrediction.confidence)} · IoU ${formatThreshold(item.nearestPrediction.iou)}` : ' · ingen nær prediksjon'}
+                                <div style={{ color: T.textMuted, marginTop: 2, overflowWrap: 'anywhere' }}>{item.inspectionGroup} · {item.overlayPath}</div>
+                              </div>
+                            )) : <div style={{ color: T.textMuted, fontSize: 10 }}>Ingen miss i den strukturerte analysen.</div>}
+                          </div>
+                        </details>
+
+                        <details style={{ marginBottom: 10 }}>
+                          <summary style={{ cursor: 'pointer', fontSize: 11, fontWeight: 750, color: T.textBody }}>Artefakter, miljø og SHA-256</summary>
+                          <div style={{ display: 'grid', gap: 5, marginTop: 7, fontSize: 10, color: T.textMuted }}>
+                            <div>Klassekart: <code>{JSON.stringify(model.classMap || {})}</code></div>
+                            <div>GPU/CUDA: {model.environment?.gpu || '—'} / {model.environment?.cuda || '—'}</div>
+                            <div>PyTorch/Ultralytics: {model.environment?.pytorch || '—'} / {model.environment?.ultralytics || '—'}</div>
+                            <div style={{ overflowWrap: 'anywhere' }}>best.pt SHA-256: <code>{checkpoint.sha256 || '—'}</code></div>
+                            <div style={{ overflowWrap: 'anywhere' }}>Subtype SHA-256: <code>{subtypeArtifact.sha256 || '—'}</code></div>
+                            <div style={{ overflowWrap: 'anywhere' }}>Missrapport SHA-256: <code>{missArtifact.sha256 || '—'}</code></div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 3 }}>
+                              {artifactUrl(model.weightsFileId) && <a href={artifactUrl(model.weightsFileId)} style={{ color: T.accent }}>best.pt</a>}
+                              {artifactUrl(model.subtypeReportFileId) && <a href={artifactUrl(model.subtypeReportFileId)} target="_blank" rel="noreferrer" style={{ color: T.accent }}>Subtype-rapport</a>}
+                              {artifactUrl(model.visualMissReportFileId) && <a href={artifactUrl(model.visualMissReportFileId)} target="_blank" rel="noreferrer" style={{ color: T.accent }}>Visuell missrapport</a>}
+                            </div>
+                          </div>
+                        </details>
+
+                        {blockers.length > 0 && (
+                          <div style={{ padding: '8px 9px', borderRadius: 7, border: `1px solid ${T.dangerBorder}`, background: T.dangerLight, color: T.danger, fontSize: 10, marginBottom: 9 }}>
+                            {blockers.map(value => <div key={value}>• {value}</div>)}
+                          </div>
+                        )}
+
+                        {user?.role === 'admin' && model.status === 'candidate' && !isActive && (
+                          <button type="button" onClick={() => {
+                            setSelectedModelId(model.id)
+                            setActivationReview(emptyActivationReview())
+                            setModelMsg('')
+                          }}
+                            style={{ width: '100%', padding: '9px', border: `1px solid ${T.accentBorder}`, borderRadius: 8, background: selectedModelId === model.id ? T.accent : T.accentLight, color: selectedModelId === model.id ? '#fff' : T.accent, fontSize: 12, fontWeight: 750, cursor: 'pointer', fontFamily: T.fontSans }}>
+                            {selectedModelId === model.id ? 'Valgt for aktiveringskontroll' : 'Velg kandidat for aktiveringskontroll'}
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  )
+                })}
+              </div>
+            )}
+
+            {user?.role === 'admin' && selectedModel && (
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: T.textLabel, letterSpacing: '0.08em', marginBottom: 8 }}>
+                  AKTIVERINGSKONTROLL — {selectedModel.name}
+                </div>
+                {ACTIVATION_APPROVALS.map(item => (
+                  <label key={item.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '8px 9px', marginBottom: 6, border: `1px solid ${T.border}`, borderRadius: 8, background: T.input, color: T.textBody, fontSize: 11, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={activationReview[item.key] === true}
+                      onChange={event => setActivationReview(current => ({ ...current, [item.key]: event.target.checked }))} />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+                <label style={{ display: 'block', marginTop: 9 }}>
+                  <span style={{ display: 'block', fontSize: 10, fontWeight: 800, color: T.textLabel, letterSpacing: '0.06em', marginBottom: 5 }}>OPERATØRNOTAT (OBLIGATORISK)</span>
+                  <textarea value={activationReview.operatorNotes}
+                    onChange={event => setActivationReview(current => ({ ...current, operatorNotes: event.target.value }))}
+                    maxLength={4000} rows={4}
+                    placeholder="Beskriv hva som er kontrollert, beslutningen og eventuelle kjente begrensninger."
+                    style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '9px 10px', background: T.input, border: `1.5px solid ${T.inputBorder}`, borderRadius: 8, color: T.textPrimary, fontSize: 12, fontFamily: T.fontSans }} />
+                </label>
+                {selectedModelBlockers.length > 0 && (
+                  <div style={{ marginTop: 8, fontSize: 10, color: T.danger }}>
+                    Aktivering er sperret: {selectedModelBlockers.join(' ')}
+                  </div>
+                )}
+                <button type="button" onClick={handleActivateModel}
+                  disabled={activatingModel || !canActivateSelectedModel}
+                  style={{ width: '100%', padding: '11px', marginTop: 10, border: 'none', borderRadius: 9, background: activatingModel || !canActivateSelectedModel ? T.border : T.danger, color: activatingModel || !canActivateSelectedModel ? T.textMuted : '#fff', fontSize: 13, fontWeight: 800, cursor: activatingModel || !canActivateSelectedModel ? 'not-allowed' : 'pointer', fontFamily: T.fontSans }}>
+                  {activatingModel ? 'Aktiverer kontrollert…' : 'Aktiver som operasjonell modell'}
+                </button>
+              </div>
+            )}
+
+            {user?.role !== 'admin' && (
+              <div style={{ marginTop: 10, fontSize: 10, color: T.textMuted }}>Du kan kontrollere modellbevisene, men bare administrator kan aktivere en kandidat.</div>
+            )}
+            {modelMsg && (
+              <div style={{ marginTop: 10, fontSize: 12, color: modelMsg.startsWith('✓') ? T.success : T.danger }}>{modelMsg}</div>
+            )}
           </div>
         )}
 
