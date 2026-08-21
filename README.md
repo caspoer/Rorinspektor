@@ -70,6 +70,8 @@ Viktige servervariabler:
 - `APP_STORAGE_DIR`: opplastede videoer, bilder, modeller og rapporter.
 - `APP_BACKUP_DIR`: varig mappe for databasebackuper. Standard er `backups`
   ved siden av `APP_DB_PATH`.
+- `APP_OPERATIONAL_MODEL_DIR`: katalogen der en eksplisitt godkjent modell
+  distribueres som `best.pt` og `model_contract.json`. Standard er `server/`.
 - `APP_ALLOWED_ORIGINS`: kommaseparerte nettleser-origin som får bruke API-et.
 
 Ved import av en ny review-kø tar serveren automatisk én full databasebackup
@@ -95,27 +97,42 @@ bokser per klasse, maksimalt 3:1 klasseubalanse, minst 20 eksplisitt bekreftede
 normalbilder og representasjon av alle klasser samt normalbilder i train, val
 og test. Review-køen for Zapit er fortsatt en separat, låst TK/RE-arbeidsflyt.
 
+En registrert modell er bare en kandidat. `POST /api/models/:id/activate`
+krever administratorrolle og eksplisitt operatørgodkjenning av subtype-rapport,
+visuell missrapport, valideringsterskel og utrulling. Aktiveringen blokkeres ved
+null treff for en intern klasse, endrede artefaktbytes, avvikende datasettbevis
+eller en taksonomi som fortsatt har `draft`-status. Ved godkjenning skrives en
+SHA-256-verifisert modellkontrakt atomisk; forrige modell og kontrakt bevares i
+`model_backups/`. Python-serveren må startes på nytt før den nye modellen tas i
+bruk. `GET /api/models/active` viser den registrerte operasjonelle modellen.
+
+Modellregistreringen krever også en maskinlesbar visuell missanalyse ved både
+den frosne offisielle terskelen og en lav diagnostisk terskel. Hvert udekket
+fasitfunn må vise inspeksjonsgruppe, overlay-referanse, prediksjonstellinger,
+nærmeste confidence/IoU og én av kategoriene `no_response`, `low_confidence`,
+`localization_error`, `wrong_structure`, `evaluator_error` eller
+`ground_truth_problem`. Antallet caser må være nøyaktig likt rapportert antall
+miss per valgt internklasse. Lavterskelresultatet kan forklare et miss, men kan
+aldri endre den offisielle terskelen. Kandidater med uløst evaluatorfeil eller
+fasitproblem kan registreres for sporbarhet, men kan ikke aktiveres før fasit
+eller evaluator er rettet og evalueringen er kjørt på nytt.
+
 ## Status på egentrent YOLO-modell
 
-Repoet inneholder flere treningskjøringer med svært ulikt resultat:
+Den dokumenterte TK/RE-baselinen ligger under
+`runs/fp_internal_tk_re/yolo26n_tk_re_internal_v3_640_e80_20260819/` med
+reproduksjonspakke og `best.pt` fra epoke 38. Den offisielle terskelen ble valgt
+på valideringssettet og fryst til `0.1578405499458313`. Subtype-resultatet
+`TK: 0/6` på fire inspeksjonsgrupper viser TK-kollaps. Baselinevektene bevares
+som sammenligningsgrunnlag, men modellen er ikke kvalifisert for operasjonell
+aktivering.
 
-| Kjøring | Datasett | Epoker | mAP50 | mAP50-95 | Precision | Recall |
-|---|---|---|---|---|---|---|
-| `runs/detect/training_run/run` | App-eksportert (korrekt taksonomi, 32 klasser) | 50 | **0,68** | 0,59 | 0,88 | 0,58 |
-| `runs/detect/train`, `train-2` | `zapit_bilder`-lignende eksport fra `Downloads/yolo_dataset` | 50 | 0,30 | 0,30 | 0,56 | 0,31 |
-
-Den svake kjøringen brukte data eksportert fra `zapit_bilder/` — en mappe med
-~9300 bilder sortert på en **annen kodetaksonomi** (2-bokstavskoder som `TK`,
-`RE`, `IF`, `UB`, `VN` …) enn den appen faktisk trener og predikerer mot
-(`CLASS_MAP` i `server/main.py`, 3-bokstavs WRc-koder som `CRL`, `BAB`, `DEB`).
-Fordelingen i `zapit_bilder/` er dessuten svært skjev (TK: 2450 bilder, flere
-klasser med kun 1–5 bilder), noe som forklarer den lave presisjonen/recall.
-
-**Konsekvens:** `zapit_bilder/` er per i dag et ubrukt datasett — det matcher
-ikke klasseskjemaet appen bruker, og bør enten (a) mappes om til
-WRc-kodene i `observations.js`/`CLASS_MAP` før det brukes til trening, eller
-(b) la det ligge og heller vokse det appgenererte datasettet (Dataset-fanen),
-som er det som faktisk ga den brukbare modellen (mAP50 0,68).
+En fil som tilfeldigvis heter `server/best.pt` regnes aldri som baselinen eller
+som godkjent modell. Python-serveren krever at filens eksakte SHA-256,
+klassekart, taksonomi og frosne terskel samsvarer med en godkjent
+`model_contract.json`. Zapit-bilder kan først inngå etter eksplisitt visuell
+gjennomgang, standardiserte TK/RE-bokser, duplikatkontroll og inspeksjonsbasert
+frysing; umerkede eller uklare bilder blir aldri automatisk negative.
 
 ## Sikkerhet
 

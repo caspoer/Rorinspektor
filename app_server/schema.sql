@@ -232,6 +232,20 @@ CREATE TABLE IF NOT EXISTS model_versions (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS operational_model_activations (
+  id TEXT PRIMARY KEY,
+  model_version_id TEXT NOT NULL REFERENCES model_versions(id),
+  activated_by_user_id TEXT NOT NULL REFERENCES users(id),
+  weights_sha256 TEXT NOT NULL,
+  contract_sha256 TEXT NOT NULL,
+  contract_json TEXT NOT NULL,
+  review_json TEXT NOT NULL,
+  backup_manifest_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+  activated_at TEXT NOT NULL,
+  retired_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_sessions_user_expires ON sessions(user_id, expires_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_owner_status ON jobs(owner_user_id, status);
 CREATE INDEX IF NOT EXISTS idx_jobs_assigned_status ON jobs(assigned_user_id, status);
@@ -244,5 +258,7 @@ CREATE INDEX IF NOT EXISTS idx_dataset_items_version_split ON dataset_items(data
 CREATE INDEX IF NOT EXISTS idx_review_queue_items_queue_decision ON review_queue_items(review_queue_id, decision);
 CREATE INDEX IF NOT EXISTS idx_review_queue_items_group ON review_queue_items(review_queue_id, inspection_group);
 CREATE INDEX IF NOT EXISTS idx_models_dataset_status ON model_versions(dataset_version_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_operational_model ON operational_model_activations(status) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_model_activations_model ON operational_model_activations(model_version_id, activated_at DESC);
 
 PRAGMA optimize;

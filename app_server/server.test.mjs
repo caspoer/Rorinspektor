@@ -28,6 +28,30 @@ function inspectionGroupsForSplit(split, seed, count) {
   return groups
 }
 
+function noResponseMissAnalysis({
+  evaluationKey = 'TK',
+  count,
+  officialThreshold = 0.15784055,
+  diagnosticThreshold = 0.001,
+} = {}) {
+  return {
+    schemaVersion: 1,
+    targetEvaluationKeys: [evaluationKey],
+    officialThreshold,
+    diagnosticThreshold,
+    cases: Array.from({ length: count }, (_, index) => ({
+      caseId: `${evaluationKey}-MISS-${index + 1}`,
+      evaluationKey,
+      inspectionGroup: `AM-MISS-${evaluationKey}-${index + 1}`,
+      overlayPath: `overlays/${evaluationKey.toLowerCase()}-miss-${index + 1}.png`,
+      classification: 'no_response',
+      officialPredictions: 0,
+      diagnosticPredictions: 0,
+      nearestPrediction: null,
+    })),
+  }
+}
+
 async function readResponse(response) {
   const text = await response.text()
   const payload = text ? JSON.parse(text) : null
@@ -36,9 +60,11 @@ async function readResponse(response) {
 
 test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'rorinspektor-api-'))
+  const operationalModelDir = join(root, 'operational-model')
   const app = createAppServer({
     dbPath: join(root, 'test.sqlite'),
     storageDir: join(root, 'uploads'),
+    operationalModelDir,
     allowedOrigins: [ORIGIN],
     maxUploadBytes: 1024 * 1024,
   })
@@ -792,6 +818,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
       groupsEvaluated: 4,
       classes: { TK: { matches: 0, groundTruth: 6 }, RE: { matches: 10, groundTruth: 25 } },
     },
+    visualMissAnalysis: noResponseMissAnalysis({ count: 6 }),
     metrics: { officialMeasurement: true },
     environment: { gpu: 'test-gpu', cuda: 'test-cuda', pytorch: 'test-pytorch', ultralytics: 'test-ultralytics' },
     status: 'baseline',
@@ -821,6 +848,22 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 409)
   assert.match(result.payload.error, /validering/i)
 
+  const { visualMissAnalysis: omittedMissAnalysis, ...registrationWithoutMissAnalysis } = modelRegistration
+  assert.ok(omittedMissAnalysis)
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: registrationWithoutMissAnalysis,
+  }))
+  assert.equal(result.response.status, 400)
+  assert.match(result.payload.error, /strukturerte visuelle missanalysen/i)
+
+  const impossiblePredictionCounts = noResponseMissAnalysis({ count: 6 })
+  impossiblePredictionCounts.cases[0].officialPredictions = 1
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, visualMissAnalysis: impossiblePredictionCounts },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /flere prediksjoner ved offisiell terskel/i)
+
   const weightsFile = app.db.prepare('SELECT stored_name FROM files WHERE id=?').get(weightsFileId)
   const weightsPath = join(root, 'uploads', weightsFile.stored_name)
   await writeFile(weightsPath, Buffer.alloc(modelWeightsBytes.length, 88))
@@ -844,13 +887,180 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.TK.matches, 0)
   assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.classes.TK.groundTruth, 6)
   assert.equal(result.payload.model.artifactManifest.evaluation.subtypeEvaluation.groupsEvaluated, 4)
+  assert.equal(result.payload.model.artifactManifest.evaluation.visualMissAnalysis.cases.length, 6)
+  assert.ok(result.payload.model.artifactManifest.evaluation.visualMissAnalysis.cases
+    .every(item => item.classification === 'no_response'))
+  const baselineModelId = result.payload.model.id
+
+  const activationReview = {
+    subtypeReportApproved: true,
+    visualMissReportApproved: true,
+    validationThresholdApproved: true,
+    deploymentApproved: true,
+    operatorNotes: 'Subtype- og missrapport kontrollert av testoperatør.',
+  }
+  result = await readResponse(await api(`/api/models/${baselineModelId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /bare en kandidatmodell/i)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...modelRegistration, name: 'kollapset-kandidat', status: 'candidate' },
+  }))
+  assert.equal(result.response.status, 201)
+  const collapsedCandidateId = result.payload.model.id
+  result = await readResponse(await api(`/api/models/${collapsedCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /subtype-kollaps for TK/i)
+
+  const approvedCandidateRegistration = {
+    ...modelRegistration,
+    name: 'godkjennbar-kandidat',
+    status: 'candidate',
+    subtypeEvaluation: {
+      groupsEvaluated: 4,
+      classes: { TK: { matches: 4, groundTruth: 6 }, RE: { matches: 18, groundTruth: 25 } },
+    },
+    visualMissAnalysis: noResponseMissAnalysis({ count: 2 }),
+  }
+
+  const evaluatorProblemAnalysis = noResponseMissAnalysis({ count: 2 })
+  evaluatorProblemAnalysis.cases[0] = {
+    ...evaluatorProblemAnalysis.cases[0],
+    classification: 'evaluator_error',
+    officialPredictions: 1,
+    diagnosticPredictions: 1,
+    nearestPrediction: { confidence: 0.8, iou: 0.75 },
+  }
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST',
+    body: {
+      ...approvedCandidateRegistration,
+      name: 'kandidat-med-evaluatorfeil',
+      visualMissAnalysis: evaluatorProblemAnalysis,
+    },
+  }))
+  assert.equal(result.response.status, 201)
+  const evaluatorProblemCandidateId = result.payload.model.id
+  result = await readResponse(await api(`/api/models/${evaluatorProblemCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /Evaluatorfeil eller fasitproblem/i)
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: approvedCandidateRegistration,
+  }))
+  assert.equal(result.response.status, 201)
+  const approvedCandidateId = result.payload.model.id
+
+  result = await readResponse(await api(`/api/models/${approvedCandidateId}/activate`, {
+    method: 'POST', body: { review: { ...activationReview, visualMissReportApproved: false } },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /eksplisitt godkjenning/i)
+
+  result = await readResponse(await api('/api/auth/logout', { method: 'POST', body: {} }))
+  assert.equal(result.response.status, 200)
+  result = await readResponse(await api('/api/auth/login', {
+    method: 'POST', body: { email: 'inspektor@example.no', password: 'InspektorTest123!' },
+  }))
+  assert.equal(result.response.status, 200)
+  result = await readResponse(await api(`/api/models/${approvedCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 403)
+  result = await readResponse(await api('/api/auth/logout', { method: 'POST', body: {} }))
+  assert.equal(result.response.status, 200)
+  result = await readResponse(await api('/api/auth/login', {
+    method: 'POST', body: { email: 'admin@example.no', password: 'SikkerTest123!' },
+  }))
+  assert.equal(result.response.status, 200)
+
+  const subtypeReportStoredName = app.db.prepare('SELECT stored_name FROM files WHERE id=?').get(subtypeReportFileId).stored_name
+  const subtypeReportPath = join(root, 'uploads', subtypeReportStoredName)
+  const subtypeReportBytes = await readFile(subtypeReportPath)
+  await writeFile(subtypeReportPath, Buffer.from('tampered subtype report'))
+  result = await readResponse(await api(`/api/models/${approvedCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /endrede bytes på disk/i)
+  await writeFile(subtypeReportPath, subtypeReportBytes)
+
+  result = await readResponse(await api(`/api/models/${approvedCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.model.operationalActivation.status, 'active')
+  assert.equal(result.payload.model.operationalActivation.weightsSha256, createHash('sha256').update(modelWeightsBytes).digest('hex').toUpperCase())
+  assert.equal(result.payload.deployment.restartRequired, true)
+  const deployedWeights = await readFile(join(operationalModelDir, 'best.pt'))
+  assert.deepEqual(deployedWeights, modelWeightsBytes)
+  const deployedContractBytes = await readFile(join(operationalModelDir, 'model_contract.json'))
+  assert.equal(createHash('sha256').update(deployedContractBytes).digest('hex').toUpperCase(), result.payload.deployment.contractSha256)
+  const deployedContract = JSON.parse(deployedContractBytes.toString('utf8'))
+  assert.equal(deployedContract.schemaVersion, 1)
+  assert.equal(deployedContract.status, 'approved')
+  assert.equal(deployedContract.model.id, approvedCandidateId)
+  assert.equal(deployedContract.model.datasetFingerprint, frozenFingerprint)
+  assert.deepEqual(deployedContract.model.classMap, { 0: 'stikkledning', 1: 'retningsendring' })
+  assert.equal(deployedContract.inference.validationThreshold, 0.15784055)
+  assert.deepEqual(deployedContract.inference.operationalAggregates, { FP: ['stikkledning', 'retningsendring'] })
+  assert.equal(deployedContract.inference.thresholdSelection.split, 'validation')
+  assert.equal(deployedContract.inference.thresholdSelection.diagnosticOnly, true)
+  assert.equal(deployedContract.evidence.subtypeEvaluation.classes.TK.matches, 4)
+  assert.equal(deployedContract.evidence.visualMissAnalysis.cases.length, 2)
+  assert.equal(deployedContract.evidence.visualMissAnalysis.officialThreshold, 0.15784055)
+  assert.equal(deployedContract.evidence.visualMissAnalysis.diagnosticThreshold, 0.001)
+  assert.equal(deployedContract.approval.review.operatorNotes, activationReview.operatorNotes)
+
+  result = await readResponse(await api('/api/models/active'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.model.id, approvedCandidateId)
+  result = await readResponse(await api(`/api/models/${approvedCandidateId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /allerede operasjonelt aktiv/i)
 
   result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`))
   assert.equal(result.response.status, 200)
-  assert.equal(result.payload.models.length, 1)
-  assert.equal(result.payload.models[0].weightsFileId, weightsFileId)
-  assert.equal(result.payload.models[0].subtypeReportFileId, subtypeReportFileId)
-  assert.equal(result.payload.models[0].visualMissReportFileId, visualMissReportFileId)
+  assert.equal(result.payload.models.length, 4)
+  const listedApprovedCandidate = result.payload.models.find(model => model.id === approvedCandidateId)
+  assert.equal(listedApprovedCandidate.weightsFileId, weightsFileId)
+  assert.equal(listedApprovedCandidate.subtypeReportFileId, subtypeReportFileId)
+  assert.equal(listedApprovedCandidate.visualMissReportFileId, visualMissReportFileId)
+  assert.equal(listedApprovedCandidate.operationalActivation.status, 'active')
+
+  result = await readResponse(await api(`/api/datasets/${frozenDatasetId}/models`, {
+    method: 'POST', body: { ...approvedCandidateRegistration, name: 'godkjennbar-erstatningskandidat' },
+  }))
+  assert.equal(result.response.status, 201)
+  const replacementCandidateId = result.payload.model.id
+  const replacementReview = { ...activationReview, operatorNotes: 'Kontrollert erstatning av tidligere operasjonell modell.' }
+  result = await readResponse(await api(`/api/models/${replacementCandidateId}/activate`, {
+    method: 'POST', body: { review: replacementReview },
+  }))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.model.id, replacementCandidateId)
+  assert.equal(result.payload.model.operationalActivation.backupManifest.previousWeights.sha256,
+    createHash('sha256').update(modelWeightsBytes).digest('hex').toUpperCase())
+  assert.equal(result.payload.model.operationalActivation.backupManifest.previousContract.sha256,
+    createHash('sha256').update(deployedContractBytes).digest('hex').toUpperCase())
+  const backupNames = await readdir(join(operationalModelDir, 'model_backups'))
+  assert.equal(backupNames.length, 2)
+  assert.ok(backupNames.includes(result.payload.model.operationalActivation.backupManifest.previousWeights.fileName))
+  assert.ok(backupNames.includes(result.payload.model.operationalActivation.backupManifest.previousContract.fileName))
+  const retiredActivation = app.db.prepare('SELECT status, retired_at FROM operational_model_activations WHERE model_version_id=?').get(approvedCandidateId)
+  assert.equal(retiredActivation.status, 'retired')
+  assert.match(retiredActivation.retired_at, /^\d{4}-\d{2}-\d{2}T/)
+  result = await readResponse(await api('/api/models/active'))
+  assert.equal(result.response.status, 200)
+  assert.equal(result.payload.model.id, replacementCandidateId)
 
   const multiClassFingerprint = `SHA256:${'B'.repeat(64)}`
   app.db.prepare("UPDATE dataset_versions SET status='frozen', source_fingerprint=?, split_manifest_json=? WHERE id=?")
@@ -868,6 +1078,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   const multiClassRegistration = {
     ...modelRegistration,
     name: 'v2-kontrakttest',
+    status: 'candidate',
     taxonomyVersion: 'pipe-findings-v2-draft',
     classMap: { 0: 'stikkledning', 1: 'retningsendring', 2: 'rorbrudd', 3: 'skjot_forsk' },
     subtypeEvaluation: {
@@ -877,6 +1088,7 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
         RB: { matches: 3, groundTruth: 4 }, FS: { matches: 4, groundTruth: 5 },
       },
     },
+    visualMissAnalysis: noResponseMissAnalysis({ count: 1 }),
   }
   result = await readResponse(await api(`/api/datasets/${multiClassDatasetId}/models`, {
     method: 'POST', body: multiClassRegistration,
@@ -889,6 +1101,12 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.match(result.payload.model.artifactManifest.reports.visualMiss.sha256, /^[A-F0-9]{64}$/)
   assert.ok(result.payload.model.artifactManifest.reports.visualMiss.byteSize > 0)
   assert.equal(result.payload.model.artifactManifest.reports.visualTkMiss, undefined)
+  const multiClassModelId = result.payload.model.id
+  result = await readResponse(await api(`/api/models/${multiClassModelId}/activate`, {
+    method: 'POST', body: { review: activationReview },
+  }))
+  assert.equal(result.response.status, 409)
+  assert.match(result.payload.error, /utkaststatus/i)
 
   result = await readResponse(await api('/api/jobs/JOB-TEST-001'))
   assert.equal(result.response.status, 200)

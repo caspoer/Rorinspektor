@@ -103,5 +103,15 @@ nettsteder nettlesere lar lese svar fra serveren. Standard er åpent (`*`).
 - `/train` produserer kandidatvekter i `server/training_runs/<run_id>/`, men
   overskriver aldri den aktive modellen og laster aldri kandidaten automatisk.
 - En modellkontrakt skal først opprettes etter at subtype-evaluering og visuell
-  missrapport er godkjent. Den dokumenterte baselinen med TK-kollaps er derfor
-  ikke kvalifisert for operasjonell aktivering.
+  missrapport er godkjent. Missrapporten har ett strukturert case per utekket
+  fasitfunn med overlay, prediksjoner ved begge terskler, nærmeste confidence og
+  IoU, samt årsakskategori. Uløste evaluator- og fasitproblemer blokkerer
+  aktivering. Den dokumenterte baselinen med TK-kollaps er derfor ikke
+  kvalifisert for operasjonell aktivering.
+- Node-appserveren kan utføre den kontrollerte aktiveringen gjennom
+  `POST /api/models/:id/activate`. Sett `APP_OPERATIONAL_MODEL_DIR` til samme
+  katalog som `YOLO_MODEL_PATH` og `YOLO_MODEL_CONTRACT_PATH` peker inn i.
+  Aktivering krever administrator og fire eksplisitte kontrollbekreftelser,
+  blokkerer subtype-kollaps og `draft`-taksonomier, og tar vare på forrige
+  modell/kontrakt i `model_backups/`. Start Python-serveren på nytt etter en
+  godkjent aktivering; den laster aldri den nye modellen automatisk.

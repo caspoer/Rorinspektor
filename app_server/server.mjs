@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { backup as backupDatabase } from 'node:sqlite'
 import { basename, dirname, extname, resolve } from 'node:path'
@@ -17,6 +17,10 @@ const ROLES = new Set(['admin', 'employee', 'inspector'])
 const FILE_KINDS = new Set(['video', 'image', 'report_pdf', 'report_docx', 'dataset_image', 'model', 'other'])
 const REVIEW_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'EXCLUDE'])
 const REVIEW_POSITIVE_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1'])
+const MISS_CLASSIFICATIONS = new Set([
+  'no_response', 'low_confidence', 'localization_error',
+  'wrong_structure', 'evaluator_error', 'ground_truth_problem',
+])
 const DATASET_TAXONOMY_CONFIG_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'server', 'dataset_taxonomies.json')
 const DATASET_TAXONOMY_CONFIG = JSON.parse(readFileSync(DATASET_TAXONOMY_CONFIG_PATH, 'utf8'))
 if (DATASET_TAXONOMY_CONFIG.schemaVersion !== 1 || !DATASET_TAXONOMY_CONFIG.taxonomies) {
@@ -200,6 +204,60 @@ function mapModel(row) {
     artifactManifest: parseJson(row.artifact_manifest_json, {}),
     status: row.status,
     createdAt: row.created_at,
+    operationalActivation: row.activation_id ? {
+      id: row.activation_id,
+      status: row.activation_status,
+      weightsSha256: row.activation_weights_sha256,
+      contractSha256: row.activation_contract_sha256,
+      review: parseJson(row.activation_review_json, {}),
+      backupManifest: parseJson(row.activation_backup_manifest_json, {}),
+      activatedByUserId: row.activated_by_user_id,
+      activatedAt: row.activated_at,
+    } : null,
+  }
+}
+
+function buildOperationalModelContract({ activationId, model, dataset, taxonomy, artifactManifest, review, user, activatedAt }) {
+  return {
+    schemaVersion: 1,
+    status: 'approved',
+    model: {
+      id: model.id,
+      name: model.name,
+      weightsSha256: artifactManifest.checkpoint.sha256,
+      taxonomyVersion: model.taxonomy_version,
+      classMap: parseJson(model.class_map_json, {}),
+      datasetVersionId: dataset.id,
+      datasetFingerprint: dataset.source_fingerprint,
+      bestEpoch: Number(model.best_epoch),
+      trainingSeed: Number(model.seed),
+    },
+    inference: {
+      validationThreshold: Number(model.validation_threshold),
+      thresholdSelection: {
+        split: 'validation',
+        frozen: true,
+        diagnosticOnly: true,
+        diagnosticThreshold: Number(artifactManifest.evaluation.thresholdSelection.diagnosticThreshold),
+      },
+      operationalAggregates: {
+        FP: ['stikkledning', 'retningsendring'],
+      },
+    },
+    evidence: {
+      subtypeReport: artifactManifest.reports.subtype,
+      visualMissReport: artifactManifest.reports.visualMiss,
+      subtypeEvaluation: artifactManifest.evaluation.subtypeEvaluation,
+      visualMissAnalysis: artifactManifest.evaluation.visualMissAnalysis,
+      evaluationKeyByClass: { ...taxonomy.evaluationKeyByClass },
+      environment: artifactManifest.environment,
+    },
+    approval: {
+      activationId,
+      approvedByUserId: user.id,
+      approvedAt: activatedAt,
+      review,
+    },
   }
 }
 
@@ -360,6 +418,102 @@ function taxonomyForVersion(version) {
   return taxonomy
 }
 
+function validateVisualMissAnalysis(value, { taxonomy, subtypeEvaluation, validationThreshold, diagnosticThreshold }) {
+  if (!value || value.schemaVersion !== 1) throw new HttpError(400, 'Den strukturerte visuelle missanalysen mangler eller har feil skjema.')
+  if (Number(value.officialThreshold) !== validationThreshold || Number(value.diagnosticThreshold) !== diagnosticThreshold) {
+    throw new HttpError(409, 'Missanalysens terskler avviker fra den frosne evalueringen.')
+  }
+  const evaluationKeys = new Set(Object.values(taxonomy.evaluationKeyByClass))
+  const targets = Array.isArray(value.targetEvaluationKeys)
+    ? [...new Set(value.targetEvaluationKeys.map(key => String(key || '').trim()).filter(Boolean))]
+    : []
+  if (!targets.length || targets.some(key => !evaluationKeys.has(key))) {
+    throw new HttpError(400, 'Missanalysen mangler gyldige målklasser.')
+  }
+  if (evaluationKeys.has('TK') && !targets.includes('TK')) {
+    throw new HttpError(409, 'TK må være med i den strukturerte visuelle missanalysen.')
+  }
+  for (const evaluationKey of evaluationKeys) {
+    const result = subtypeEvaluation.classes[evaluationKey]
+    if (result.groundTruth > 0 && result.matches === 0 && !targets.includes(evaluationKey)) {
+      throw new HttpError(409, `Klassen ${evaluationKey} har null treff og må være med i missanalysen.`)
+    }
+  }
+
+  const cases = Array.isArray(value.cases) ? value.cases : []
+  const seenIds = new Set()
+  const normalizedCases = cases.map(item => {
+    const caseId = requireText(item?.caseId, 'Miss-ID', 200)
+    if (seenIds.has(caseId)) throw new HttpError(400, `Missanalysen inneholder duplikat-ID ${caseId}.`)
+    seenIds.add(caseId)
+    const evaluationKey = requireText(item?.evaluationKey, 'Missklasse', 30)
+    if (!targets.includes(evaluationKey)) throw new HttpError(400, `Miss ${caseId} viser til en klasse som ikke er valgt for analysen.`)
+    const classification = requireText(item?.classification, 'Missklassifisering', 80)
+    if (!MISS_CLASSIFICATIONS.has(classification)) throw new HttpError(400, `Miss ${caseId} har ukjent klassifisering.`)
+    const officialPredictions = Number(item?.officialPredictions)
+    const diagnosticPredictions = Number(item?.diagnosticPredictions)
+    if (!Number.isSafeInteger(officialPredictions) || officialPredictions < 0
+      || !Number.isSafeInteger(diagnosticPredictions) || diagnosticPredictions < 0) {
+      throw new HttpError(400, `Miss ${caseId} mangler gyldige prediksjonstellinger.`)
+    }
+    if (officialPredictions > diagnosticPredictions) {
+      throw new HttpError(409, `Miss ${caseId} har flere prediksjoner ved offisiell terskel enn ved diagnostisk terskel.`)
+    }
+    const nearest = item?.nearestPrediction == null ? null : {
+      confidence: Number(item.nearestPrediction.confidence),
+      iou: Number(item.nearestPrediction.iou),
+    }
+    if (nearest && (!Number.isFinite(nearest.confidence) || nearest.confidence < 0 || nearest.confidence > 1
+      || !Number.isFinite(nearest.iou) || nearest.iou < 0 || nearest.iou > 1)) {
+      throw new HttpError(400, `Miss ${caseId} har ugyldig confidence eller IoU.`)
+    }
+    if (classification === 'no_response' && (officialPredictions !== 0 || diagnosticPredictions !== 0 || nearest !== null)) {
+      throw new HttpError(409, `Miss ${caseId} kan ikke klassifiseres som ingen respons når en lavterskelprediksjon finnes.`)
+    }
+    if (classification === 'low_confidence' && (officialPredictions !== 0 || diagnosticPredictions < 1
+      || !nearest || nearest.confidence < diagnosticThreshold || nearest.confidence >= validationThreshold || nearest.iou < 0.5)) {
+      throw new HttpError(409, `Miss ${caseId} oppfyller ikke regelen for lav confidence.`)
+    }
+    if (classification === 'localization_error' && (diagnosticPredictions < 1 || !nearest
+      || nearest.confidence < diagnosticThreshold || nearest.iou >= 0.5)) {
+      throw new HttpError(409, `Miss ${caseId} oppfyller ikke regelen for lokaliseringsfeil.`)
+    }
+    if (classification === 'wrong_structure' && (diagnosticPredictions < 1 || !nearest || nearest.confidence < diagnosticThreshold)) {
+      throw new HttpError(409, `Miss ${caseId} oppfyller ikke regelen for feil struktur.`)
+    }
+    if (classification === 'evaluator_error' && (officialPredictions < 1 || !nearest
+      || nearest.confidence < validationThreshold || nearest.iou < 0.5)) {
+      throw new HttpError(409, `Miss ${caseId} oppfyller ikke regelen for evaluatorfeil.`)
+    }
+    return {
+      caseId,
+      evaluationKey,
+      inspectionGroup: requireText(item?.inspectionGroup, 'Inspeksjonsgruppe', 200),
+      overlayPath: requireText(item?.overlayPath, 'Overlay-referanse', 1000),
+      classification,
+      officialPredictions,
+      diagnosticPredictions,
+      nearestPrediction: nearest,
+    }
+  })
+
+  for (const evaluationKey of targets) {
+    const result = subtypeEvaluation.classes[evaluationKey]
+    const expectedMisses = result.groundTruth - result.matches
+    const actualMisses = normalizedCases.filter(item => item.evaluationKey === evaluationKey).length
+    if (actualMisses !== expectedMisses) {
+      throw new HttpError(409, `Missanalysen har ${actualMisses} av ${expectedMisses} forventede miss for ${evaluationKey}.`)
+    }
+  }
+  return {
+    schemaVersion: 1,
+    targetEvaluationKeys: targets,
+    officialThreshold: validationThreshold,
+    diagnosticThreshold,
+    cases: normalizedCases,
+  }
+}
+
 function classMapForTaxonomy(version) {
   return { ...taxonomyForVersion(version).classMap }
 }
@@ -482,6 +636,7 @@ export function createAppServer({
   dbPath = resolve('app_data', 'rorinspektor.sqlite'),
   storageDir = resolve('app_data', 'uploads'),
   backupDir,
+  operationalModelDir = resolve('server'),
   allowedOrigins = ['http://localhost:5173'],
   secureCookies = false,
   sessionTtlMs = 12 * 60 * 60 * 1000,
@@ -491,6 +646,10 @@ export function createAppServer({
   const uploads = resolve(storageDir)
   const tempUploads = resolve(uploads, '.tmp')
   const backups = resolve(backupDir || resolve(dirname(dbPath), 'backups'))
+  const operationalModels = resolve(operationalModelDir)
+  const operationalModelBackups = resolve(operationalModels, 'model_backups')
+  const operationalWeightsPath = resolve(operationalModels, 'best.pt')
+  const operationalContractPath = resolve(operationalModels, 'model_contract.json')
   mkdirSync(tempUploads, { recursive: true })
   mkdirSync(backups, { recursive: true })
   const origins = new Set(allowedOrigins)
@@ -636,6 +795,66 @@ export function createAppServer({
     }
     if (await sha256File(filePath) !== file.sha256) throw new HttpError(409, `${label} har endrede bytes på disk.`)
     return file
+  }
+
+  async function deployOperationalModel({ sourceWeightsPath, weightsSha256, contractBytes, contractSha256, activationId, activatedAt }) {
+    mkdirSync(operationalModels, { recursive: true })
+    mkdirSync(operationalModelBackups, { recursive: true })
+    const suffix = `${activatedAt.replace(/[^0-9]/g, '').slice(0, 17)}-${activationId}`
+    const temporaryWeightsPath = resolve(operationalModels, `.best-${activationId}.tmp`)
+    const temporaryContractPath = resolve(operationalModels, `.model-contract-${activationId}.tmp`)
+    const previousWeightsPath = existsSync(operationalWeightsPath)
+      ? resolve(operationalModelBackups, `best-${suffix}.pt`)
+      : null
+    const previousContractPath = existsSync(operationalContractPath)
+      ? resolve(operationalModelBackups, `model-contract-${suffix}.json`)
+      : null
+    const previousWeightsSha256 = previousWeightsPath ? await sha256File(operationalWeightsPath) : null
+    const previousContractSha256 = previousContractPath ? await sha256File(operationalContractPath) : null
+    let newWeightsInstalled = false
+    let newContractInstalled = false
+
+    const restore = () => {
+      if (newContractInstalled && existsSync(operationalContractPath)) unlinkSync(operationalContractPath)
+      if (newWeightsInstalled && existsSync(operationalWeightsPath)) unlinkSync(operationalWeightsPath)
+      if (previousWeightsPath && existsSync(previousWeightsPath)) renameSync(previousWeightsPath, operationalWeightsPath)
+      if (previousContractPath && existsSync(previousContractPath)) renameSync(previousContractPath, operationalContractPath)
+      if (existsSync(temporaryWeightsPath)) unlinkSync(temporaryWeightsPath)
+      if (existsSync(temporaryContractPath)) unlinkSync(temporaryContractPath)
+    }
+
+    try {
+      if (existsSync(temporaryWeightsPath) || existsSync(temporaryContractPath)) {
+        throw new HttpError(409, 'En midlertidig aktiveringsfil finnes allerede.')
+      }
+      copyFileSync(sourceWeightsPath, temporaryWeightsPath)
+      writeFileSync(temporaryContractPath, contractBytes, { flag: 'wx' })
+      if (await sha256File(temporaryWeightsPath) !== weightsSha256) {
+        throw new HttpError(409, 'Kandidatvektene endret seg under klargjøring av aktiveringen.')
+      }
+      if (await sha256File(temporaryContractPath) !== contractSha256) {
+        throw new HttpError(500, 'Modellkontrakten besto ikke integritetskontrollen.')
+      }
+      if (previousContractPath) renameSync(operationalContractPath, previousContractPath)
+      if (previousWeightsPath) renameSync(operationalWeightsPath, previousWeightsPath)
+      renameSync(temporaryWeightsPath, operationalWeightsPath)
+      newWeightsInstalled = true
+      renameSync(temporaryContractPath, operationalContractPath)
+      newContractInstalled = true
+    } catch (error) {
+      try { restore() } catch (restoreError) {
+        console.error('Kunne ikke gjenopprette forrige operasjonelle modell etter aktiveringsfeil.', restoreError)
+      }
+      throw error
+    }
+
+    return {
+      backupManifest: {
+        previousWeights: previousWeightsPath ? { fileName: basename(previousWeightsPath), sha256: previousWeightsSha256 } : null,
+        previousContract: previousContractPath ? { fileName: basename(previousContractPath), sha256: previousContractSha256 } : null,
+      },
+      rollback: restore,
+    }
   }
 
   function storeGeneratedPdf({ user, jobId, filename, bytes }) {
@@ -1603,7 +1822,13 @@ export function createAppServer({
         requireRole(user, ['admin', 'inspector'])
         const dataset = db.prepare('SELECT id FROM dataset_versions WHERE id=?').get(params.datasetId)
         if (!dataset) throw new HttpError(404, 'Datasettversjonen finnes ikke.')
-        const models = db.prepare('SELECT * FROM model_versions WHERE dataset_version_id=? ORDER BY created_at DESC, id DESC').all(params.datasetId)
+        const models = db.prepare(`SELECT m.*, a.id AS activation_id, a.status AS activation_status,
+          a.weights_sha256 AS activation_weights_sha256, a.contract_sha256 AS activation_contract_sha256,
+          a.review_json AS activation_review_json, a.backup_manifest_json AS activation_backup_manifest_json,
+          a.activated_by_user_id, a.activated_at
+          FROM model_versions m
+          LEFT JOIN operational_model_activations a ON a.model_version_id=m.id AND a.status='active'
+          WHERE m.dataset_version_id=? ORDER BY m.created_at DESC, m.id DESC`).all(params.datasetId)
         return sendJson(res, 200, { models: models.map(mapModel) }, headers)
       }
       if (params && req.method === 'POST') {
@@ -1654,13 +1879,22 @@ export function createAppServer({
         const groupsEvaluated = Number(subtypeEvaluation?.groupsEvaluated)
         if (!Number.isSafeInteger(groupsEvaluated) || groupsEvaluated < 1) throw new HttpError(400, 'Subtype-rapporten mangler antall evaluerte inspeksjonsgrupper.')
         const subtypeClasses = subtypeEvaluation?.classes
+        const normalizedSubtypeClasses = {}
         for (const evaluationKey of Object.values(taxonomy.evaluationKeyByClass)) {
           const matches = Number(subtypeClasses?.[evaluationKey]?.matches)
           const groundTruth = Number(subtypeClasses?.[evaluationKey]?.groundTruth)
           if (!Number.isSafeInteger(matches) || !Number.isSafeInteger(groundTruth) || matches < 0 || groundTruth < 0 || matches > groundTruth) {
             throw new HttpError(400, `Subtype-rapporten har ugyldig ${evaluationKey}-resultat.`)
           }
+          normalizedSubtypeClasses[evaluationKey] = { matches, groundTruth }
         }
+        const normalizedSubtypeEvaluation = { groupsEvaluated, classes: normalizedSubtypeClasses }
+        const visualMissAnalysis = validateVisualMissAnalysis(body.visualMissAnalysis, {
+          taxonomy,
+          subtypeEvaluation: normalizedSubtypeEvaluation,
+          validationThreshold,
+          diagnosticThreshold,
+        })
         const weightsFile = await requireStoredArtifactFile(user, body.weightsFileId, { label: 'Modellvektene', kinds: ['model'], exactName: 'best.pt' })
         const subtypeReportFile = await requireStoredArtifactFile(user, body.subtypeReportFileId, { label: 'Subtype-rapporten', kinds: ['other'] })
         const visualMissReportFile = await requireStoredArtifactFile(user, body.visualMissReportFileId, { label: 'Den visuelle missrapporten', kinds: ['other'] })
@@ -1679,7 +1913,7 @@ export function createAppServer({
             splitManifest: parseJson(dataset.split_manifest_json, {}),
           },
           checkpoint: { fileId: weightsFile.id, filename: weightsFile.original_name, sha256: weightsFile.sha256, byteSize: Number(weightsFile.byte_size), bestEpoch },
-          evaluation: { validationThreshold, thresholdSelection, subtypeEvaluation },
+          evaluation: { validationThreshold, thresholdSelection, subtypeEvaluation: normalizedSubtypeEvaluation, visualMissAnalysis },
           reports: {
             subtype: { fileId: subtypeReportFile.id, sha256: subtypeReportFile.sha256, byteSize: Number(subtypeReportFile.byte_size) },
             visualMiss: visualMissArtifact,
@@ -1695,9 +1929,142 @@ export function createAppServer({
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .run(id, params.datasetId, user.id, weightsFile.id, subtypeReportFile.id, visualMissReportFile.id,
             requireText(body.name, 'Modellnavn', 300), seed, bestEpoch, validationThreshold, taxonomyVersion,
-            json(datasetClassMap, {}), json({ ...(body.metrics || {}), subtypeEvaluation }, {}), json(environment, {}),
+            json(datasetClassMap, {}), json({ ...(body.metrics || {}), subtypeEvaluation: normalizedSubtypeEvaluation, visualMissAnalysis }, {}), json(environment, {}),
             json(artifactManifest, {}), ['candidate', 'baseline', 'retired'].includes(body.status) ? body.status : 'candidate', nowIso())
         return sendJson(res, 201, { model: mapModel(db.prepare('SELECT * FROM model_versions WHERE id = ?').get(id)) }, headers)
+      }
+
+      if (req.method === 'GET' && pathname === '/api/models/active') {
+        const user = authenticate(req)
+        requireRole(user, ['admin', 'inspector'])
+        const active = db.prepare(`SELECT m.*, a.id AS activation_id, a.status AS activation_status,
+          a.weights_sha256 AS activation_weights_sha256, a.contract_sha256 AS activation_contract_sha256,
+          a.review_json AS activation_review_json, a.backup_manifest_json AS activation_backup_manifest_json,
+          a.activated_by_user_id, a.activated_at
+          FROM operational_model_activations a JOIN model_versions m ON m.id=a.model_version_id
+          WHERE a.status='active'`).get()
+        return sendJson(res, 200, { model: mapModel(active) }, headers)
+      }
+
+      params = route(pathname, /^\/api\/models\/(?<modelId>[^/]+)\/activate$/)
+      if (params && req.method === 'POST') {
+        assertMutationOrigin(req)
+        const user = authenticate(req)
+        requireRole(user, ['admin'])
+        const model = db.prepare('SELECT * FROM model_versions WHERE id=?').get(params.modelId)
+        if (!model) throw new HttpError(404, 'Modellkandidaten finnes ikke.')
+        if (model.status !== 'candidate') throw new HttpError(409, 'Bare en kandidatmodell kan aktiveres.')
+        const dataset = db.prepare('SELECT * FROM dataset_versions WHERE id=?').get(model.dataset_version_id)
+        if (!dataset || dataset.status !== 'frozen') throw new HttpError(409, 'Modellens frosne datasettversjon mangler.')
+        const taxonomy = taxonomyForVersion(model.taxonomy_version)
+        if (taxonomy.status !== 'active') throw new HttpError(409, 'En taksonomi med utkaststatus kan ikke aktiveres operasjonelt.')
+        if (!sameClassMap(parseJson(model.class_map_json, {}), taxonomy.classMap)) {
+          throw new HttpError(409, 'Modellens klassekart avviker fra den aktive taksonomien.')
+        }
+
+        const body = await readJson(req)
+        const review = body.review
+        if (!review || review.subtypeReportApproved !== true || review.visualMissReportApproved !== true
+          || review.validationThresholdApproved !== true || review.deploymentApproved !== true) {
+          throw new HttpError(409, 'Aktivering krever eksplisitt godkjenning av subtype-rapport, visuell missrapport, valideringsterskel og utrulling.')
+        }
+        const operatorNotes = requireText(review.operatorNotes, 'Operatørens godkjenningsnotat', 4000)
+        const artifactManifest = parseJson(model.artifact_manifest_json, {})
+        const subtypeEvaluation = artifactManifest.evaluation?.subtypeEvaluation
+        for (const evaluationKey of Object.values(taxonomy.evaluationKeyByClass)) {
+          const matches = Number(subtypeEvaluation?.classes?.[evaluationKey]?.matches)
+          const groundTruth = Number(subtypeEvaluation?.classes?.[evaluationKey]?.groundTruth)
+          if (!Number.isSafeInteger(groundTruth) || groundTruth < 1) {
+            throw new HttpError(409, `Aktivering krever fasitobservasjoner for ${evaluationKey} i subtype-evalueringen.`)
+          }
+          if (!Number.isSafeInteger(matches) || matches < 1 || matches > groundTruth) {
+            throw new HttpError(409, `Modellen har subtype-kollaps for ${evaluationKey} og kan ikke aktiveres.`)
+          }
+        }
+
+        const weightsFile = await requireStoredArtifactFile(user, model.weights_file_id, { label: 'Modellvektene', kinds: ['model'], exactName: 'best.pt' })
+        const subtypeReportFile = await requireStoredArtifactFile(user, model.subtype_report_file_id, { label: 'Subtype-rapporten', kinds: ['other'] })
+        const visualMissReportFile = await requireStoredArtifactFile(user, model.visual_miss_report_file_id, { label: 'Den visuelle missrapporten', kinds: ['other'] })
+        if (artifactManifest.checkpoint?.sha256 !== weightsFile.sha256
+          || artifactManifest.checkpoint?.fileId !== weightsFile.id
+          || Number(artifactManifest.checkpoint?.bestEpoch) !== Number(model.best_epoch)
+          || artifactManifest.reports?.subtype?.sha256 !== subtypeReportFile.sha256
+          || artifactManifest.reports?.subtype?.fileId !== subtypeReportFile.id
+          || artifactManifest.reports?.visualMiss?.sha256 !== visualMissReportFile.sha256
+          || artifactManifest.reports?.visualMiss?.fileId !== visualMissReportFile.id
+          || artifactManifest.dataset?.id !== dataset.id
+          || artifactManifest.dataset?.fingerprint !== dataset.source_fingerprint
+          || artifactManifest.dataset?.taxonomyVersion !== model.taxonomy_version
+          || Number(artifactManifest.dataset?.trainingSeed) !== Number(model.seed)
+          || Number(artifactManifest.evaluation?.validationThreshold) !== Number(model.validation_threshold)) {
+          throw new HttpError(409, 'Modellens registrerte bevis samsvarer ikke med de lagrede artefaktene eller datasettet.')
+        }
+        const selection = artifactManifest.evaluation?.thresholdSelection
+        if (selection?.split !== 'validation' || selection?.frozen !== true || selection?.diagnosticOnly !== true
+          || !(Number(selection.diagnosticThreshold) > 0 && Number(selection.diagnosticThreshold) < Number(model.validation_threshold))) {
+          throw new HttpError(409, 'Modellens terskelbevis er ikke en gyldig frossen valideringsterskel.')
+        }
+        const verifiedMissAnalysis = validateVisualMissAnalysis(artifactManifest.evaluation?.visualMissAnalysis, {
+          taxonomy,
+          subtypeEvaluation,
+          validationThreshold: Number(model.validation_threshold),
+          diagnosticThreshold: Number(selection.diagnosticThreshold),
+        })
+        const unresolvedEvaluationProblems = verifiedMissAnalysis.cases.filter(item =>
+          item.classification === 'evaluator_error' || item.classification === 'ground_truth_problem')
+        if (unresolvedEvaluationProblems.length) {
+          throw new HttpError(409, 'Evaluatorfeil eller fasitproblem må korrigeres og evalueres på nytt før aktivering.')
+        }
+        artifactManifest.evaluation.visualMissAnalysis = verifiedMissAnalysis
+        const existingActivation = db.prepare("SELECT id, model_version_id FROM operational_model_activations WHERE status='active'").get()
+        if (existingActivation?.model_version_id === model.id) {
+          throw new HttpError(409, 'Denne modellen er allerede operasjonelt aktiv.')
+        }
+
+        const activationId = randomUUID()
+        const activatedAt = nowIso()
+        const approvedReview = {
+          subtypeReportApproved: true,
+          visualMissReportApproved: true,
+          validationThresholdApproved: true,
+          deploymentApproved: true,
+          operatorNotes,
+        }
+        const contract = buildOperationalModelContract({ activationId, model, dataset, taxonomy, artifactManifest, review: approvedReview, user, activatedAt })
+        const contractBytes = Buffer.from(`${JSON.stringify(contract, null, 2)}\n`, 'utf8')
+        const contractSha256 = createHash('sha256').update(contractBytes).digest('hex').toUpperCase()
+        const sourceWeightsPath = resolve(uploads, weightsFile.stored_name)
+        let deployment
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          deployment = await deployOperationalModel({ sourceWeightsPath, weightsSha256: weightsFile.sha256, contractBytes, contractSha256, activationId, activatedAt })
+          db.prepare("UPDATE operational_model_activations SET status='retired', retired_at=? WHERE status='active'").run(activatedAt)
+          db.prepare(`INSERT INTO operational_model_activations
+            (id, model_version_id, activated_by_user_id, weights_sha256, contract_sha256, contract_json,
+             review_json, backup_manifest_json, status, activated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`)
+            .run(activationId, model.id, user.id, weightsFile.sha256, contractSha256, contractBytes.toString('utf8'),
+              json(approvedReview, {}), json(deployment.backupManifest, {}), activatedAt)
+          db.exec('COMMIT')
+        } catch (error) {
+          try { db.exec('ROLLBACK') } catch { /* transaksjonen kan allerede være avsluttet */ }
+          if (deployment) {
+            try { deployment.rollback() } catch (rollbackError) {
+              console.error('Kunne ikke rulle tilbake operasjonell modell etter databasefeil.', rollbackError)
+            }
+          }
+          throw error
+        }
+        const active = db.prepare(`SELECT m.*, a.id AS activation_id, a.status AS activation_status,
+          a.weights_sha256 AS activation_weights_sha256, a.contract_sha256 AS activation_contract_sha256,
+          a.review_json AS activation_review_json, a.backup_manifest_json AS activation_backup_manifest_json,
+          a.activated_by_user_id, a.activated_at
+          FROM operational_model_activations a JOIN model_versions m ON m.id=a.model_version_id
+          WHERE a.id=?`).get(activationId)
+        return sendJson(res, 200, {
+          model: mapModel(active),
+          deployment: { weightsFile: 'best.pt', contractFile: 'model_contract.json', contractSha256, restartRequired: true },
+        }, headers)
       }
 
       return sendJson(res, 404, { error: 'Endepunktet finnes ikke.' }, headers)
@@ -1727,6 +2094,7 @@ export function startFromEnvironment() {
     dbPath: process.env.APP_DB_PATH || resolve('app_data', 'rorinspektor.sqlite'),
     storageDir: process.env.APP_STORAGE_DIR || resolve('app_data', 'uploads'),
     backupDir: process.env.APP_BACKUP_DIR || undefined,
+    operationalModelDir: process.env.APP_OPERATIONAL_MODEL_DIR || resolve('server'),
     allowedOrigins,
     secureCookies: process.env.APP_SECURE_COOKIES === 'true',
     maxUploadBytes: Number(process.env.APP_MAX_UPLOAD_BYTES || DEFAULT_UPLOAD_LIMIT),

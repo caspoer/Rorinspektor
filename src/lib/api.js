@@ -55,6 +55,8 @@ export const appApi = {
   deleteDatasetItem: (itemId) => request(`/api/dataset-items/${encodeURIComponent(itemId)}`, { method: 'DELETE' }),
   listModels: (datasetId) => request(`/api/datasets/${encodeURIComponent(datasetId)}/models`),
   registerModel: (datasetId, values) => request(`/api/datasets/${encodeURIComponent(datasetId)}/models`, { method: 'POST', body: values }),
+  getActiveModel: () => request('/api/models/active'),
+  activateModel: (modelId, review) => request(`/api/models/${encodeURIComponent(modelId)}/activate`, { method: 'POST', body: { review } }),
   listReviewQueues: () => request('/api/review-queues'),
   createReviewQueue: (values) => request('/api/review-queues', { method: 'POST', body: values }),
   listReviewQueueItems: (queueId, decision = '') => request(`/api/review-queues/${encodeURIComponent(queueId)}/items${decision ? `?decision=${encodeURIComponent(decision)}` : ''}`),
