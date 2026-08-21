@@ -50,7 +50,9 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 2. Bygg datasett ved å analysere video med Claude/Gemini og bekrefte funn
 3. Gå til Datasett-fanen → **🚀 Tren YOLO** — datasettet sendes til serveren
 4. Server trener i bakgrunnen (1–3 timer på CPU, ~10 min på GPU)
-5. Når ferdig: bytt AI-motor til YOLOv8 — analyse går nå via din egen modell
+5. Når treningen er ferdig ligger vektene som en kandidat i den versjonerte
+   kjøringsmappen. Kandidaten aktiveres ikke før evaluering, visuell
+   miss-gjennomgang, terskelfrysing og eksplisitt godkjenning er fullført.
 
 ---
 
@@ -88,6 +90,18 @@ nettsteder nettlesere lar lese svar fra serveren. Standard er åpent (`*`).
 
 ## Modell
 
-- Hvis `best.pt` finnes i `server/` lastes den automatisk
-- Hvis ikke: faller tilbake til `yolov8n.pt` (generell YOLO, gjenkjenner ikke rørfeil)
-- `/train`-endpoint produserer og bytter ut `best.pt` på serveren
+- Operasjonell analyse krever både `YOLO_MODEL_PATH` og
+  `YOLO_MODEL_CONTRACT_PATH`. Standardbanene er henholdsvis `server/best.pt`
+  og `server/model_contract.json`.
+- Kontrakten må være godkjent, inneholde modellfilens eksakte SHA-256,
+  taksonomi og klassekart, samt en frossen terskel valgt på valideringssettet.
+- Den svært lave terskelen (for eksempel `0.001`) er kun diagnostisk og kan
+  ikke brukes som offisiell terskel.
+- Serveren avviser analyse dersom filene mangler, SHA-256 eller klassekart
+  avviker, eller kontrakten ikke har status `approved`. Det finnes ingen
+  generell COCO-fallback i operasjonell modus.
+- `/train` produserer kandidatvekter i `server/training_runs/<run_id>/`, men
+  overskriver aldri den aktive modellen og laster aldri kandidaten automatisk.
+- En modellkontrakt skal først opprettes etter at subtype-evaluering og visuell
+  missrapport er godkjent. Den dokumenterte baselinen med TK-kollaps er derfor
+  ikke kvalifisert for operasjonell aktivering.

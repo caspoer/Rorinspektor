@@ -19,6 +19,13 @@ from dataset_preparation import (
     training_taxonomy,
     validate_frozen_manifest,
 )
+from inference_contract import (
+    InferenceContractError,
+    load_inference_contract,
+    operational_classes_for,
+    sha256_file,
+    validate_model_names,
+)
 from training_contract import TrainingContractError, validate_training_provenance
 
 app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
@@ -28,6 +35,9 @@ app = FastAPI(title="RÃ¸rinspektÃ¸r YOLO Server")
 SERVER_DIR = Path(__file__).resolve().parent
 YOLO_MODEL_PATH = Path(
     os.environ.get("YOLO_MODEL_PATH", str(SERVER_DIR / "best.pt"))
+).expanduser()
+YOLO_MODEL_CONTRACT_PATH = Path(
+    os.environ.get("YOLO_MODEL_CONTRACT_PATH", str(SERVER_DIR / "model_contract.json"))
 ).expanduser()
 
 # Denne serveren har ingen autentisering â€” hvem som helst med URL-en kan kalle
@@ -106,6 +116,7 @@ MATERIAL_CLASSES = [
 MATERIAL_MODEL_PATH = SERVER_DIR / "best_material.pt"
 
 _model = None
+_inference_contract = None
 _material_model = None
 
 _training_state = {
@@ -126,6 +137,8 @@ _training_state = {
     "artifact_dir": None,
     "best_epoch": None,
     "validation_threshold": None,
+    "candidate_weights": None,
+    "activation_required": False,
 }
 
 _material_training_state = {
@@ -141,19 +154,35 @@ _material_training_state = {
 
 
 def get_model():
-    global _model
+    global _model, _inference_contract
     if _model is None:
         from ultralytics import YOLO
-        path = str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else "yolov8n.pt"
-        _model = YOLO(path)
-        print(f"[YOLO] Loaded model: {path}")
+        contract = load_inference_contract(YOLO_MODEL_PATH, YOLO_MODEL_CONTRACT_PATH)
+        model = YOLO(str(YOLO_MODEL_PATH))
+        validate_model_names(model.names, contract["classMap"])
+        _model = model
+        _inference_contract = contract
+        print(
+            f"[YOLO] Loaded approved model: {YOLO_MODEL_PATH} "
+            f"({contract['taxonomyVersion']}, threshold={contract['validationThreshold']})"
+        )
     return _model
 
 
 def reload_model():
-    global _model
+    global _model, _inference_contract
     _model = None
+    _inference_contract = None
     return get_model()
+
+
+def get_inference_contract():
+    global _inference_contract
+    if _inference_contract is None:
+        _inference_contract = load_inference_contract(
+            YOLO_MODEL_PATH, YOLO_MODEL_CONTRACT_PATH
+        )
+    return _inference_contract
 
 
 def get_material_model():
@@ -236,9 +265,24 @@ class TrainRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    try:
+        inference_contract = load_inference_contract(
+            YOLO_MODEL_PATH, YOLO_MODEL_CONTRACT_PATH
+        )
+        inference = {
+            "operationalReady": True,
+            "taxonomyVersion": inference_contract["taxonomyVersion"],
+            "validationThreshold": inference_contract["validationThreshold"],
+            "thresholdSource": "validation-frozen",
+            "weightsSha256": inference_contract["weightsSha256"],
+            "operationalAggregates": inference_contract["operationalAggregates"],
+        }
+    except InferenceContractError as error:
+        inference = {"operationalReady": False, "error": str(error)}
     return {
         "status": "ok",
-        "model": str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else "yolov8n.pt (placeholder)",
+        "model": str(YOLO_MODEL_PATH) if YOLO_MODEL_PATH.is_file() else None,
+        "inference": inference,
         "material_model": "best_material.pt" if MATERIAL_MODEL_PATH.exists() else None,
         "training": _training_state,
         "material_training": _material_training_state,
@@ -304,19 +348,29 @@ async def extract_frames_endpoint(
 def analyze(req: AnalyzeRequest):
     from PIL import Image
 
-    yolo = get_model()
+    try:
+        yolo = get_model()
+        inference_contract = get_inference_contract()
+    except (InferenceContractError, OSError, RuntimeError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Ingen godkjent operasjonell modell: {error}",
+        ) from error
+
+    threshold = inference_contract["validationThreshold"]
     findings = []
 
     for frame in req.frames:
         img_bytes = base64.b64decode(frame.base64Jpeg)
         img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
 
-        results = yolo(img, verbose=False)
+        results = yolo(img, conf=threshold, verbose=False)
         for result in results:
             for box_index, box in enumerate(result.boxes):
                 cls_id = int(box.cls[0])
                 conf = float(box.conf[0])
-                if conf < 0.35: continue
+                if conf < threshold:
+                    continue
                 cls_name = yolo.names[cls_id]
                 resolved_class = resolve_detection_class(cls_name)
                 if resolved_class is None:
@@ -331,7 +385,15 @@ def analyze(req: AnalyzeRequest):
 
                 findings.append({
                     "id": f"OBS-{int(frame.timeSeconds * 1000)}-{cls_id}-{box_index}",
-                    "kode": kode, "type": cls_name, "navn": navn,
+                    "kode": kode, "type": cls_name, "internalClass": cls_name,
+                    "operationalClasses": operational_classes_for(
+                        cls_name, inference_contract["operationalAggregates"]
+                    ),
+                    "operationalClass": (
+                        "FP" if cls_name in inference_contract["operationalAggregates"].get("FP", [])
+                        else cls_name
+                    ),
+                    "navn": navn,
                     "grad": confidence_to_grad(conf), "klokke": klokke, "merknad": "",
                     "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
                     "frameBase64": frame.base64Jpeg,
@@ -366,7 +428,17 @@ def analyze(req: AnalyzeRequest):
                     "confidence": 0,
                 })
 
-    return {"findings": findings, "materialPerFrame": material_per_frame}
+    return {
+        "findings": findings,
+        "materialPerFrame": material_per_frame,
+        "inference": {
+            "taxonomyVersion": inference_contract["taxonomyVersion"],
+            "validationThreshold": threshold,
+            "thresholdSource": "validation-frozen",
+            "weightsSha256": inference_contract["weightsSha256"],
+            "operationalAggregates": inference_contract["operationalAggregates"],
+        },
+    }
 
 
 def _prepare_dataset(entries, root: Path):
@@ -472,7 +544,8 @@ def _run_training(
             "taxonomy_version": taxonomy_version,
             "class_map": split_manifest["classMap"],
             "artifact_dir": str(root), "best_epoch": None,
-            "validation_threshold": None,
+            "validation_threshold": None, "candidate_weights": None,
+            "activation_required": False,
         })
         _write_training_metadata(metadata_path, metadata)
 
@@ -516,10 +589,6 @@ def _run_training(
 
         best_path = root / "run" / "weights" / "best.pt"
         best_epoch = _checkpoint_epoch(best_path) if best_path.exists() else None
-        if best_path.exists():
-            YOLO_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(best_path, YOLO_MODEL_PATH)
-            reload_model()
 
         metrics = {}
         for key, value in (getattr(results, "results_dict", {}) or {}).items():
@@ -528,17 +597,28 @@ def _run_training(
             except (TypeError, ValueError):
                 metrics[str(key)] = str(value)
         metadata.update({
-            "status": "done",
+            "status": "candidate_ready" if best_path.exists() else "done_without_checkpoint",
             "finished_at_unix": time.time(),
             "best_epoch": best_epoch,
-            "best_weights": str(best_path) if best_path.exists() else None,
-            "active_weights": str(YOLO_MODEL_PATH) if best_path.exists() else None,
+            "candidate_weights": str(best_path) if best_path.exists() else None,
+            "candidate_weights_sha256": sha256_file(best_path) if best_path.exists() else None,
+            "activation_status": "candidate_only",
+            "activation_eligible": False,
+            "activation_requirements": [
+                "subtype evaluation passed",
+                "visual miss report reviewed",
+                "validation-selected threshold frozen",
+                "approved model contract written",
+            ],
             "metrics": metrics,
         })
         _write_training_metadata(metadata_path, metadata)
         _training_state.update({
-            "phase": "done", "running": False, "finished_at": time.time(),
+            "phase": "candidate_ready" if best_path.exists() else "done_without_checkpoint",
+            "running": False, "finished_at": time.time(),
             "best_epoch": best_epoch,
+            "candidate_weights": str(best_path) if best_path.exists() else None,
+            "activation_required": best_path.exists(),
         })
 
     except Exception as e:

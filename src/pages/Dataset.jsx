@@ -447,11 +447,12 @@ export default function Dataset() {
             {freezeMsg && <div style={{ marginBottom: 10, fontSize: 12, color: freezeMsg.startsWith('✓') ? T.success : T.danger }}>{freezeMsg}</div>}
 
             {trainStatus && trainStatus.phase !== 'idle' && (
-              <div style={{ background: trainStatus.phase === 'error' ? T.dangerLight : trainStatus.phase === 'done' ? T.successLight : T.accentLight, border: `1px solid ${trainStatus.phase === 'error' ? T.dangerBorder : trainStatus.phase === 'done' ? T.successBorder : T.accentBorder}`, borderRadius: 8, padding: '10px 12px', marginBottom: 10, fontSize: 12 }}>
+              <div style={{ background: trainStatus.phase === 'error' ? T.dangerLight : trainStatus.phase === 'candidate_ready' ? T.successLight : T.accentLight, border: `1px solid ${trainStatus.phase === 'error' ? T.dangerBorder : trainStatus.phase === 'candidate_ready' ? T.successBorder : T.accentBorder}`, borderRadius: 8, padding: '10px 12px', marginBottom: 10, fontSize: 12 }}>
                 <div style={{ fontWeight: 700, marginBottom: 2 }}>
                   {trainStatus.phase === 'preparing' && '⏳ Forbereder datasett...'}
                   {trainStatus.phase === 'training' && `🤖 Trener (epoke ${trainStatus.epoch}/${trainStatus.total_epochs})`}
-                  {trainStatus.phase === 'done' && '✓ Trening fullført — ny modell er aktiv'}
+                  {trainStatus.phase === 'candidate_ready' && '✓ Kandidatmodell klar — ikke aktiv før evaluering og godkjenning'}
+                  {trainStatus.phase === 'done_without_checkpoint' && '⚠ Trening fullført uten kandidatvekter'}
                   {trainStatus.phase === 'error' && `✕ Feil: ${trainStatus.error}`}
                 </div>
               {trainStatus.samples > 0 && <div style={{ color: T.textMuted }}>{trainStatus.samples} unike bilder</div>}
