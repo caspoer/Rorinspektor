@@ -1,0 +1,21 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_06_supplement",
+  "source_csv": null,
+  "reviewed_at": "2026-09-05",
+  "n_rows": 1,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM3685_a994f952_2d5b0f75#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den opplyste rørveggen (med synlig fuge/ring) fortsetter inn i en mørk, asymmetrisk åpning som er beskåret av bilderammens topp- og høyrekant - dette er typisk for et kamera som ikke lenger peker rett inn i neste rørseksjon etter at hovedløpet har skiftet retning, ikke en sentrert rett fortsettelse. Det er ingen synlig separat sidegren med egen mindre åpning/kant som ville tydet på en stikkledning (TK); hele rørveggen munner ut i samme hull. Boksen dekker det mørke hullet tett fra toppen av rammen ned til rett over rustkanten (sedimentopphopning i bunnen av røret), og ekskluderer korrekt sedimentområdet som ikke er del av selve retningsovergangen."
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_04",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_04.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM2679_59ad34b6_086a5572#B1",
+      "group": "AM2679",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser en tydelig rund tunnelåpning med samme diameter som hovedløpet, som mørkner jevnt mot dybden - typisk for kamera som ser inn i en retningsendring, ikke en sidegren med leppe. Boksen dekker åpningen tett med lite unødvendig vegg rundt, så både klasse og geometri holder."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2825_3afb1c5f_de4a77b8#B1",
+      "group": "AM2825",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Samme rørdiameter fortsetter inn i en mørk, buet åpning uten synlig kant/leppe som ville indikert en tilkobling - dette er en lokal retningsendring i hovedløpet. Boksen omslutter presist den mørke åpningen og lite annet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2850_718f6d82_9705523b#B1",
+      "group": "AM2850",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Rund, mørk tunnelåpning med samme diameter som røret for øvrig - konsistent med en bøy i hovedløpet, ingen tegn til sidegren-leppe. Boksen ligger tett rundt åpningen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2901_f6e228bf_9b4ea15d#B1",
+      "group": "AM2901",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er tatt på svært kort avstand (0,30 M) og viser en liten, klart avgrenset rund åpning øverst i et bredere kammer med gjørme/avsetning nederst - dette kan like gjerne være en kum-/kammerinngang eller en tilkobling (TK) som en retningsendring i hovedløpet. Uten å vite hva som følger i videoen kan jeg ikke trygt bekrefte verken klasse eller boks."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2963_9828a195_1265a5ee#B1",
+      "group": "AM2963",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker en forskjøvet sirkulær åpning tett og rimelig, men innsiden har en klart annen farge/tekstur (lys rosa/beige) enn den blåfargede ytre rørveggen, noe som kan tyde på en materialovergang (f.eks. relining/foring) fremfor en ren geometrisk retningsendring. Kan ikke skille sikkert mellom bøy og fôringsovergang uten å se forløpet i videoen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2963_a05648e7_ee46bc8d#B1",
+      "group": "AM2963",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er så tett zoomet (2,40 M) at boksen kun dekker en uklar, mørk blåsvart flate med en buet oransje kant øverst - ingen tydelig leppe, åpning eller rørkontur er synlig som kan bekrefte en retningsendring på dette stedet. Trenger videokontekst før/etter for å vite hva denne kanten faktisk representerer."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2963_b98bad5d_3b1ad841#B1",
+      "group": "AM2963",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Ekstremt nærbilde (10,70 M) med kondensdråper på linsen; boksen dekker en oransje kant til venstre og en diffus blågrå flate uten synlig rørprofil eller åpning. Det er ikke mulig å bekrefte at dette faktisk er den lokale overgangen for en retningsendring ut fra dette ene bildet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2963_d937f4cc_52964b6a#B1",
+      "group": "AM2963",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen er tett rundt den indre sirkelen, men den indre flaten er jevnt grå og skiller seg tydelig fra den rustne/brune ytterveggen, og forskyvningen mellom ytter- og indre sirkel er svært liten - dette ligner like mye på en fôrings-/materialovergang eller nesten rett rør som en reell retningsendring. Usikker på klasse uten å vite rørforløpet videre."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3014_0e267380_d83c5ee5#B1",
+      "group": "AM3014",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen ligger på venstre del av bildet og dekker kun flat, rusten rørvegg med noen mindre flekker - selve den buede mørke overgangen/skyggepartiet som kan indikere en retningsendring ligger utenfor boksen, nede til høyre i bildet. Kan ikke avgjøre om dette faktisk er en bøy eller bare en mørk avleiring/skygge uten videokontekst, og boksen dekker uansett feil område."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3014_59be218a_0e441e21#B1",
+      "group": "AM3014",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Tydelig mørk tunnelåpning med jevn rørkant hele veien rundt, konsistent med hovedløpet som svinger - ingen sidegren-leppe synlig. Boksen dekker åpningen presist."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3072_742f0f4c_f932787b#B1",
+      "group": "AM3072",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Forskjøvet sirkulær åpning med jevn, sammenhengende gråtone både i og utenfor åpningen (ingen materialskifte som antyder fôring), som passer med en bøy i hovedløpet sett på kort avstand. Boksen dekker åpningen tett nok, uten å inkludere mye unødvendig vegg."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "user_review": {
+    "total_rows": 180,
+    "by_run": {
+      "TK": 63,
+      "RE": 117
+    },
+    "by_reason_category": {
+      "OTHER": 87,
+      "TEMPORAL_CONTEXT_NEEDED": 64,
+      "VERIFY_DISAGREEMENT": 28,
+      "MISSING_SOURCE": 1
+    }
+  },
+  "candidate_negative": {
+    "total_stems": 117,
+    "by_run": {
+      "TK": 113,
+      "RE": 4
+    },
+    "confirmed_negative_count": 0,
+    "note": "Ingen av disse er CONFIRMED_NEGATIVE. Alle krever eksplisitt helbildeproveniens før de kan telle som bekreftet negativ."
+  }
+}

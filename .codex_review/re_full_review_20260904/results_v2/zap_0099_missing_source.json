@@ -1,0 +1,23 @@
+{
+  "review": "RE",
+  "batch": "zap_0099_missing_source",
+  "source_csv": null,
+  "taxonomy": "fp-tk-re-v1 (0=stikkledning, 1=retningsendring)",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 1,
+  "rows": [
+    {
+      "review_id": "ZAP-0099#M1",
+      "group": "AM1804",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "decision": "USER_REVIEW",
+      "reason": "MISSING_SOURCE: kildebildet finnes ikke pa disk (D:\\rorinspektor\\zapit_bilder\\images\\#AM1804_Odins gate 19d, Oslo_Odins_gate_19d (2)__3108aab31b__midt.jpg), kunne derfor ikke rendres eller vurderes visuelt.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "USER_REVIEW"
+    }
+  ]
+}

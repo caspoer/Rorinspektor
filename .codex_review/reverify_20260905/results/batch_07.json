@@ -1,0 +1,141 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_07",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_07.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM3685_d125b0b9_6357e049#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker et enkelt, mørkt rundt hulrom omgitt av rotvekst på alle kanter, men det finnes ingen synlig mansjett/lepp som er typisk for en tilkobling, og heller ingen synlig sålegang eller videre hovedløp i bildet som bekrefter at dette faktisk er hovedløpets fortsettelse. Boksen følger selve åpningen tett, men om dette er RE eller egentlig en stikkledning (rotinntrenging skjer ofte nettopp ved tilkoblingspunkter) kan ikke avgjøres trygt fra dette enkeltbildet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3709_54ace8f1_d18c6db8#B1",
+      "group": "AM3709",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Rundt mørkt hulrom kuttet av øvre bildekant, omgitt av jevn stein-/betongvegg uten rotvekst eller synlig mansjett. Kunne like gjerne være en trang stikkledningsåpning fotografert tett på som en reell retningsendring i hovedløpet; uten å vite om kameraet faktisk fortsetter gjennom denne åpningen er klassevalget en gjetning."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3823_4823a32f_fc5d24b6#B1",
+      "group": "AM3823",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Rundt hulrom med hvitt belegg/fett rundt kanten, med rørvegg synlig relativt jevnt på alle sider innenfor rammen. Ingenting i bildet (f.eks. en synlig sålegang som kurver inn i åpningen) bekrefter at dette er hovedløpets fortsettelse fremfor en tilkobling sett tett på; klasse kan ikke fastslås sikkert."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3823_5afff966_64960584#B1",
+      "group": "AM3823",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Det mørke partiet fyller nesten hele bildehøyden og fortsetter forbi nedre og øvre bildekant, som er langt mer konsistent med å se rett inn i hovedløpets fortsettelse ved en retningsendring enn med en avgrenset stikkledningsåpning. Boksen følger den synlige mørke sonen tett fra topp til bunn og fanger ikke unødvendig sidevegg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_5659eeeb_af6efa49#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Rundt mørkt hulrom omgitt av flekkete/fettbelagt rørvegg på alle sider innenfor rammen, uten synlig sålegang eller kurvatur som bekrefter fortsettelse av hovedløpet. Kunne like gjerne vært en stikkledningsåpning fotografert tett på; sikker klassifisering krever kontekst fra video."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_7a96cd17_4b0a0314#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "I tillegg til det mørke hulrommet øverst er det en lys, glatt sålegang synlig nederst i bildet som kurver inn mot åpningen, noe som understøtter at dette faktisk er hovedløpets renne som svinger og fortsetter inn i mørket - konsistent med en retningsendring. Boksen dekker hulrommet tett uten å inkludere unødvendig areal av sålegangen under."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_a15935f8_9b8de4d0#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Avlangt mørkt hulrom omgitt av sprukket/porøs betongvegg synlig på begge sider og under, innenfor rammen. Uten et tydelig kjennetegn (mansjett, avvikende rørmateriale eller synlig hovedløpsrenne) kan det ikke skilles sikkert mellom en retningsendring og en stikkledning fotografert tett på."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_a516f8bf_2771d35c#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet domineres av en skarp lysrefleks/tåke og en uklar, glatt buet flate til høyre; det er ikke mulig å identifisere noen tydelig rørveggsåpning eller lokal retningsendring i det hele tatt. Boksen ser ut til å dekke en tilfeldig skyggelagt kurve fremfor et klart identifiserbart overgangspunkt, og bildekvaliteten er for uklar til å bekrefte at boksen faktisk treffer riktig objekt."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_af90a48c_fcea32bd#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den boksede åpningen er liten og kuttet av øvre og venstre bildekant oppe i hjørnet, mens et betydelig større og mer fremtredende mørkt parti (trolig selve hovedløpets fortsettelse eller bunn) ligger nede til høyre i bildet, utenfor boksen. Det er usikkert om hjørnehullet faktisk er den lokale retningsendringen, eller om boksen har havnet feil sted i forhold til det egentlige overgangspunktet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3986_d8929201_59516b88#B1",
+      "group": "AM3986",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Rundt mørkt hulrom øverst til venstre omgitt av flekkete/hvitaktig belegg, med en større lys avsetning/klump midt i bildet som ikke representerer en åpning. Ingen synlig sålegang eller kurvatur bekrefter at hulrommet er hovedløpets fortsettelse; kan ikke skilles trygt fra en stikkledning uten videokontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4089_ba1f0827_45348667#B1",
+      "group": "AM4089",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser en stor, lys traktformet kum-/kammerbunn som smalner inn til et mørkere rørhull nederst, snarere enn en typisk retningsendring midt i et rør. Boksen dekker riktignok selve overgangssonen fra kammer til rør tett, men det er uklart om denne kum-/kammerovergangen faktisk oppfyller prosjektets RE-definisjon (hovedløpet som skifter retning) eller representerer noe annet; dette krever kjennskap til rørets faktiske forløp."
+    }
+  ]
+}

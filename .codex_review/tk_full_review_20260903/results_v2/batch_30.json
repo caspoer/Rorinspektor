@@ -1,0 +1,12 @@
+{
+  "review": "TK",
+  "batch": "batch_30",
+  "source_csv": ".codex_review/tk_full_review_20260903/batches_v2/batch_30.csv",
+  "taxonomy": "fp-tk-re-v1 (0=stikkledning, 1=retningsendring)",
+  "reviewed_at": "2026-09-04",
+  "n_rows": 1,
+  "rows": [
+    {"review_id":"AM8853_c989b095_c57d3026#B1","group":"AM8853","origin":"Ny mappe","decision":"USER_REVIEW","reason":"Distinkt mork sirkulaer apning i venstre rorvegg, adskilt fra hovedlopets munning (mork sirkel i senter), i et kraftig korrodert/tuberkulert jernror med hvite avleiringer pa inverten. Mulig reell lateral. Boks (areal 0,27) dekker den + dato-tekst; bevegelsesuskarp. Menneske ma bekrefte TK og stramme.","used_neighbor_frames":[],"new_bbox":null,"new_class":null,"verify_verdict":"CONFIRM","verify_reason":"Distinkt apning adskilt fra hovedlop, men uskarp/begrodd -> USER_REVIEW.","final_decision":"USER_REVIEW"}
+  ],
+  "batch_summary": {"KEEP":0,"ADJUST":0,"RECLASSIFY":0,"EXCLUDE":0,"NO_FINDING":0,"USER_REVIEW":1}
+}

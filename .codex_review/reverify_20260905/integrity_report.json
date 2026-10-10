@@ -1,0 +1,34 @@
+{
+  "source_hashes": {
+    "_all_rows.json": "131417e6c21bd3afbd2ae5f926d0bdc1da5fe42236bafe1fdd34d2500e13d8b8",
+    "batch_06_supplement.json": "fedb60944061e3f4569f1991098e63fbe4f80363aaefebe43d5491b0d3f8559c"
+  },
+  "main_rows": 120,
+  "supplement_rows": 1,
+  "consolidated_rows": 121,
+  "unique_composite_identities": 121,
+  "duplicate_composite_identities": 0,
+  "rows_missing_required_fields": 0,
+  "missing_fields_detail": [],
+  "adjust_without_valid_new_bbox": 0,
+  "adjust_without_valid_new_bbox_detail": [],
+  "verdict_counts": {
+    "USER_REVIEW": 70,
+    "KEEP": 45,
+    "ADJUST": 6
+  },
+  "verdict_counts_per_run": {
+    "RE": {
+      "USER_REVIEW": 66,
+      "KEEP": 44,
+      "ADJUST": 4
+    },
+    "TK": {
+      "ADJUST": 2,
+      "USER_REVIEW": 4,
+      "KEEP": 1
+    }
+  },
+  "consolidated_file_sha256": "56901aaf8ec66213f76bea3d4c1c1a14db6c2cb14e3ac2085b95d839e7116902",
+  "overall_ok": true
+}

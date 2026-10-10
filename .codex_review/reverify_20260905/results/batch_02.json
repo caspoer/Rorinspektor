@@ -1,0 +1,146 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_02",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_02.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM1267_d64d6571_d1e5bddd#B1",
+      "group": "AM1267",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser en tydelig sirkulær åpning der hovedløpet fortsetter i annen retning, med glatt buet rørvegg og ingen kant/leppe som tyder på sidegren. Boksen dekker åpningen tett med kun minimal omkringliggende rørveggtekstur inkludert."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1296_247b5697_b7271ac5#B1",
+      "group": "AM1296",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.527,
+        "cy": 0.657,
+        "w": 0.524,
+        "h": 0.537
+      },
+      "needs_temporal_context": false,
+      "reason": "Retningsendringen (rund åpning der hovedløpet fortsetter) er riktig identifisert, men boksen strekker seg tydelig for langt opp og inkluderer et betydelig felt med ren rørveggtekstur og tidsstempel-området over der selve åpningen faktisk begynner. Boksen bør strammes inn i høyden slik at toppen starter der åpningen synlig starter."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1296_85a43cc6_b8302e05#B1",
+      "group": "AM1296",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Rund mørk åpning med tydelig avrundet kant der hovedløpet svinger; boksen følger konturen av åpningen tett uten vesentlig overflødig rørvegg rundt."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1345_9332072d_ea917984#B1",
+      "group": "AM1345",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Boksen omslutter presist den mørke åpningen der røret skifter retning. En løs wire/hekte i åpningen er skadeirrelevant for klassen og påvirker ikke boksens dekning av overgangen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1567_4b03dda7_4b914326#B1",
+      "group": "AM1567",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Metallisk rørskjøt med forskjøvet åpning bak viser en lokal retningsendring i hovedløpet. Boksen dekker skjøten og den forskjøvne åpningen tett, med kun ubetydelig sedimentareal inkludert nederst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1567_eded16bb_7c756f20#B1",
+      "group": "AM1567",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er sterkt bevegelsesuskarpt - kun en diffus mørk virvel er synlig, og det er ikke mulig å bekrefte at dette faktisk er en rørovergang/retningsendring fremfor bare kameraslør. Krever video/nabobilder for å bekrefte klasse og for å kunne måle en presis boks rundt selve overgangen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1708_5344b5b7_ce9852bd#B1",
+      "group": "AM1708",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den rustfargede runde åpningen kan enten være hovedløpets fortsettelse i en bend (RE) eller en sidegren som kobler seg inn i hovedrøret (TK) - fra dette enkeltbildet er det ikke mulig å avgjøre om løpet fortsetter gjennom åpningen eller om det er en tilkobling. Boksen er dessuten kuttet av venstre bildekant, så objektets fulle utstrekning er ikke fanget. Krever video/tidsmessig kontekst for sikker klassifisering og boksmåling."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1721_298612a7_0f9b8f59#B1",
+      "group": "AM1721",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Konteksten (grov steinstruktur, kammerlignende vegg) tyder på at dette kan være en kum/kammerinngang eller en sidegren inn i et større kammer, ikke nødvendigvis hovedløpets lokale retningsendring. Boksen er også kuttet av bildets topp- og venstrekant, slik at åpningen ikke er fullstendig fanget. Krever video-kontekst for å avgjøre om dette faktisk er hovedløpet som fortsetter i ny retning."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1804_ea6b0343_03eef7db#B1",
+      "group": "AM1804",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Smal, avlang mørk åpning konsistent med at kameraet ser inn i en retningsendring på skrå; boksen følger åpningens form og grenser tett."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1804_fea4a55b_5c384f29#B1",
+      "group": "AM1804",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Rund åpning med underkant som fortsetter ned mot sedimentbunnen dekkes tett av boksen; ingen sidegren-kjennetegn (avgrenset kant/leppe fra siden) er synlig, konsistent med RE."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2089_053e6097_a5b3499e#B1",
+      "group": "AM2089",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Sirkulær åpning der hovedrøret svinger, sett gjennom et oransje/rustent rørparti; boksen dekker åpningen presist uten mye overflødig rørvegg."
+    }
+  ]
+}

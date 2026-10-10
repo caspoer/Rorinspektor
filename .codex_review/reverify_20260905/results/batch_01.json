@@ -1,0 +1,141 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_01",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_01.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM0852_ac1976ad_f71b8723#B1",
+      "group": "AM0852",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser en symmetrisk, sentrert rund åpning sett rett forfra, kun 0,60 m inn i strekket - dette kan like gjerne være en normal rørkontinuering/innløp fra kum som en reell retningsendring i hovedløpet. Boksen selv sitter tett rundt åpningen, men uten å se rørets forløp før/etter i videoen kan jeg ikke bekrefte at dette faktisk er et vinkelskifte."
+    },
+    {
+      "run": "RE",
+      "review_id": "ZAP-0041#M1",
+      "group": "AM0852",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen omslutter en oval, mørk åpning med et tynt gren-/sprekkmønster (mulig rot) i kanten av røret, sett skrått forfra. Det er uklart om hovedløpet fysisk fortsetter gjennom denne åpningen (retningsendring) eller om det er en sidegren/tilkobling dekket av rot; boksen inkluderer også noe unødvendig veggflate og tidsstempelteksten. Avgjørelsen krever å se rørets fortsettelse i video."
+    },
+    {
+      "run": "RE",
+      "review_id": "ZAP-0045#M1",
+      "group": "AM0882",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser en tydelig avgrenset rørmunning med metallisk/blå leppe satt inn i en helt annen, grov brun veggstruktur øverst til venstre - dette visuelle mønsteret ligner mer på en tilkobling eller kumutløp enn en lokal retningsendring i hovedløpet. Boksen inkluderer dessuten mye av bakgrunnsveggen utenfor selve rørmunningen. Kan ikke bekrefte om hovedløpet fysisk fortsetter gjennom denne åpningen uten kum-/videokontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1012_3894effd_fa170954#B1",
+      "group": "AM1012",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen omslutter en stor, ru rustklump/avleiring på rørveggen; det er uklart om den mørke sonen midt i klumpen faktisk er en fortsettende rørkanal (retningsendring) eller bare en skygge fra tæring/avleiring. Det finnes en tilsvarende mørk, rund sone også utenfor boksen til høyre i bildet, noe som gjør det vanskelig å avgjøre hvilken - om noen - som representerer den reelle lokale retningsendringen uten bevegelse/kontekst fra videoen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1050_b68464e6_6beaa99c#B1",
+      "group": "AM1050",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser tydelig en lokal knekk i hovedløpet: den nære, teksturerte rørveggen nede til venstre møter en avgrenset, boksformet fortsettelse med en klar sedimentkant som markerer planovergangen. Boksen følger denne overgangen tett rundt selve knekkpartiet uten å dra med mye unødvendig jevn rørvegg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1056_36eadd94_b1b50616#B1",
+      "group": "AM1056",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er sterkt tåkete/kondensdekket, og kun en vag, buet mørk skygge er synlig øverst til venstre i boksen. Jeg kan ikke med rimelig sikkerhet bekrefte at dette faktisk representerer en retningsendring i hovedløpet fremfor kondens/dis eller en annen struktur - krever klarere bilder eller videokontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1056_fdea52f3_23e74c01#B1",
+      "group": "AM1056",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Rund, mørk tunnelåpning sett rett forfra kun 0,20 m inn i strekket, med rester/skrot langs kanten. Boksen er tett rundt selve åpningen, men det er ikke mulig å avgjøre fra ett enkeltbilde om dette er starten av røret (rett fram fra kum) eller en reell retningsendring - krever videokontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1066_1bb73736_0c430ad3#B1",
+      "group": "AM1066",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Svært fettbelagt nærbilde (tekst 'fra kjøkken-ut') med en mørk åpning sentralt i boksen. Det er uklart om dette er en retningsendring i den inspiserte ledningen eller en tilkobling/sidegren sett fra et hovedløp - tungt fettbelegg skjuler rørgeometrien, og avgjørelsen avhenger av hva som skjer videre i opptaket."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1214_5b40ef90_97ad051f#B1",
+      "group": "AM1214",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser en rund/oval åpning med en synlig skjøtekant (muffe) i et rent, oransje rør, sett nesten rett forfra. En rørskjøt kan gi samme visuelle inntrykk som en retningsendring uten å representere et faktisk vinkelskifte i hovedløpet. Kan ikke bekrefte reell retningsendring uten å se rørets forløp i video."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1214_93b69e52_f41f3e8b#B1",
+      "group": "AM1214",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Samme type opptak som den andre AM1214-kandidaten: en rund åpning med synlig skjøtekant i et rent rør, sett nesten rett forfra. Dette kan være en ordinær rørskjøt/muffe fremfor en reell retningsendring i hovedløpet - krever videokontekst for å bekrefte et faktisk vinkelskifte."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM1267_2a111a7e_97af2607#B1",
+      "group": "AM1267",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Sterk motlysrefleksjon/dis dominerer bildet, og boksen fanger kun en avskåret kant av en rund åpning helt i hjørnet av bildet (grenser til både venstre og øvre bildekant). Objektet er ufullstendig i utsnittet, og jeg kan ikke bekrefte at dette faktisk viser den lokale retningsendringen uten bedre bilde eller videokontekst."
+    }
+  ]
+}

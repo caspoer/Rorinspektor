@@ -1,0 +1,141 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_10",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_10.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM6111_f94db6d4_8eff5a64#B1",
+      "group": "AM6111",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen viser en rund, mørk åpning med en tydelig kant/leppe i en ellers jevn oransje rørvegg - dette kan like gjerne være et sidetilkoblingspunkt (TK) som en åpning der hovedløpet fortsetter i ny retning. Uten å vite om hovedløpet faktisk fortsetter gjennom denne åpningen eller om det er en blindavgrening/sidegren, kan klassen ikke fastslås trygt fra dette ene bildet. Selve boksen omslutter den runde åpningen relativt tett."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6225_dabc3f20_cbad53bf#B1",
+      "group": "AM6225",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er svært mørkt og delvis tildekket av et kabel/slangeobjekt som henger ned i rørløpet, og boksen strekker seg helt til øvre og høyre bildekant slik at det er uklart om hele den relevante strukturen faktisk er dekket. Ut fra dette ene, dårlig belyste bildet er det ikke mulig å avgjøre om dette er en reell retningsendring i hovedløpet eller noe annet (kum/sidepåkobling)."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6560_95f5e6de_86238fbf#B1",
+      "group": "AM6560",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser det som ligner to runde åpninger/rørender side ved side i en kum-lignende struktur med sediment i bunnen, noe som er mer forenlig med en kum eller dobbel tilkobling enn en enkelt lokal retningsendring i hovedløpet. Boksen dekker dessuten kun den ene av de to strukturene, noe som svekker tilliten til både klasse og geometri."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6694_260f5cbe_0dbeeaab#B1",
+      "group": "AM6694",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den mørke, ovale åpningen ligger nokså sentrert i bildet med sediment i bunnen - dette er like forenlig med et hovedløp som bare fortsetter rett frem sett på avstand (med naturlig lysfall) som med en reell retningsendring. Uten å vite hva som skjer videre i røret kan ikke disse to tolkningene skilles fra et enkelt stillbilde, selv om selve boksen dekker den synlige åpningen tett."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6978_7493ef48_a168b331#B1",
+      "group": "AM6978",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Det boksede området viser en strukturert, nesten årering-/vevlignende tekstur uten noen tydelig rørkant eller åpning som markerer en retningsendring - det kan like gjerne være rotinntrengning eller en sterkt belagt rørvegg sett rett på. Det mangler en klar visuell markør for en lokal overgang i hovedløpet, og boksens grenser virker vilkårlig satt på teksturen fremfor en definert kant."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6983_70ab2e3c_73951c7b#B1",
+      "group": "AM6983",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er sterkt bevegelsesuskarpt med lyse striper og en mørk sone midt i boksen, og det er ikke mulig å identifisere noen rørkant, åpning eller retningsendring med rimelig sikkerhet. Både klasse og boksplassering krever et skarpere/tilstøtende bilde fra videoen for å kunne vurderes forsvarlig."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM6983_b1b43e7a_9b58b05e#B1",
+      "group": "AM6983",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Overflaten i boksen fremstår som ujevn/bulkete med runde formasjoner og glinsende belegg, noe som like gjerne kan være en deformert skjøt, rotmasse eller avleiring som en ren retningsendring i hovedløpet. Det finnes ingen tydelig fri åpning eller rørgeometri i bildet som entydig viser en overgang mellom to retninger."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM7022_6c1013ad_ebd2c6ef#B1",
+      "group": "AM7022",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Boksen dekker et hvitaktig, uregelmessig belegg/avleiring på en ellers rett, oransje rørvegg ('Sluk bad'-opptak) - det finnes ingen synlig åpning eller retningsendring i motivet i det hele tatt. Dette ligner en avleiring/skade på rørveggen, ikke en lokal retningsendring i hovedløpet, og feilen kan ses direkte i dette bildet uten behov for videokontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM7600_5b96e5b9_c70f629c#B1",
+      "group": "AM7600",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den mørke, runde åpningen i det turkise/emaljerte røret kan representere enten en reell retningsendring der lyset ikke når frem, eller ganske enkelt et rett rørløp sett på avstand med naturlig lysfall. Dette skillet kan ikke avgjøres fra et enkelt stillbilde uten å vite hva som skjer lenger inn i røret, selv om boksen selv sitter tett rundt åpningen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM8078_8a90cf26_7f84eb07#B1",
+      "group": "AM8078",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den boksede åpningen nede til venstre er tydelig mindre i diameter enn hovedrøret som fyller resten av bildet, noe som er mer typisk for en sidetilkobling (TK) enn for hovedløpets egen retningsendring. Størrelsesforskjellen er synlig direkte i dette bildet uten behov for videokontekst, og tyder på at klassen er feil selv om selve boksen dekker den lille åpningen tett."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM8932_413b4576_928446c4#B1",
+      "group": "AM8932",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Boksen dekker et hvitt, ujevnt belegg/rotmasse langs bunnen av røret uten noen synlig åpning eller rørkant som markerer en retningsendring. Dette fremstår som en avleiring eller mulig rotinntrengning fremfor en lokal overgang i hovedløpet, og mangelen på en definert kant gjør også boksens plassering usikker."
+    }
+  ]
+}

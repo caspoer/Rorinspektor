@@ -1,0 +1,194 @@
+{
+  "review": "RE",
+  "batch": "batch_14",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\batches_v2\\batch_14.csv",
+  "taxonomy": "fp-tk-re-v1 (0=stikkledning, 1=retningsendring)",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 12,
+  "rows": [
+    {
+      "review_id": "AM6513_d58527f6_ee47a45c#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6513_d58527f6_ee47a45c_B1.jpg",
+      "group": "AM6513",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Hovedbildet er ekstremt tåkete/uskarpt uten synlige kanter eller rørgeometri; naboframene er fra helt andre avstander (2,30/0,50/7,90m) og avklarer ikke denne konkrete posisjonen.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6513_ba6b342f_3f926b8b.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6513_7564901f_b76f7e0a.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6513_0aca411a_f434d3c9.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM6560_95f5e6de_86238fbf#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6560_95f5e6de_86238fbf_B1.jpg",
+      "group": "AM6560",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Boksen viser en synlig skjøtring med en glinsende sprekk/gap langs bunnen (typisk forskjøvet skjøt), ikke to ulike hovedløpsretninger.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": "skjot_forsk",
+      "verify_verdict": "CONFIRM",
+      "verify_reason": "Uavhengig gjennomgang med oppzoomet crop av boksen og et videre utsnitt av hele venstre panel støtter den opprinnelige RECLASSIFY-beslutningen.\n\nObservasjoner:\n1. Det er kun ÉN sammenhengende mørk \"tunnel\"-åpning i bildet (midt/venstre i boksen), ikke to atskilte åpninger som ville indikert to ulike hovedløpsretninger. Mørket er jevnt sentrert og strekker seg ikke asymmetrisk mot en bildekant slik man typisk ser ved en reell kurve/bend.\n2. Ved å zoome ut til hele venstre panel (utenfor boksen, ca. x=620-750) ser man en tydelig, glatt sirkelbue som fortsetter linjen fra innsiden av boksen — dvs. en skjøtering som går rundt store deler av rørets omkrets. Dette er et klassisk skjøtsignatur, ikke en bend-signatur.\n3. Nederst i boksen er det en tydelig blank/glinsende sprekk/gap med avsetninger (fett/rust/rester), typisk for en forskjøvet skjøt der kantene ikke er i flukt og samler vann/skitt som reflekterer lyset.\n4. Det er ingen liten, tydelig avgrenset stussåpning som ville tilsi sidegren/TK — den mørke åpningen er stor og kontinuerlig med resten av hovedløpet, altså ikke et TK-kandidat.\n5. Boksen er stor (areal ≈0,30), men den fanger faktisk den synlige delen av skjøteringen pluss selve det glinsende gapet, som er den relevante lokale overgangen for denne skjøttypen — ikke urimelig upresis for et objekt som strekker seg langs en stor del av synlig omkrets.\n\nKonklusjon: Bildet viser ikke to hovedløpsretninger og ikke en sidegren; det viser en synlig skjøtering med et forskjøvet/åpent parti nederst. Reclassify til skjot_forsk fremstår som riktig og tilstrekkelig presist ved uavhengig ettersyn.",
+      "final_decision": "RECLASSIFY"
+    },
+    {
+      "review_id": "AM6630_34b19f19_012dabf3#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6630_34b19f19_012dabf3_B1.jpg",
+      "group": "AM6630",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Boksen er nesten helsvart ved 0,30 m med kraftig bevegelsesuskarphet; ingen geometri kan skilles selv i zoom, og naboframen (13,20 m) er en helt annen posisjon.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6630_f7806be1_34629107.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM6630_f7806be1_34629107#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6630_f7806be1_34629107_B1.jpg",
+      "group": "AM6630",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "USER_REVIEW",
+      "reason": "Bildet veksler mellom sterk overeksponering og et mørkt hulrom uten at en tydelig ny hovedløpsretning kan bekreftes; naboframen (0,30 m) er fra en annen posisjon og hjelper ikke.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6630_34b19f19_012dabf3.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "USER_REVIEW"
+    },
+    {
+      "review_id": "AM6694_260f5cbe_0dbeeaab#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6694_260f5cbe_0dbeeaab_B1.jpg",
+      "group": "AM6694",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Boksen viser et flekkete, kraterlignende hulrom med løs masse - konsistent med et eksponert brudd/hulrom bak røret, ikke rørets fortsettelse i ny retning.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": "rorbrudd",
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uavhengig gjennomsyn av bildet støtter delvis den første gjennomgangerens observasjon, men ikke presisjonen i konklusjonen.\n\nDet jeg ser: Boksen dekker et stort, mørkt, ujevnt og flekkete hulrom med en tydelig dump av løs, granulert masse/stein nedad i bunnen av synsfeltet. Det mangler klare tegn på et sammenhengende rørvegg-forløp (ingen jevn sylindrisk overflate, ingen konsistent invertkurve eller veggtekstur som følger en rørgeometri inn i en ny retning). Dette svekker riktignok RE-tolkningen \"hovedløpets fortsettelse i ny retning\" — enig med gjennomgangeren så langt.\n\nMen: Bildet er svært mørkt, lavkontrast og til dels ute av fokus. Det er ikke mulig å med rimelig sikkerhet skille mellom (a) et reelt rørbrudd/hulrom bak røret, (b) en kraftig deformert/kollapset rørseksjon, eller (c) en avsats/formasjon som følge av kameravinkel og skygge i en trang RE-passasje. Konturene i høyre (zoomet) crop viser en relativt jevn, nesten sirkulær mørk flate uten entydig kraterkant eller synlig jordmasse/rot-inntrengning som man typisk forventer ved et åpent brudd — det kunne også være en dypt liggende, dårlig belyst rørseksjon fotografert nesten rett inn i mørket.\n\nProsjektreglene er eksplisitte: \"Uklart bilde skal være EXCLUDE, aldri automatisk negativt\" — og her mangler nettopp den visuelle presisjonen som kreves for å sette en spesifikk, alternativ skadeklasse (rørbrudd) med selvtillit. En RECLASSIFY til en konkret ny klasse krever at bildet klart støtter akkurat den klassen; her er belegget for \"hulrom/løs masse\" til stede men tvetydig, og risikoen for feilaktig sikker klassifisering er høy.\n\nKonklusjon: Boksen ser ikke ut som en tydelig, klar retningsendring i hovedløpet (ingen synlig rørveggskontinuitet) — så RE er trolig feil — men det er ikke bildemessig grunnlag til å trygt konfirmere den presise nye klassen \"rørbrudd\" heller. Ved tvil skal svaret være REFUTE i henhold til instruksjonen, og et forsiktigere alternativ (f.eks. EXCLUDE pga. uklart bilde, eller RB med lavere sikkerhet flagget for manuell verifisering) bør vurderes i stedet for en ukvalifisert RECLASSIFY=rørbrudd.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM6805_9877e59f_7d65aebd#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6805_9877e59f_7d65aebd_B1.jpg",
+      "group": "AM6805",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Skarpt, godt belyst bilde som viser hovedløpet svinge, med boksen korrekt plassert rundt den mørke åpningen der røret fortsetter i ny retning.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uenig i KEEP, av to grunner:\n\n1) Klassifisering (RE vs. TK) er trolig riktig i prinsippet: den mørke åpningen har omtrent samme diameter som hovedrøret og sedimentkanalen i bunnen svinger jevnt inn mot den – dette er typisk for at hovedløpet fortsetter i ny retning gjennom en kamera-uvennlig bøy, ikke en sidegren/TK (som normalt ville vist en tydelig mindre, skarpere avgrenset åpning med egen kant/vinkel inn i rørveggen). Så langt støtter jeg den underliggende RE-tolkningen.\n\n2) Men selve boksplasseringen er ikke presis nok til \"KEEP\". Boksen (cx=0.719, cy=0.490, w=0.383, h=0.620 – areal 0.237, dvs. nesten en fjerdedel av bildet) strekker seg langt forbi selve den mørke åpningen: øvre kant ligger omtrent ved toppen av åpningen, men nedre kant fortsetter godt ned i sedimentkanalen/rørgulvet under åpningen, altså vesentlig utenfor \"den lokale overgangen\". Dette bryter med regelen i samarbeidsavtalen: \"RE-boksen dekker bare den lokale overgangen.\" Kilden er dessuten eksplisitt \"YOLO_reannotation_broad_boxes_v1\" – altså kjent grovkalibrerte/brede bokser som forventes strammet inn, ikke aksepteres som de er.\n\nDen opprinnelige begrunnelsen (\"boksen korrekt plassert\") adresserer ikke denne unøyaktigheten. Riktig beslutning bør være ADJUST (stram boksen til å kun dekke den mørke åpningen/overgangen, ikke gulv/vegg under), ikke et rent KEEP. Siden det er reell tvil om boksens presisjon, og oppgaven ber om REFUTE ved tvil, avkrefter jeg KEEP-beslutningen.\n\nBilde vurdert: D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6805_9877e59f_7d65aebd_B1.jpg",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM6827_79108f78_46a4b73d#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6827_79108f78_46a4b73d_B1.jpg",
+      "group": "AM6827",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "NO_FINDING",
+      "reason": "Teksten viser at dette er en pumpekum ved kjeller, ikke hovedløpet i et rør; boksen dekker kun en jevn, tydelig synlig kumflate uten retningsendring eller annet avvik.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM6844_4b1e708e_097d9ce4#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6844_4b1e708e_097d9ce4_B1.jpg",
+      "group": "AM6844",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Kraftig oransje disighet/motlys skjuler all geometri; den mørke formen i boksen kan ikke identifiseres selv i zoom, og det finnes ingen naboframe å støtte seg på.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM6929_6b74a763_12ab5bff#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6929_6b74a763_12ab5bff_B1.jpg",
+      "group": "AM6929",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "NO_FINDING",
+      "reason": "Boksen dekker en tydelig synlig, rett rørstrekning uten retningsendring; den eneste avvikende strukturen (en lys avleiring/glitter) ligger utenfor boksen på sålen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM6978_7493ef48_a168b331#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6978_7493ef48_a168b331_B1.jpg",
+      "group": "AM6978",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Boksen er fylt av en tett, fiberrik rotinntrengning som fyller tverrsnittet, ikke en retningsendring; naboframen ved 1,40 m viser samme rotklump som blokkerer røret.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6978_9f87f81f_3a1464e8.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": "annet",
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uavhengig gjennomsyn av bildet støtter ikke RECLASSIFY-begrunnelsen. Boksen (cx=0.727, cy=0.518, w=0.367, h=0.620) dekker en sammenhengende, sirkulær, mørk \"tunnel\" med tydelige konsentriske rør-/skjøteringer som smalner inn mot et mørkt sentrum - dette er det klassiske utseendet til kameraet som ser inn i en kurve/retningsendring i hovedløpet, ikke en rotklump. Ekte rotinntrengning fremstår typisk som lyse, hvit-/kremfargede, hårete fiberstrenger som klart bryter tverrsnittet og kontrasterer mot rørveggen; i denne boksen er fargen jevn brun-oransje (rustfarget rørvegg/skjøtemønster), og de eneste tynne, hvitaktige trådene i bildet ligger UTENFOR boksen (venstre del av frame), ikke inni det markerte området. Det er heller ingen indikasjon på en separat, mindre sidegren-åpning (som ville vist et distinkt TK-mønster med annen diameter/vinkel) - det er én sammenhengende hovedløps-tunnel. Reviewerens sentrale bevis (\"naboframen ved 1,40 m viser samme rotklump\") kan ikke etterprøves fra dette enkeltbildet (dette bildet er for øvrig tatt ved 10,40 m, ikke 1,40 m), og støttes ikke av synlig fiberrik tekstur i selve boksen. Gitt tvilen om både rotinntrengnings-tolkningen og presisjonen i den foreslåtte \"annet\"-klassifiseringen, kan RECLASSIFY-beslutningen ikke bekreftes.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM6983_70ab2e3c_73951c7b#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6983_70ab2e3c_73951c7b_B1.jpg",
+      "group": "AM6983",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Samme fiberaktige, strålende rotinntrengningstekstur som resten av AM6983-sekvensen fyller boksen, ikke et rørsving.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6983_b1b43e7a_9b58b05e.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6983_f77032ba_23eba92f.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": "annet",
+      "verify_verdict": "CONFIRM",
+      "verify_reason": "Uavhengig gjennomgang av bildet AM6983_70ab2e3c_73951c7b_B1.jpg støtter reklassifiseringen. Boksen dekker et parti dominert av tynne, lyse, strålende trådlignende strukturer som konvergerer mot et mørkt sentralt hulrom - et klassisk utseende for tett rotinntrengning (rothår som reflekterer lys mot kameraet), ikke en rørgeometri. Det er ingen synlige tegn til rørvegg-krumning, skjøtekant eller annen strukturell indikasjon på at hovedløpet skifter retning her (ingen ring/skjøte-kontur, ingen distinkt \"dobbel åpning\" som RE krever per taksonomien). Mørket i sentrum kan like gjerne være skygge/dybde bak rotmassen som en reell fortsettelse av løpet, og det gis ingen visuell støtte for et rørsving. Teksturen er også konsistent i utseende med det den andre gjennomgangeren beskriver som gjennomgående i resten av AM6983-sekvensen, som styrker at dette er en repeterende rotinntrengnings-artefakt og ikke en lokal retningsendring. Siden bildet tydelig viser en identifiserbar observasjon (rotinntrengning) og ikke bare er uklart/tvetydig, er \"annet\" en mer presis klasse enn både RE og EXCLUDE. Jeg finner ingen grunnlag for å avkrefte konklusjonen - vurderingen (RECLASSIFY til \"annet\", vekk fra RE) fremstår korrekt og presis ved uavhengig ny lesning.",
+      "final_decision": "RECLASSIFY"
+    },
+    {
+      "review_id": "AM6983_b1b43e7a_9b58b05e#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6983_b1b43e7a_9b58b05e_B1.jpg",
+      "group": "AM6983",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Boksen viser en klumpete, fremtredende masse med annen tekstur enn rørveggen, i tråd med rotinntrengningsmønsteret ellers i gruppen, ikke en konvergerende retningsendring.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6983_f77032ba_23eba92f.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM6983_70ab2e3c_73951c7b.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": "annet",
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uavhengig gjennomsyn av D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM6983_b1b43e7a_9b58b05e_B1.jpg (inkl. 2x oppskalert crop av selve boksen) støtter delvis, men ikke helt, den opprinnelige beslutningen.\n\nDet jeg er ENIG i: Boksen viser ingen ekte konvergerende retningsendring. Zoomet crop viser en klumpete, nodulær, tildekket rørveggflate med mørke spekler, ingen mørk fluktende tunnelåpning og ingen synlig fortsettelse av røret bakover. Dette er tydelig forskjellig fra de to nabobildene i samme gruppe (AM6983_70ab2e3c_73951c7b_B1.jpg og AM6983_f77032ba_23eba92f_B1.jpg), som begge viser klassiske, utvetydige retningsendringer: en mørk, fluktende åpning med rothår-frynser rundt kanten, konsistent perspektivgeometri. Sammenligningen bekrefter at target-bildet avviker fra det ekte RE-mønsteret ellers i gruppen. Det er heller ikke en sidegren/TK-kandidat - det er ingen avgrenset rund sideåpning, bare en flate som fyller hele boksen.\n\nDet jeg IKKE er enig i: Presisjonen i selve RECLASSIFY-forslaget. Begrunnelsen sier eksplisitt at mønsteret er \"i tråd med rotinntrengningsmønsteret\", men foreslår likevel den generiske klassen \"annet\" i stedet for den faktiske, definerte taksonomiklassen \"Rotinntrenging\" (kode RSA, ikon rotinntrenging) som finnes i src/constants/observations.js. Hvis visuell evidens faktisk peker mot rotinntrengning, bør reklassifiseringen gå dit direkte og presist, ikke til en uspesifikk \"annet\"-kategori som ikke er dokumentert som en del av den aktive taksonomien (fp-tk-re-v1 har bare TK/RE som interne klasser, og \"annet\" nevnes ikke i annotation_rules.md eller observations.js). Dette gjør at \"beslutningen som helhet\" (RECLASSIFY -> annet) ikke kan bekreftes som fullt ut riktig og presis - selve vurderingen om at det ikke er RE støttes, men målklassen bør trolig være \"Rotinntrenging\" (eller en presisert kategori), ikke \"annet\".\n\nKonklusjon: REFUTE - fjerning fra RE-klassen er trolig korrekt, men den foreslåtte nye klassen \"annet\" er ikke presis nok gitt egen begrunnelse og eksisterende taksonomi; dette bør vurderes på nytt/presiseres av et menneske før endelig reklassifisering.",
+      "final_decision": "NO_FINDING"
+    }
+  ]
+}

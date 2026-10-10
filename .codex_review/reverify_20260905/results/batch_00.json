@@ -1,0 +1,151 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_00",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_00.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "TK",
+      "review_id": "ZAP-0014#M1",
+      "group": "AM0262",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Boksen omslutter en tydelig avgrenset rødbrun/rustfarget masse (sannsynlig rotinntrengning/avleiring) i en avgrenset åpning øverst i røret kl. 12 - dette matcher et tilkoblingspunkt med kant. I zoomvisningen følger boksen konturen av massen tett på alle sider uten unødig slark, så både klasse og boks er treningsklare."
+    },
+    {
+      "run": "TK",
+      "review_id": "ZAP-0019#M1",
+      "group": "AM0323",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er kraftig ufokusert (oransje slør dekker nedre to tredjedeler), og det er ikke mulig å se en tydelig avgrenset åpning med kant/leppe - det mørke hullet kan like gjerne være hovedløpets fortsettelse som en reell sidegren. Boksen dekker et stort område uten å følge noen synlig kant. Original video/tidsstempel trengs for å se om løpet fortsetter rett frem eller om det faktisk er en avgrening her."
+    },
+    {
+      "run": "TK",
+      "review_id": "AM0790_5de960de_ac37a603#B1",
+      "group": "AM0790",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.712,
+        "cy": 0.255,
+        "w": 0.121,
+        "h": 0.108
+      },
+      "needs_temporal_context": false,
+      "reason": "Den store boksen omslutter hele det lyse rørtverrsnittet/kammeret, men selve tilkoblingsindikatoren er kun den lille rustfargede ringen øverst i midten - resten av tverrsnittet er bare bakgrunnsrør, ikke tilkoblingen. Klassen TK virker riktig gitt den klart mindre, forskjøvne ringen (typisk sidegren sett på skrå), men boksen må strammes kraftig inn til kun å dekke ringen."
+    },
+    {
+      "run": "TK",
+      "review_id": "AM0852_29bbee08_ff3e86cd#B1",
+      "group": "AM0852",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Åpningen som er bokset er nesten like stor i diameter som hele synsfeltet og har en glatt, ensartet (PVC-aktig) overflate - dette ligner mer på hovedløpets rette fortsettelse eller en kum enn en sidegren, siden en reell stikkledning normalt fremstår tydelig mindre enn hovedrøret. Boksen selv er tett rundt den runde åpningen, men jeg kan ikke trygt bekrefte at dette faktisk er et tilkoblingspunkt og ikke bare hovedløpet sett rett frem."
+    },
+    {
+      "run": "TK",
+      "review_id": "AM0938_2caec919_818cbb51#B1",
+      "group": "AM0938",
+      "origin": "Ny mappe",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.263,
+        "cy": 0.573,
+        "w": 0.297,
+        "h": 0.52
+      },
+      "needs_temporal_context": false,
+      "reason": "Boksen dekker riktig objekt (den mørke nyreformede sidegrenåpningen til venstre), og klassen TK er riktig - dette er en tydelig avgrenset åpning med kant der en sidegren kobler seg til hovedløpet. Men boksen har unødig slark øverst og nederst hvor kun rørvegg/rust er synlig før selve åpningen begynner, så den bør strammes noe inn."
+    },
+    {
+      "run": "TK",
+      "review_id": "AM1012_d40bc9e3_76f7a494#B1",
+      "group": "AM1012",
+      "origin": "Ny mappe",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Formen som er bokset er en mørk, uregelmessig flekk med lyse spekler, men den mangler en tydelig, sammenhengende kant/leppe som kjennetegner en reell tilkobling - det kan like gjerne være avleiring/skitt eller skygge på rørveggen. Boksen er tett rundt selve den synlige flekken, men jeg er ikke trygg på at dette faktisk er et tilkoblingspunkt."
+    },
+    {
+      "run": "TK",
+      "review_id": "AM1182_06de8fde_e1db976e#B1",
+      "group": "AM1182",
+      "origin": "Ny mappe",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser to konsentriske, sentrerte sirkler rett frem i røret (typisk overgangs-/skjøtemønster der røret smalner av), ikke en asymmetrisk åpning i rørveggen der en sidegren kobler seg inn - en reell stikkledning ville normalt vist en skrå/off-senter åpning. Klassen TK virker derfor feil her; dette ligner mer en rørskjøt eller diameterovergang i hovedløpet enn et distinkt tilkoblingspunkt."
+    },
+    {
+      "run": "RE",
+      "review_id": "ZAP-0003#M1",
+      "group": "AM0113",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen er tett rundt den runde, mørke åpningen forut i røret (sirkelen fyller boksen helt til alle fire kanter), så geometrien er god. Men et jevnt, sentrert rundt hull kan like gjerne være normal rett videreføring av røret som en faktisk retningsendring - det er ingen synlig skjev/asymmetrisk rørvegg som beviser en reell knekk her. Original video trengs for å se om løpet faktisk svinger på dette punktet."
+    },
+    {
+      "run": "RE",
+      "review_id": "ZAP-0012#M1",
+      "group": "AM0207",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den mørke åpningen er sterkt forskjøvet mot høyre kant og delvis avskåret av bildekanten, og den diagonale kalkbelegg-stripen på rørveggen er konsistent med at kameraet er dreid inn i en kurve. Boksen er tett rundt den synlige delen av åpningen. Dette gir en mer troverdig indikasjon på faktisk retningsendring enn et sentrert rett-frem-hull, så både klasse og boks vurderes som korrekte."
+    },
+    {
+      "run": "RE",
+      "review_id": "ZAP-0031#M1",
+      "group": "AM0556",
+      "origin": "zapit_tk_re_import_manifest_20260821.json",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Det boksede elementet er et smalt, vertikalt buet mørkt bånd på rørveggen, ikke et rundt tverrsnitt av hovedløpet forut - dette ligner mer en rørskjøt/fuge enn selve stedet der hovedløpet skifter retning. Boksen følger riktignok det synlige båndet tett, men jeg kan ikke bekrefte at dette faktisk representerer en retningsendring i hovedløpet fremfor en ordinær skjøt uten mer kontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM0852_97af2546_17118f74#B1",
+      "group": "AM0852",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Åpningen er lyst, jevnt rund og ikke avskåret av bildekanten, med noe avleiring øverst - dette kan like gjerne være en normal rett videreføring av røret som en faktisk lokal retningsendring, uten tydelig asymmetri som beviser en knekk. Boksen er tett rundt selve den synlige åpningen (god geometri), men klassen kan jeg ikke bekrefte uten å se rørets forløp før/etter dette punktet."
+    }
+  ]
+}

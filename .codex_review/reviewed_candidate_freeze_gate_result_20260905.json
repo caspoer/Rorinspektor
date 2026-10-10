@@ -1,0 +1,79 @@
+{
+  "counts_before": {
+    "TK": 361,
+    "RE": 229
+  },
+  "final_decision_counts": {
+    "TK": {
+      "EXCLUDE": 147,
+      "NO_FINDING": 148,
+      "USER_REVIEW": 59,
+      "KEEP": 5,
+      "ADJUST": 2
+    },
+    "RE": {
+      "KEEP": 102,
+      "EXCLUDE": 55,
+      "USER_REVIEW": 28,
+      "NO_FINDING": 42,
+      "RECLASSIFY": 2
+    }
+  },
+  "items_in_candidate": 1097,
+  "class_counts": {
+    "stikkledning": 8,
+    "retningsendring": 102
+  },
+  "confirmed_negatives": 987,
+  "ratio": 12.75,
+  "splits": {
+    "train": {
+      "images": 751,
+      "groups": 302,
+      "negatives": 671,
+      "classes": {
+        "stikkledning": 7,
+        "retningsendring": 73
+      }
+    },
+    "val": {
+      "images": 207,
+      "groups": 81,
+      "negatives": 190,
+      "classes": {
+        "stikkledning": 0,
+        "retningsendring": 17
+      }
+    },
+    "test": {
+      "images": 139,
+      "groups": 48,
+      "negatives": 126,
+      "classes": {
+        "stikkledning": 1,
+        "retningsendring": 12
+      }
+    }
+  },
+  "gate_seed42_pass": false,
+  "gate_seed42_errors": [
+    "Minst 20 bokser kreves per klasse: stikkledning=8.",
+    "Klasseubalansen er 12.75:1; maksimum er 3:1.",
+    "val mangler stikkledning; samle flere uavhengige inspeksjonsgrupper."
+  ],
+  "seed_sweep": {
+    "passing_count": 0,
+    "total": 1000,
+    "first_20": []
+  },
+  "review_audit": {
+    "problems_no_original_box": 0,
+    "cross_class_conflicts": 0,
+    "malformed_groups": 0,
+    "duplicate_images": 0,
+    "excluded_stems": 166,
+    "user_review_stems": 86,
+    "no_finding_stems": 150,
+    "out_of_scope_reclassified_boxes": 1
+  }
+}

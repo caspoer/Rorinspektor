@@ -1,0 +1,12 @@
+run,review_id,group,origin,path,cx,cy,w,h,prior_decision,reasons
+TK,ZAP-0014#M1,AM0262,zapit_tk_re_import_manifest_20260821.json,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\ZAP-0014_M1.jpg,0.704000,0.137000,0.232000,0.272000,KEEP,TK_POSITIVE
+TK,ZAP-0019#M1,AM0323,zapit_tk_re_import_manifest_20260821.json,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\ZAP-0019_M1.jpg,0.362000,0.287000,0.306000,0.559000,ADJUST,TK_POSITIVE;ALL_ADJUST
+TK,AM0790_5de960de_ac37a603#B1,AM0790,YOLO_reannotation_broad_boxes_v1,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\AM0790_5de960de_ac37a603_B1.jpg,0.635720,0.343798,0.550153,0.663093,KEEP,TK_POSITIVE
+TK,AM0852_29bbee08_ff3e86cd#B1,AM0852,YOLO_reannotation_broad_boxes_v1,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\AM0852_29bbee08_ff3e86cd_B1.jpg,0.478369,0.312404,0.605283,0.591118,KEEP,TK_POSITIVE
+TK,AM0938_2caec919_818cbb51#B1,AM0938,Ny mappe,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\AM0938_2caec919_818cbb51_B1.jpg,0.262558,0.550536,0.328749,0.626340,ADJUST,TK_POSITIVE;ALL_ADJUST
+TK,AM1012_d40bc9e3_76f7a494#B1,AM1012,Ny mappe,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\AM1012_d40bc9e3_76f7a494_B1.jpg,0.082121,0.497703,0.159648,0.352221,KEEP,TK_POSITIVE
+TK,AM1182_06de8fde_e1db976e#B1,AM1182,Ny mappe,D:\rorinspektor\.codex_review\tk_full_review_20260903\renders\AM1182_06de8fde_e1db976e_B1.jpg,0.483463,0.316472,0.513619,0.466926,KEEP,TK_POSITIVE
+RE,ZAP-0003#M1,AM0113,zapit_tk_re_import_manifest_20260821.json,D:\rorinspektor\.codex_review\re_full_review_20260904\renders\ZAP-0003_M1.jpg,0.302604,0.425000,0.509375,0.741667,KEEP,RE_BATCH_00_12_KEEP_UNRELIABLE_VERIFY
+RE,ZAP-0012#M1,AM0207,zapit_tk_re_import_manifest_20260821.json,D:\rorinspektor\.codex_review\re_full_review_20260904\renders\ZAP-0012_M1.jpg,0.845000,0.406000,0.294000,0.640000,KEEP,RE_BATCH_00_12_KEEP_UNRELIABLE_VERIFY
+RE,ZAP-0031#M1,AM0556,zapit_tk_re_import_manifest_20260821.json,D:\rorinspektor\.codex_review\re_full_review_20260904\renders\ZAP-0031_M1.jpg,0.556000,0.322000,0.234000,0.579000,KEEP,RE_BATCH_00_12_KEEP_UNRELIABLE_VERIFY
+RE,AM0852_97af2546_17118f74#B1,AM0852,YOLO_reannotation_broad_boxes_v1,D:\rorinspektor\.codex_review\re_full_review_20260904\renders\AM0852_97af2546_17118f74_B1.jpg,0.630859,0.469375,0.558594,0.618750,KEEP,RE_BATCH_00_12_KEEP_UNRELIABLE_VERIFY

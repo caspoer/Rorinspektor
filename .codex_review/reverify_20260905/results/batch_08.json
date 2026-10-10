@@ -1,0 +1,151 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_08",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_08.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM4149_8c07c8f1_1ad085a3#B1",
+      "group": "AM4149",
+      "origin": "Ny mappe",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.48,
+        "cy": 0.36,
+        "w": 0.58,
+        "h": 0.52
+      },
+      "needs_temporal_context": false,
+      "reason": "Den store mørke åpningen ligger sentralt/venstre og har form konsistent med at hovedløpet fortsetter i en svingaktig overgang. Boksen strekker seg imidlertid for langt opp og tar med et stykke rørvegg med tekstoverlegg ('Grorudalen Skole') som ligger over selve åpningen, mens høyre kant også har litt unødvendig margin."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4405_9b36c24c_c1e6a1a6#B1",
+      "group": "AM4405",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser et glatt, lyst PVC-rør med en skjøt rett foran kamera og en symmetrisk, sentrert mørk åpning bak - dette ligner mer på en ordinær rett rørstrekning enn en tydelig retningsendring, det er ingen synlig skrå/asymmetrisk nærvegg som indikerer sving. Kan ikke bekrefte klasse uten å vite om røret faktisk svinger like etter dette punktet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4405_f93b9b3b_eedb037b#B1",
+      "group": "AM4405",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den mørke åpningen er tydelig forskjøvet mot høyre med synlige konsentriske skjøtelinjer inni, konsistent med at kamera ser skrått inn i hovedløpets fortsettelse etter en retningsendring. Boksen følger åpningens rand tett uten å inkludere unødvendig rørvegg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4405_ff993e28_45e32206#B1",
+      "group": "AM4405",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Mørk åpning forskjøvet til venstre med tydelig rand mot den lyse rørveggen som dominerer resten av bildet, typisk bilde av en lokal retningsendring. Boksen dekker åpningen tett med kun minimal margin mot lysere vegg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4469_11ea8224_e8319c38#B1",
+      "group": "AM4469",
+      "origin": "Ny mappe",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Det mørke hulrommet ligger øverst til venstre med en skrå overgang til den korroderte rørveggen som fyller resten av bildet - typisk for kamera som ser inn i en sving. Boksen omslutter hulrommet tett med minimal overflødig margin."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4469_b0b420cd_cc211682#B1",
+      "group": "AM4469",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.7246,
+        "cy": 0.433,
+        "w": 0.5508,
+        "h": 0.533
+      },
+      "needs_temporal_context": false,
+      "reason": "Åpningen til høyre er trolig en reell retningsendring i det korroderte røret, men boksen strekker seg langt ned i stillestående vann/slam i rørbunnen nedenfor selve åpningen, som ikke er del av overgangen. Topp- og sidekantene treffer bra, men bunnkanten bør heves for å ekskludere væsken/slammet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4618_c6f98707_e2fa95a1#B1",
+      "group": "AM4618",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er svært mørkt og gjørmete uten synlig rørvegg-kontur, skjøt eller åpningsrand som kan bekrefte en retningsendring - det oransje merket og det hvite materialet nederst kan like gjerne være sediment/avleiring. For usikkert til å fastslå klasse eller avgrensning uten bedre bildekvalitet eller kontekst."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4709_4be42160_4c005f76#B1",
+      "group": "AM4709",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den grå rørveggen med vanndråper fyller mesteparten av bildet som nærsiden av en sving, mens den ovale mørkere åpningen øverst til venstre representerer trolig fortsettelsen av hovedløpet sett gjennom svingen. Boksen dekker denne åpningen presist med liten margin mot skjøteranden."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4824_fae780cb_d606925a#B1",
+      "group": "AM4824",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Kraftig damp/kondens i røret gjør det vanskelig å avgjøre om den mørke åpningen faktisk er en retningsendring eller bare redusert sikt i en rett strekning. Boksen følger riktignok den svakt synlige mørke konturen, men selve klassebekreftelsen er for usikker gitt bildekvaliteten."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM4934_b164821d_5d86b669#B1",
+      "group": "AM4934",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen inneholder kun et ensfarget svart felt uten synlig rørvegg, skjøt eller kurvatur som beviser en retningsendring, mens et turkist, rørlignende objekt stikker frem nederst i bildet som kan tyde på en sidetilkobling eller utstyr snarere enn en RE. Verken klasse eller avgrensning kan bekreftes trygt fra dette stillbildet alene."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM5337_d2165738_b428363b#B1",
+      "group": "AM5337",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den mørke åpningen ligger tydelig forskjøvet mot øvre høyre hjørne med skarp rand mot den lyse rørveggen, typisk for et rør som skifter retning. Boksen følger åpningens kontur tett i topp, venstre og høyre kant."
+    }
+  ]
+}

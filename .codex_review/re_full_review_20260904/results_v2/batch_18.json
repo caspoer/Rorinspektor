@@ -1,0 +1,193 @@
+{
+  "review": "RE",
+  "batch": "batch_18",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\batches_v2\\batch_18.csv",
+  "taxonomy": "fp-tk-re-v1 (0=stikkledning, 1=retningsendring)",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 12,
+  "rows": [
+    {
+      "review_id": "AM8790_47612464_0aa57ffb#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8790_47612464_0aa57ffb_B1.jpg",
+      "group": "AM8790",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Tydelig mørk åpning der hovedløpet fortsetter i en annen retning, og boksen sitter tett rundt åpningen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uenig i KEEP-beslutningen, av flere grunner:\n\n1. Prosjektets egen regel sier: \"To åpninger som representerer hovedløpets fortsettelse og retningsendring er RE.\" Bildet viser imidlertid kun ÉN mørk åpning i denne boksen (B1). Filnavnet inneholder \"#B1\", som antyder at det kan finnes en tilhørende B2-boks for samme bilde – men denne vurderingen omfatter bare B1 isolert. Den opprinnelige begrunnelsen (\"Tydelig mørk åpning der hovedløpet fortsetter i en annen retning\") beskriver kun én åpning og adresserer ikke om to-åpnings-kriteriet for RE faktisk er oppfylt. Uten å se helheten (evt. B2) kan jeg ikke bekrefte at dette er en reell, dokumentert retningsendring i hovedløpet snarere enn en enkelt sidegren (TK).\n\n2. En retningsendring i hovedløpet er i prinsippet ikke sikkert verifiserbar fra et enkelt stillbilde. Bildet viser en stor, noe oval mørk åpning forskjøvet mot venstre, med kraftig inkrustert/oksidert rørvegg synlig til høyre – dette KAN være en bend sett skrått, men det kan ikke utelukkes at dette er en fullstor sidegren/overgang uten videokontekst som viser at hovedløpet faktisk fortsetter gjennom denne åpningen (og ikke stopper/avgrenser der).\n\n3. Boksens presisjon er ikke helt \"tett\": bunnkanten av boksen (y≈592 i venstrepanelet) strekker seg synlig forbi selve den mørke åpningen (som synes å avsluttes rundt y≈560-580) og inn i den lysere, inkrusterte rørveggen nedenfor. Venstre kant har også noe slark (åpningen starter rundt x≈95-100 mot boksens x≈84). Dette er mindre avvik, men bidrar til tvil om at boksen presist \"dekker bare den lokale overgangen\" slik regelverket krever for RE.\n\nGitt disse åpne spørsmålene (spesielt mangel på bekreftelse av to-åpnings-kriteriet og at et enkeltbilde ikke kan bekrefte reell fortsettelse av hovedløpet), og instruksjonen om å svare REFUTE ved tvil, avkrefter jeg KEEP-beslutningen. Bildet: D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8790_47612464_0aa57ffb_B1.jpg</reason>\n",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM8790_e9f91fa9_39dcf195#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8790_e9f91fa9_39dcf195_B1.jpg",
+      "group": "AM8790",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Klart synlig retningsendring med mørk tunnelåpning godt omsluttet av boksen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Bildet viser kun ett enkelt, helt sort, teksturløst rundt hull plassert noe til høyre/øvre del av bildet, omgitt av en rustfarget/oransje rørvegg med noe hengende rusk/røtter på venstre side. Det finnes ingenting i bildet — verken synlig rørveggkurvatur inn mot åpningen, konsistent rørdiameter, eller kontekst om at dette er hovedløpets eneste fortsettelse — som skiller en reell retningsendring i hovedløpet fra en sidegren/stikkledning (TK) sett rett forfra/på skrå. En TK-åpning kan se visuelt identisk ut: et mørkt, rundt hull uten synlig bunn fordi kamerabelysningen ikke når inn i den grenen. Den opprinnelige begrunnelsen (\"klart synlig retningsendring... godt omsluttet av boksen\") beskriver bare at boksen omslutter det mørke hullet pent, men adresserer ikke selve hoveddisagnosen (RE vs. TK) i det hele tatt — det er en beskrivelse av boksplassering, ikke en verifisering av klassen. Uten ytterligere kontekst (f.eks. flere bilder i sekvensen, tydelig fortsettende rørvegg med samme diameter, eller fravær av en alternativ hovedløps-åpning et annet sted i bildet) kan jeg ikke uavhengig bekrefte at dette faktisk er hovedløpets retningsendring og ikke en sidegren. Siden oppgaven eksplisitt ber om REFUTE ved tvil, og begrunnelsen for KEEP ikke faktisk verifiserer RE-vs-TK-skillet, avkrefter jeg beslutningen.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM8853_ff44353d_f9e547c1#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8853_ff44353d_f9e547c1_B1.jpg",
+      "group": "AM8853",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Tydelig bend/overgang med mørk tunnelåpning som viser hovedløpets fortsettelse i ny retning; boksen er tett rundt åpningen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Ved uavhengig gjennomsyn av bildet er jeg ikke overbevist om at dette entydig viser hovedløpets retningsendring fremfor en sidegren/TK.\n\nHva bildet faktisk viser: en mørk, nokså sirkulær åpning plassert i venstre del av bildet (cx=0.262, dvs. klart forskjøvet mot venstre, ikke sentrert i synsfeltet slik en frontal \"rett inn i svingen\"-visning typisk ville vist). Rundt åpningen, særlig nederst, er det en tydelig lys/rusten kant som ligner en rørstuss/krage snarere enn en jevn, glidende overgang i rørveggens egen kurvatur. Til høyre for åpningen fortsetter hovedrørveggen (den oransje, korroderte flaten) i et bredt parti som dominerer resten av bildet - dette partiet fremstår som hovedløpets vegg sett i profil, ikke som en fortsettelse av selve løpet.\n\nDette bildemønsteret - en mindre, sidestilt, sirkulær mørk åpning med synlig kraveavgrensning mot en hovedrørvegg som dominerer bildet for øvrig - er like konsistent med en innkommende sidegren (TK) sett fra hovedløpet, som med en reell retningsendring av hovedløpet. Et enkeltbilde (stillbilde) uten kontekst fra tilstøtende frames kan ikke pålitelig skille disse to tilfellene: ved en ekte RE-sving ville man forvente at åpningen fremstår som en direkte, sentrert fortsettelse av synsaksen med samme omtrentlige rørdiameter som det man kommer fra, uten en avvikende kant/krage.\n\nI tillegg er boksarealet (0.1616, w=0.352, h=0.460) relativt stort og strekker seg langt inn i bildet - dette samsvarer dårlig med den oppgitte begrunnelsen \"boksen er tett rundt åpningen\", og en RE-boks skal ifølge de aktive dataartslene bare dekke \"den lokale overgangen\", ikke et bredt område som også inkluderer mye av tilstøtende rørvegg.\n\nGitt denne tvilen om (a) om det faktisk er hovedløpets retningsendring og ikke en sidegren, og (b) om boksens presisjon/avgrensning er riktig for en RE-klassifisering, kan jeg ikke bekrefte KEEP-beslutningen. Anbefaler at bildet vurderes på nytt med tilgang til nabobilder/videosekvens for å avklare om løpet faktisk fortsetter gjennom denne åpningen, eventuelt reklassifiseres til TK eller merkes uavklart/EXCLUDE dersom det fortsatt er tvil.</reason>\n</invoke>\n",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM8924_46f9cc39_f07904dd#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8924_46f9cc39_f07904dd_B1.jpg",
+      "group": "AM8924",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Bildet er dominert av tett kondens/damp som skjuler rørgeometrien, og naboframene fra samme gruppe har samme problem uten å gi ekstra klarhet.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_ae78713b_57f6f85b.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_fc908110_af77bf11.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM8924_ae78713b_57f6f85b#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8924_ae78713b_57f6f85b_B1.jpg",
+      "group": "AM8924",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Svært tåkete/uklart bilde uten synlig åpning eller retningsendring i boksen; naboframene i samme gruppe har samme kondensproblem og gir ikke nok kontekst.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_fc908110_af77bf11.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_46f9cc39_f07904dd.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM8924_fc908110_af77bf11#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8924_fc908110_af77bf11_B1.jpg",
+      "group": "AM8924",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Kraftig damp/lysrefleks gjør innholdet i boksen umulig å tolke, og naboframene i samme gruppe er like tåkete.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_46f9cc39_f07904dd.jpg",
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8924_ae78713b_57f6f85b.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    },
+    {
+      "review_id": "AM8932_413b4576_928446c4#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8932_413b4576_928446c4_B1.jpg",
+      "group": "AM8932",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "RECLASSIFY",
+      "reason": "Boksen viser i hovedsak en hvit fett-/avleiringsmasse som dekker rørbunnen, ikke en tydelig retningsendring - reell observasjon, men hører hjemme under annet.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": "annet",
+      "verify_verdict": "CONFIRM",
+      "verify_reason": "Uavhengig gjennomgang av bildet AM8932_413b4576_928446c4_B1.jpg støtter den opprinnelige vurderingen. Boksen viser rørbunnen dominert av en hvit/krembeige avleirings-/fettmasse som strekker seg over det meste av synlig rørtverrsnitt. Det er ingen synlig andre åpning, ingen mørk tunnel/lumen i vinkel, og ingen tydelig strukturell antydning om at hovedløpet bøyer av eller forgrener seg her - de oransje/brune rørveggene i øvre venstre og høyre hjørne følger normal rørkrumning (kamerageometri), ikke en retningsendring. Det finnes altså ikke tilstrekkelig visuell evidens for en reell RE (retningsendring i hovedløpet, ei heller en sidegren/TK) - det som dominerer bildet er en avleiringsmasse. Reklassifiseringen til \"annet\" er derfor presis og treffende, og jeg finner ingen grunnlag for å avkrefte beslutningen.",
+      "final_decision": "RECLASSIFY"
+    },
+    {
+      "review_id": "AM8940_bdd0828b_2008179a#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8940_bdd0828b_2008179a_B1.jpg",
+      "group": "AM8940",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Tydelig sekundær mørk åpning som viser hovedløpets fortsettelse i en kum/rørovergang; boksen er tett rundt åpningen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uenig i KEEP-vurderingen på to punkter.\n\n1) Boksen er IKKE tett rundt åpningen, i strid med regelen \"RE-boksen dekker bare den lokale overgangen\". I bildet (crop av det aktuelle området) ser man en ytre hovedløps-tunnel og, nestet inni denne, en mørkere sekundær åpning med egen lysere kant/muffe oppe til høyre. Den grønne boksens venstre kant ligger tydelig innenfor det åpne, mørke hovedløps-interiøret - klart til venstre for der den sekundære åpningens synlige kant faktisk starter - og boksens bunnkant strekker seg ned i hovedløpets egen våte såle/bunnrefleks, ikke bare i den sekundære åpningen. Boksen inkluderer dermed en betydelig andel av selve hovedløpets tomrom i tillegg til overgangen, den er løs/ekstensiv, ikke \"tett rundt åpningen\" slik den andre gjennomgangeren hevder.\n\n2) Ekte retningsendring vs. sidegren/TK kan ikke bekreftes med tilstrekkelig sikkerhet fra dette enkeltbildet. Den sekundære åpningen fremstår oval/skrå og med kun delvis synlig omkrets (kanten er tydelig øverst/høyre, men forsvinner inn i skyggen på venstre/nedre side) - dette er konsistent både med et hovedløp som fortsetter i en kum/rørovergang (som hevdet) og med en skjøtforskyvning eller en sidegren sett på skrå. Uten en bredere kontekst (f.eks. nabofoto som viser kammer-/benkingsgeometri, eller bekreftet diameter-sammenligning) er det ikke mulig å utelukke at dette faktisk er en TK-lignende struktur snarere enn hovedløpets egen retningsendring.\n\nSiden begge forutsetningene for KEEP - (a) korrekt RE- vs. TK-klassifisering og (b) presis, tett boks - er usikre/direkte motsagt av en uavhengig gjennomgang av bildet, og oppgaven ber om REFUTE ved tvil, konkluderer jeg med REFUTE. Minimum bør boksen strammes inn til kun den sekundære åpningen (fjerne venstre/nedre slark inn i hovedløpets eget tomrom), og RE- vs. TK-klassifiseringen bør dobbeltsjekkes mot flere nabobilder før KEEP bekreftes.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM8994_0a418379_57835481#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8994_0a418379_57835481_B1.jpg",
+      "group": "AM8994",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "USER_REVIEW",
+      "reason": "Boksen viser en glatt, fuktig rørvegg med en diffus diagonal linje, men ingen klar mørk tunnelåpning som bekrefter retningsendring; naboframen (0,60 m) viser en helt annen del av røret og løser ikke tvetydigheten.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8994_136d37ed_158c2ff1.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "USER_REVIEW"
+    },
+    {
+      "review_id": "AM8994_136d37ed_158c2ff1#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM8994_136d37ed_158c2ff1_B1.jpg",
+      "group": "AM8994",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Klar mørk ovalåpning med tydelig kant som viser hovedløpets fortsettelse i ny retning; boksen er tett rundt åpningen.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM8994_0a418379_57835481.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uenig i \"KEEP\"-vurderingen etter uavhengig gjennomsyn av bildet.\n\n1) Boksen er ikke tett rundt åpningen, i motsetning til det som hevdes. Boksen (cx=0.494, cy=0.518, w=0.418, h=0.620) strekker seg klart utenfor den mørke ovale åpningen: til venstre inneholder boksen et betydelig belte av vanlig, ru rørveggtekstur før selve ovalkanten begynner, og nederst i boksen fortsetter almindelig rørveggtekstur (med en synlig diagonal riss/skjøtelinje) godt under der den ovale åpningen faktisk slutter. Dette er ikke en presis boks \"tett rundt åpningen\" - det er en vesentlig løsere boks som inkluderer mye omkringliggende rørvegg.\n\n2) Selve klassifiseringen som RE (hovedløpets retningsendring) er ikke entydig fastslått fra dette ene stillbildet. Åpningen har en lysere ring/halo rundt en mørkere kjerne, et mønster som like gjerne kan opptre ved en sidegren/tilkobling (TK) sett på skrå, som ved en reell bend i hovedløpet. Uten flere bilder/kontekst i sekvensen (kamerabevegelse mot åpningen, synlig rørgods-tykkelse/krage som ville indikert en mindre innkoblet ledning, eller bekreftet fortsatt hovedløps-diameter) kan jeg ikke uavhengig bekrefte at dette faktisk representerer hovedløpets fortsettelse fremfor en selvstendig sidegren.\n\nGitt disse to punktene - upresis boks og usikker RE- vs. TK-tolkning fra et enkeltbilde - kan jeg ikke bekrefte \"KEEP\"-beslutningen. Iht. instruksjonen skal tvil gi REFUTE.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM9003_dad6862c_08520821#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM9003_dad6862c_08520821_B1.jpg",
+      "group": "AM9003",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "KEEP",
+      "reason": "Godt belyst bilde med tydelig mørk åpning som viser retningsendring i hovedløpet; boksen er tett rundt åpningen.",
+      "used_neighbor_frames": [],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": "REFUTE",
+      "verify_reason": "Uavhengig gjennomsyn av bildet (D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM9003_dad6862c_08520821_B1.jpg) gir ikke trygg nok støtte for RE-klassifiseringen.\n\nHva bildet faktisk viser: et rundt rørsnitt sett med CCTV-kamera, med én mørk, oval åpning plassert litt venstre for sentrum i det synlige tverrsnittet, med et lite lysglimt (refleks) nederst i åpningen og sedimenter i forgrunnen. Det er kun ÉN synlig åpning i bildet.\n\nProblem 1 - TK vs. RE er ikke verifisert, kun antatt: Den opprinnelige begrunnelsen (\"viser retningsendring i hovedløpet\") beskriver bare bildekvalitet og eksponering, men gir ingen faktisk analyse av hvorfor dette skal være en retningsendring i hovedløpet snarere enn en selvstendig sidegren (TK). Prosjektregelen sier eksplisitt: \"Én selvstendig sidegren er TK\" og \"To åpninger som representerer hovedløpets fortsettelse og retningsendring er RE\" - det siste antyder at det klassiske RE-mønsteret typisk involverer to synlige åpninger (hovedløp videre + ny retning), ikke én enkelt mørk åpning slik som her. Et enkelt, stort, mørkt hull uten synlig rørmuffe/kant av en mindre tilkoblingsledning er konsistent med en sving i hovedløpet, MEN kan ikke fra ett enkeltbilde skilles pålitelig fra en stor/vid sidegren uten videokontekst (bevegelse forover i neste frames, om kameraet faktisk kjører inn i åpningen eller forbi den). Det er ingen indikasjon i vurderingen om at nabobilder/sekvens er sjekket for å bekrefte at kameraet fortsetter inn i denne åpningen (hovedløpets fortsettelse) fremfor at hovedløpet fortsetter rett frem og åpningen er en avgrening.\n\nProblem 2 - Boksens presisjon er tvilsom: Den zoomede panel-visningen viser at boksen inkluderer en del av den lysere, teksturerte rørveggen øverst og til høyre for selve den mørke åpningen, ikke bare \"den lokale overgangen\" slik regelverket krever for RE-bokser. Begrunnelsen \"boksen er tett rundt åpningen\" stemmer bare delvis.\n\nGitt disse to uavklarte punktene (manglende bekreftelse på ekte retningsendring i hovedløp vs. sidegren, og upresis boksavgrensning), og instruksjonen om å svare REFUTE ved tvil, kan jeg ikke bekrefte KEEP-beslutningen uten ytterligere sekvenskontekst eller en strammere boks.",
+      "final_decision": "NO_FINDING"
+    },
+    {
+      "review_id": "AM9177_7b25925a_395b3e73#B1",
+      "path": "D:\\rorinspektor\\.codex_review\\re_full_review_20260904\\renders\\AM9177_7b25925a_395b3e73_B1.jpg",
+      "group": "AM9177",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "decision": "EXCLUDE",
+      "reason": "Boksen dekker et sterkt begrodd, mørkt rødlig parti uten synlig kant eller åpning; naboframen (0,50 m, samme gruppe) viser tilsvarende sterkt begrodde vegger og bekrefter ikke geometrien.",
+      "used_neighbor_frames": [
+        "D:\\YOLO_reannotation_broad_boxes_v1\\images\\AM9177_c43f351e_649fbf99.jpg"
+      ],
+      "new_bbox": null,
+      "new_class": null,
+      "verify_verdict": null,
+      "verify_reason": null,
+      "final_decision": "EXCLUDE"
+    }
+  ]
+}

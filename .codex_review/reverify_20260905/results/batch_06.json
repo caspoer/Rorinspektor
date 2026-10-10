@@ -1,0 +1,129 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_06",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_06.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 10,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM3235_6dfb6c44_0b0a6a8a#B1",
+      "group": "AM3235",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser et enkelt, dominerende mørkt rundt hull som fyller mesteparten av rammen, konsistent med at hovedløpet fortsetter i en vinkel bort fra kamera (retningsendring), uten tegn til en separat mindre sidegren-leppe i rørveggen. Boksen ligger tett rundt den mørke åpningen med minimal margin på alle sider."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3440_dc14bc7f_a9254c15#B1",
+      "group": "AM3440",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Korrugert rør med en tydelig oval munning/leppe som opptar en stor og sentral del av rørtverrsnittet - størrelsen og posisjonen tilsier at dette er hovedløpets fortsettelse gjennom en overgang, ikke en liten sidetilkobling. Boksen dekker den ovale åpningen tett, med kun en liten margin øverst der overlay-teksten ligger."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3641_00a8173a_ca5cbb4f#B1",
+      "group": "AM3641",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet domineres av en stor, klart opplyst rund ring (trolig kammervegg eller hovedløpets fortsettelse), mens boksen ligger i hjørnet rundt et lite, tydelig avgrenset mørkt hull med synlig leppe/rørstuss - dette ligner mer på en separat sidetilkobling (TK) enn på hovedløpets lokale retningsendring. Kan ikke avgjøre fra stillbildet om det lille hullet er hovedløpets vei videre eller en sidegren, og original video/tidsstempel trengs for å avklare hvilken åpning kamera faktisk fortsetter gjennom."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3641_65db9463_80fde05c#B1",
+      "group": "AM3641",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker et stort, udefinert mørkt område øverst til høyre som i stor grad overlapper skjermtekst/tidsstempel, uten synlig rørkant, leppe eller annen strukturell overgang som bekrefter en faktisk retningsendring - det kan like gjerne være et rett rørparti som forsvinner ut av lysrekkevidden. Uten video/tidsstempel er det ikke mulig å bekrefte om dette faktisk er et bend eller bare et mørkt, rett parti, og boksens presisjon kan derfor heller ikke vurderes pålitelig."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3641_a3d90224_5fbc70ee#B1",
+      "group": "AM3641",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Det mørke området har en klar buet avgrensningslinje mot den lysere, oransje rørveggen, som tyder på en reell lokal overgang der hovedløpet kurver bort fra kamera, ikke bare en gradvis uttoning i mørke. Boksen følger denne avgrensningen tett på alle kanter uten å ta med unødvendig omkringliggende rørvegg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3685_08b3a899_4b6b012a#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Tydelig rundt metallrør-munningsparti sett i vinkel, karakteristisk for hovedløpets fortsettelse ved en skjøt/retningsendring, uten tegn til separat sidegren. Boksen ligger tett rundt den runde åpningen med kun en liten margin mot rørveggen over."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3685_1d415a86_61541786#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Samme type tydelig rund rørmunning som i de andre AM3685-bildene, sett fra siden med synlig kurvet leppe - konsistent med en lokal retningsendring i hovedløpet. Boksen dekker den runde åpningen presist, med venstre/høyre kant tett inntil de synlige konturene."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3685_988c4313_0e8453ea#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Klar oval mørk åpning med synlig rørkant sett i sterk vinkel, i tråd med en lokal overgang der hovedløpet skifter retning. Boksen omslutter åpningen tett med minimal overflødig marg."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3685_9934778e_778c7519#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "I motsetning til de fire andre bildene i samme gruppe viser dette bildet ingen tydelig rund åpning eller rørkant inne i boksen, kun en diagonal, lys refleksjonsstripe på rørveggen - det er ikke visuelt bevis for en lokal retningsendring her. Boksen dekker et område uten klar strukturell avgrensning, så verken klasse eller geometri kan bekreftes fra stillbildet alene."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3685_af4187d9_3f61c479#B1",
+      "group": "AM3685",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Tydelig rund mørk rørmunning med synlig metallkant, samme karakteristiske utseende som de andre bekreftede RE-bildene i AM3685-gruppen, konsistent med en lokal retningsendring i hovedløpet. Boksen ligger tett rundt åpningen med kun en liten naturlig margin ved kanten av rørveggen."
+    }
+  ]
+}

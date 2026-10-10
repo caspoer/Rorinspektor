@@ -1,0 +1,77 @@
+{
+  "candidate_dir": "training_run\\reviewed_candidate_v2_20260905",
+  "manifest_rows": 1005,
+  "label_files": 1005,
+  "manifest_label_stems_match": true,
+  "stem_mismatch": [],
+  "status_counts": {
+    "TRAINING_POSITIVE": 51,
+    "CANDIDATE_NEGATIVE": 117,
+    "UNVERIFIED_NEGATIVE_CANDIDATE": 837
+  },
+  "class_counts": {
+    "stikkledning": 3,
+    "retningsendring": 48
+  },
+  "confirmed_negatives_in_gate": 0,
+  "unverified_negative_candidates_excluded": 837,
+  "user_review_excluded": 179,
+  "excluded_excluded": 166,
+  "candidate_negative_excluded": 117,
+  "ratio": 16.0,
+  "splits": {
+    "train": {
+      "images": 39,
+      "groups": 30,
+      "negatives": 0,
+      "classes": {
+        "stikkledning": 3,
+        "retningsendring": 36
+      }
+    },
+    "val": {
+      "images": 10,
+      "groups": 5,
+      "negatives": 0,
+      "classes": {
+        "stikkledning": 0,
+        "retningsendring": 10
+      }
+    },
+    "test": {
+      "images": 2,
+      "groups": 2,
+      "negatives": 0,
+      "classes": {
+        "stikkledning": 0,
+        "retningsendring": 2
+      }
+    }
+  },
+  "gate_seed42_pass": false,
+  "gate_seed42_errors": [
+    "Minst 20 bokser kreves per klasse: stikkledning=3.",
+    "Klasseubalansen er 16.00:1; maksimum er 3:1.",
+    "Minst 20 eksplisitt bekreftede normalbilder kreves; fant 0.",
+    "train mangler normalbilder; samle flere uavhengige inspeksjonsgrupper.",
+    "val mangler stikkledning, normalbilder; samle flere uavhengige inspeksjonsgrupper.",
+    "test mangler stikkledning, normalbilder; samle flere uavhengige inspeksjonsgrupper."
+  ],
+  "seed_sweep": {
+    "passing_count": 0,
+    "total": 1000,
+    "first_20": []
+  },
+  "candidate_fingerprint_sha256": "8998F02043E7FC2D32D2AA8DFBD345AE220AB51765D2128F35F3B402CD6D8BF8",
+  "audit_summary": {
+    "geometry_rejections": 0,
+    "out_of_scope": 0,
+    "cross_class_conflicts": 0,
+    "malformed_groups": 0,
+    "problems_no_original_box": 0,
+    "duplicate_images": 0,
+    "user_review_stems": 179,
+    "excluded_stems": 166,
+    "candidate_negative_stems": 117
+  }
+}

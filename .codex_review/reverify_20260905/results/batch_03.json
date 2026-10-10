@@ -1,0 +1,141 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_03",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_03.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM2089_62245ba5_c5c30eef#B1",
+      "group": "AM2089",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser en tydelig mørk, sirkulær åpning klart forskjøvet mot høyre i bildet, omgitt av krummende oransje rørvegg - et pålitelig enkeltbilde-tegn på at kamera ser inn i en retningsendring, ikke en rett tunnel. Boksen er stram rundt den mørke åpningen og den krummende kanten, uten unødvendig overflødig veggflate."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2153_cb78a9fd_f9cf50b0#B1",
+      "group": "AM2153",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den mørke åpningen ligger tydelig forskjøvet nede til venstre, atskilt fra det lyse, tåkete partiet øverst i bildet, som indikerer at hovedløpet bøyer bort fra kameraaksen her. Boksen dekker i hovedsak bare den mørke åpningen og ekskluderer det lyse tåkeområdet over, så den er rimelig stram til overgangen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2322_bb3f8d31_2b51e40a#B1",
+      "group": "AM2322",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet viser kun en jevn, strukturert rørvegg uten synlig mørk tunnelåpning, forskjøvet kant eller annen geometrisk indikasjon på retningsendring - det kan like gjerne være et helt rett rørparti. Boksen omslutter bare et tilfeldig veggutsnitt uten identifiserbart overgangspunkt, og jeg kan ikke bekrefte verken klasse eller boks uten å vite hva rørløpet gjør før/etter dette punktet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2412_df9edd2c_6b0c15f5#B1",
+      "group": "AM2412",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den krummede linjen i boksen ligner en ordinær skjøtelinje/fuge mellom rørseksjoner, som er normalt synlig selv i helt rette strekk pga. perspektiv, og ikke nødvendigvis en reell retningsendring. Uten å vite om røret faktisk endrer retning ved denne skjøten, kan verken klasse eller boks bekreftes trygt."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2420_2d225819_e311e64b#B1",
+      "group": "AM2420",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Formen i boksen er en smal, avlang mørk flekk med en lys krum kant i siden av bildet - dette kan like gjerne være en liten tilkobling/åpning i rørveggen (TK) som en reell retningsendring av hovedløpet, siden den mangler den brede, sentrerte tunnelkarakteren en bøy vanligvis viser. Klassen kan ikke skilles pålitelig fra dette enkeltbildet alene."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2420_706b1e77_03238ec4#B1",
+      "group": "AM2420",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Samme type smal, avlang mørk form med lys krum kant som i søsterbildet fra samme gruppe - denne formen er like konsistent med et lite tilkoblingshull (TK) som med en reell retningsendring av hovedløpet. Kan ikke avgjøre klasse trygt fra dette stillbildet alene."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2430_5d3fcf79_eaeebe42#B1",
+      "group": "AM2430",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker en jevn, strukturert rørvegg med kun en skjøtelinje ved kanten - det er ingen forskjøvet åpning eller annen tydelig visuell markør for retningsendring i bildet. Dette kan være en ordinær skjøt i et rett parti; det kreves kontekst fra videoen for å avgjøre om det faktisk skjer en retningsendring her."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2512_7198cf3a_b5ceed52#B1",
+      "group": "AM2512",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser klassiske konsentriske ringer (flere krummende rørvegg-lag synlig samtidig) forskjøvet nede til venstre - et sterkt og pålitelig enkeltbilde-tegn på at kamera ser inn i en bøy. Boksen er stram rundt den innerste mørke åpningen og de nærmeste ringene, uten overflødig veggflate."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2512_c0876b85_fc8c67e1#B1",
+      "group": "AM2512",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker hovedsakelig en rustflekket, jevn veggflate og stopper rett før et lysere/glattere parti til høyre som kunne markert selve overgangen - det er uklart om dette glattere partiet representerer en reell retningsendring eller bare en belegg-/lysvariasjon på et rett parti. Kan ikke bekrefte at boksen faktisk treffer et overgangspunkt."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2540_34c1bd25_e4143379#B1",
+      "group": "AM2540",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den store runde åpningen er kun svakt forskjøvet fra bildesenter og har en uvanlig ren/glatt indre vegg sammenlignet med bakgrunnsveggen, som gjør det uklart om dette er en reell retningsendring av hovedløpet eller innsyn til en kum/sjakt-struktur. Uten mer kontekst kan ikke klassen bekreftes med sikkerhet."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM2540_e7f5833e_e56d4f15#B1",
+      "group": "AM2540",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Boksen dekker hovedsakelig en jevn, lys rørvegg; kun en liten mørk bue er synlig helt i venstre billedkant, som er utilstrekkelig til å bekrefte om dette faktisk er et overgangspunkt eller bare et tilfeldig veggutsnitt. Boksen er dessuten langt bredere enn den lille synlige buen skulle tilsi, og klassen er ikke sikker nok til å foreslå en presis ny boks."
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "review": "REVERIFY_V2",
+  "batch": "batch_05",
+  "source_csv": "D:\\rorinspektor\\.codex_review\\reverify_20260905\\batches\\batch_05.csv",
+  "reviewed_at": "2026-09-05",
+  "n_rows": 11,
+  "rows": [
+    {
+      "run": "RE",
+      "review_id": "AM3079_1a214e02_3269a58c#B1",
+      "group": "AM3079",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser en tydelig krummet/rusten yttervegg øverst og en mørk åpning forskjøvet nedover i bildet, typisk for et kamera som ser inn i en bøy - troverdig retningsendring. Boksen dekker den mørke åpningen og krumningen tett uten å ta med unødvendig rørvegg utenfor overgangen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3079_384ad28a_32979e9c#B1",
+      "group": "AM3079",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Samme motivtype som nabobildet i samme gruppe - mørk åpning øverst til venstre med rustrand som krumning, konsistent med en lokal retningsendring i hovedløpet. Boksen omslutter åpningen og randen tett, uten å inkludere sedimentet nederst til høyre som ikke hører til overgangen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3106_3b4e3b0b_4cd59ecf#B1",
+      "group": "AM3106",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Det oransjetonede bildet viser en klar buet/diagonal mørk form midt i bildet, typisk for et rør som svinger bort fra kameraaksen - troverdig retningsendring. Boksen følger den buede mørke formen tett og ekskluderer det rette gul-/oransjetonede rørpartiet rundt."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3107_273e0348_55693af3#B1",
+      "group": "AM3107",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Den halvsirkelformede lyse kanten midt i boksen ligner like gjerne på en skjøtemuffe/rørkobling sett forfra som på ytterveggen i en bøy, og den mørke åpningen virker sentrert som ved et rett rørparti heller enn forskjøvet som i en reell bøy. Kan ikke trygt fastslå klasse eller korrekt avgrensning uten å se om røret fortsetter rett frem eller svinger i etterfølgende bilder/video."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3184_581a6b00_3588a233#B1",
+      "group": "AM3184",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "ADJUST",
+      "class_correct": true,
+      "geometry_correct": false,
+      "new_bbox": {
+        "cx": 0.76,
+        "cy": 0.525,
+        "w": 0.32,
+        "h": 0.55
+      },
+      "needs_temporal_context": false,
+      "reason": "Den lyse buen nede til høyre i boksen er bøyens synlige ytterkant, så retningsendring er trolig riktig klasse. Men boksen strekker seg langt til venstre inn i et ensfarget, strukturløst mørkt parti uten kant eller detalj, så den er vesentlig bredere enn selve den lokale overgangen ved buen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3184_7060a0ba_13b2e7fc#B1",
+      "group": "AM3184",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet ligner mer på en generell kum-/kammervisning med sedimentbelagt vegg og en lys, rund gjenstand lenger bak enn en tydelig lokal retningsendring i hovedløpet - boksen ligger i et skyggelagt hjørne uten synlig kant eller kurvatur. Kan ikke bekrefte verken klasse eller at boksen dekker en reell overgang uten å vite hva som er før/etter i denne kummen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3227_f1988a53_97d865f5#B1",
+      "group": "AM3227",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Motivet viser det som ser ut som en rund rørstuss/åpning inn i et kammer mot rusten bakgrunn - dette kan like gjerne være en tilkobling eller et kammerutløp som hovedløpets egen retningsendring. Tekstoverlegget tyder på en kumsituasjon ('Garderobe dame'), og uten å vite hvilket rør som er hovedløpet kan jeg ikke trygt bekrefte RE-klassen eller boksens dekning."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3233_a030bc5d_85dd7c9e#B1",
+      "group": "AM3233",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Den lyse buen på venstre side av boksen er bøyens synlige ytterkant, og den tilstøtende mørke sonen er innsiden av svingen - troverdig lokal retningsendring i et mindre avløpsrør. Boksen dekker buen og overgangssonen tett uten å ta med den lyse, rette rørveggen til høyre."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3233_bbf56712_c1991c5f#B1",
+      "group": "AM3233",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Bildet viser en tydelig mørk oval åpning forskjøvet inne i et lysere rundt rørtverrsnitt - klassisk utseende for et kamera som ser skrått inn i en bøy der fortsettelsen av røret er forskjøvet ut av senter. Boksen er tett og presis rundt nettopp denne mørke ovale åpningen."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3233_fade5d53_e605812c#B1",
+      "group": "AM3233",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "KEEP",
+      "class_correct": true,
+      "geometry_correct": true,
+      "new_bbox": null,
+      "needs_temporal_context": false,
+      "reason": "Samme motivtype som andre bilder fra samme lokasjon (Toalett 4) - en lys bue som markerer bøyens ytterkant og en tilstøtende mørk overgangssone, konsistent med retningsendring. Boksen følger den mørke sonen og buen tett og ekskluderer det gule rette rørpartiet til høyre."
+    },
+    {
+      "run": "RE",
+      "review_id": "AM3235_0a4d945f_e853f756#B1",
+      "group": "AM3235",
+      "origin": "YOLO_reannotation_broad_boxes_v1",
+      "verdict": "USER_REVIEW",
+      "class_correct": false,
+      "geometry_correct": false,
+      "new_bbox": null,
+      "needs_temporal_context": true,
+      "reason": "Bildet er sterkt tæret og uskarpt og viser kun et mørkt hull uten noen tydelig krummet ytterflate eller forskjøvet åpning som beviser en retningsendring - det kan like gjerne være redusert sikt i et rett rørparti på grunn av korrosjon. Boksen er teknisk tett rundt selve hullet, men jeg kan ikke bekrefte at dette faktisk er en lokal retningsendring uten rørforløpet før/etter i videoen."
+    }
+  ]
+}
