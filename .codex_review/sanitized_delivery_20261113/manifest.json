@@ -1,0 +1,7919 @@
+[
+ {
+  "stem": "ZAP-0014",
+  "group": "AM0262",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "stikkledning": 1
+  },
+  "source_image_path": "SRC-00001",
+  "boxes": [
+   {
+    "run": "TK",
+    "review_id": "ZAP-0014#M1",
+    "className": "stikkledning",
+    "bbox": {
+     "cx": 0.704,
+     "cy": 0.137,
+     "w": 0.232,
+     "h": 0.272
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM0790_5de960de_ac37a603",
+  "group": "AM0790",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "stikkledning": 1
+  },
+  "source_image_path": "SRC-00002",
+  "boxes": [
+   {
+    "run": "TK",
+    "review_id": "AM0790_5de960de_ac37a603#B1",
+    "className": "stikkledning",
+    "bbox": {
+     "cx": 0.712,
+     "cy": 0.255,
+     "w": 0.121,
+     "h": 0.108
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM0938_2caec919_818cbb51",
+  "group": "AM0938",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "stikkledning": 1
+  },
+  "source_image_path": "SRC-00003",
+  "boxes": [
+   {
+    "run": "TK",
+    "review_id": "AM0938_2caec919_818cbb51#B1",
+    "className": "stikkledning",
+    "bbox": {
+     "cx": 0.263,
+     "cy": 0.573,
+     "w": 0.297,
+     "h": 0.52
+    }
+   }
+  ]
+ },
+ {
+  "stem": "ZAP-0012",
+  "group": "AM0207",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00004",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "ZAP-0012#M1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.845,
+     "cy": 0.406,
+     "w": 0.294,
+     "h": 0.64
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1050_b68464e6_6beaa99c",
+  "group": "AM1050",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00005",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1050_b68464e6_6beaa99c#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.587891,
+     "cy": 0.449792,
+     "w": 0.62,
+     "h": 0.579583
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1267_d64d6571_d1e5bddd",
+  "group": "AM1267",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00006",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1267_d64d6571_d1e5bddd#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.55642023,
+     "cy": 0.66580199,
+     "w": 0.3385214,
+     "h": 0.61910938
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1296_247b5697_b7271ac5",
+  "group": "AM1296",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00007",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1296_247b5697_b7271ac5#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.527,
+     "cy": 0.657,
+     "w": 0.524,
+     "h": 0.537
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1296_85a43cc6_b8302e05",
+  "group": "AM1296",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00008",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1296_85a43cc6_b8302e05#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.5174196,
+     "cy": 0.54287902,
+     "w": 0.36408882,
+     "h": 0.51607963
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1345_9332072d_ea917984",
+  "group": "AM1345",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00009",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1345_9332072d_ea917984#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.815,
+     "cy": 0.515,
+     "w": 0.33,
+     "h": 0.57
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1567_4b03dda7_4b914326",
+  "group": "AM1567",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00010",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1567_4b03dda7_4b914326#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.609375,
+     "cy": 0.508152,
+     "w": 0.609375,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1804_ea6b0343_03eef7db",
+  "group": "AM1804",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00011",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1804_ea6b0343_03eef7db#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.87327718,
+     "cy": 0.40735069,
+     "w": 0.25344564,
+     "h": 0.64931087
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM1804_fea4a55b_5c384f29",
+  "group": "AM1804",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00012",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM1804_fea4a55b_5c384f29#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.28139357,
+     "cy": 0.33078101,
+     "w": 0.50995406,
+     "h": 0.64624809
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2089_053e6097_a5b3499e",
+  "group": "AM2089",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00013",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2089_053e6097_a5b3499e#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.36,
+     "cy": 0.385,
+     "w": 0.38,
+     "h": 0.47
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2089_62245ba5_c5c30eef",
+  "group": "AM2089",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00014",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2089_62245ba5_c5c30eef#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.67239064,
+     "cy": 0.33154671,
+     "w": 0.60123528,
+     "h": 0.63246554
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2153_cb78a9fd_f9cf50b0",
+  "group": "AM2153",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00015",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2153_cb78a9fd_f9cf50b0#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.48411179,
+     "cy": 0.76033691,
+     "w": 0.87863706,
+     "h": 0.47932618
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2512_7198cf3a_b5ceed52",
+  "group": "AM2512",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00016",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2512_7198cf3a_b5ceed52#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.29565331,
+     "cy": 0.69372129,
+     "w": 0.39493987,
+     "h": 0.41960184
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2679_59ad34b6_086a5572",
+  "group": "AM2679",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00017",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2679_59ad34b6_086a5572#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.605469,
+     "cy": 0.518229,
+     "w": 0.609375,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2825_3afb1c5f_de4a77b8",
+  "group": "AM2825",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00018",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2825_3afb1c5f_de4a77b8#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.445312,
+     "cy": 0.519022,
+     "w": 0.62,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM2850_718f6d82_9705523b",
+  "group": "AM2850",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00019",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM2850_718f6d82_9705523b#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.544922,
+     "cy": 0.524457,
+     "w": 0.62,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3014_59be218a_0e441e21",
+  "group": "AM3014",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00020",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3014_59be218a_0e441e21#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.535156,
+     "cy": 0.468021,
+     "w": 0.453125,
+     "h": 0.616042
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3072_742f0f4c_f932787b",
+  "group": "AM3072",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00021",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3072_742f0f4c_f932787b#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.498047,
+     "cy": 0.518229,
+     "w": 0.62,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3079_1a214e02_3269a58c",
+  "group": "AM3079",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00022",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3079_1a214e02_3269a58c#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.556641,
+     "cy": 0.598958,
+     "w": 0.62,
+     "h": 0.5625
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3079_384ad28a_32979e9c",
+  "group": "AM3079",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00023",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3079_384ad28a_32979e9c#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.380859,
+     "cy": 0.441979,
+     "w": 0.589844,
+     "h": 0.563958
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3106_3b4e3b0b_4cd59ecf",
+  "group": "AM3106",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00024",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3106_3b4e3b0b_4cd59ecf#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.611328,
+     "cy": 0.513587,
+     "w": 0.605469,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3184_581a6b00_3588a233",
+  "group": "AM3184",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00025",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3184_581a6b00_3588a233#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.76,
+     "cy": 0.525,
+     "w": 0.32,
+     "h": 0.55
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3233_a030bc5d_85dd7c9e",
+  "group": "AM3233",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00026",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3233_a030bc5d_85dd7c9e#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.308594,
+     "cy": 0.519022,
+     "w": 0.453125,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3233_bbf56712_c1991c5f",
+  "group": "AM3233",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00027",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3233_bbf56712_c1991c5f#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.519531,
+     "cy": 0.441413,
+     "w": 0.46875,
+     "h": 0.562826
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3233_fade5d53_e605812c",
+  "group": "AM3233",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00028",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3233_fade5d53_e605812c#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.238281,
+     "cy": 0.519022,
+     "w": 0.3125,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3235_6dfb6c44_0b0a6a8a",
+  "group": "AM3235",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00029",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3235_6dfb6c44_0b0a6a8a#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.304688,
+     "cy": 0.520833,
+     "w": 0.4375,
+     "h": 0.62
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3440_dc14bc7f_a9254c15",
+  "group": "AM3440",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00030",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3440_dc14bc7f_a9254c15#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.29460184,
+     "cy": 0.22894334,
+     "w": 0.29517611,
+     "h": 0.43338438
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3641_a3d90224_5fbc70ee",
+  "group": "AM3641",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00031",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3641_a3d90224_5fbc70ee#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.23773615,
+     "cy": 0.4770291,
+     "w": 0.413694,
+     "h": 0.42113323
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3685_08b3a899_4b6b012a",
+  "group": "AM3685",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00032",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3685_08b3a899_4b6b012a#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.66673047,
+     "cy": 0.25880551,
+     "w": 0.30206738,
+     "h": 0.50842266
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3685_1d415a86_61541786",
+  "group": "AM3685",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00033",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3685_1d415a86_61541786#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.42151608,
+     "cy": 0.36523737,
+     "w": 0.48009188,
+     "h": 0.68759571
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3685_988c4313_0e8453ea",
+  "group": "AM3685",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00034",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3685_988c4313_0e8453ea#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.73392037,
+     "cy": 0.34150077,
+     "w": 0.32388974,
+     "h": 0.65543645
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3685_a994f952_2d5b0f75",
+  "group": "AM3685",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00035",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3685_a994f952_2d5b0f75#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.74712864,
+     "cy": 0.25650842,
+     "w": 0.42840735,
+     "h": 0.49157734
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3685_af4187d9_3f61c479",
+  "group": "AM3685",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00036",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3685_af4187d9_3f61c479#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.76033691,
+     "cy": 0.32465544,
+     "w": 0.41117917,
+     "h": 0.6431853
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3823_5afff966_64960584",
+  "group": "AM3823",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00037",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3823_5afff966_64960584#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.4688716,
+     "cy": 0.45309122,
+     "w": 0.32101167,
+     "h": 0.88543018
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM3986_7a96cd17_4b0a0314",
+  "group": "AM3986",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00038",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM3986_7a96cd17_4b0a0314#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.40888208,
+     "cy": 0.25114855,
+     "w": 0.45941807,
+     "h": 0.46860643
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4149_8c07c8f1_1ad085a3",
+  "group": "AM4149",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00039",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4149_8c07c8f1_1ad085a3#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.48,
+     "cy": 0.36,
+     "w": 0.58,
+     "h": 0.52
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4405_f93b9b3b_eedb037b",
+  "group": "AM4405",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00040",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4405_f93b9b3b_eedb037b#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.80895865,
+     "cy": 0.34839204,
+     "w": 0.3820827,
+     "h": 0.52833078
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4405_ff993e28_45e32206",
+  "group": "AM4405",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00041",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4405_ff993e28_45e32206#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.2452144,
+     "cy": 0.39203675,
+     "w": 0.39854518,
+     "h": 0.75957121
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4469_11ea8224_e8319c38",
+  "group": "AM4469",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00042",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4469_11ea8224_e8319c38#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.23660031,
+     "cy": 0.36983155,
+     "w": 0.39050536,
+     "h": 0.65084227
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4469_b0b420cd_cc211682",
+  "group": "AM4469",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00043",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4469_b0b420cd_cc211682#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.7246,
+     "cy": 0.433,
+     "w": 0.5508,
+     "h": 0.533
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM4709_4be42160_4c005f76",
+  "group": "AM4709",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00044",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM4709_4be42160_4c005f76#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.19123277,
+     "cy": 0.43415008,
+     "w": 0.35490046,
+     "h": 0.81929556
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5337_d2165738_b428363b",
+  "group": "AM5337",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00045",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5337_d2165738_b428363b#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.80340735,
+     "cy": 0.25344564,
+     "w": 0.27909648,
+     "h": 0.47932619
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5688_e6af9d96_aa9a8e7e",
+  "group": "AM5688",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00046",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5688_e6af9d96_aa9a8e7e#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.32790965,
+     "cy": 0.46018377,
+     "w": 0.31814701,
+     "h": 0.69984686
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5694_5cbafdb9_320b63e7",
+  "group": "AM5694",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00047",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5694_5cbafdb9_320b63e7#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.32905819,
+     "cy": 0.30398162,
+     "w": 0.35490046,
+     "h": 0.59877489
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5694_668002fc_ae8d2831",
+  "group": "AM5694",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00048",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5694_668002fc_ae8d2831#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.22683767,
+     "cy": 0.28177642,
+     "w": 0.19640123,
+     "h": 0.52679939
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5815_a615d43a_7910b059",
+  "group": "AM5815",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00049",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5815_a615d43a_7910b059#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.63112557,
+     "cy": 0.5941807,
+     "w": 0.38476263,
+     "h": 0.67687596
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM5815_f50ad06f_7ea24a2a",
+  "group": "AM5815",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00050",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM5815_f50ad06f_7ea24a2a#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.11485452,
+     "cy": 0.35528331,
+     "w": 0.22970904,
+     "h": 0.6676876
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM6104_eff8b59d_080baddf",
+  "group": "AM6104",
+  "status": "TRAINING_POSITIVE",
+  "classes": {
+   "retningsendring": 1
+  },
+  "source_image_path": "SRC-00051",
+  "boxes": [
+   {
+    "run": "RE",
+    "review_id": "AM6104_eff8b59d_080baddf#B1",
+    "className": "retningsendring",
+    "bbox": {
+     "cx": 0.45022971,
+     "cy": 0.5237366,
+     "w": 0.4525268,
+     "h": 0.41041348
+    }
+   }
+  ]
+ },
+ {
+  "stem": "AM0174_358b34b8_b1314113",
+  "group": "AM0174",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00052",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0174_44909427_be2735b6",
+  "group": "AM0174",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00053",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0174_5e1d6380_9bd88b3e",
+  "group": "AM0174",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00054",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0174_7716c99a_68cb0d32",
+  "group": "AM0174",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00055",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0323_3c63dfe0_f1022a0a",
+  "group": "AM0323",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00056",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0323_95a4da72_37ec31c3",
+  "group": "AM0323",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00057",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0336_3c9f344c_de8c3fe6",
+  "group": "AM0336",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00058",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0336_65c291a4_62d2028c",
+  "group": "AM0336",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00059",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0447_3fd6498b_3f5dabbf",
+  "group": "AM0447",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00060",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0532_cd6f6972_0792b4f4",
+  "group": "AM0532",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00061",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0556_0bfdedf4_9db978fe",
+  "group": "AM0556",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00062",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0750_afb4ef71_8fd37f4e",
+  "group": "AM0750",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00063",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0750_b0075d17_bc05056b",
+  "group": "AM0750",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00064",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0928_cb633b79_142facae",
+  "group": "AM0928",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00065",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0974_dec8299b_58cc4fb1",
+  "group": "AM0974",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00066",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1012_e7fdf2d6_e879d68c",
+  "group": "AM1012",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00067",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1029_ca609958_81a2a9e8",
+  "group": "AM1029",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00068",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1091_43d989e6_ab481eae",
+  "group": "AM1091",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00069",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1091_667e5198_c7aa57b0",
+  "group": "AM1091",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00070",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1091_8528b050_87ad3e79",
+  "group": "AM1091",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00071",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1408_4087b7c2_75b5bad2",
+  "group": "AM1408",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00072",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1408_e1d8832f_f84280b3",
+  "group": "AM1408",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00073",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1412_233345ae_3b58ce56",
+  "group": "AM1412",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00074",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM1851_7c5f66f7_d94848bb",
+  "group": "AM1851",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00075",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2165_ee4ed4ba_1ca7d4c5",
+  "group": "AM2165",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00076",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2411_d5225744_cdb3102c",
+  "group": "AM2411",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00077",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2412_03fe5821_719c50bc",
+  "group": "AM2412",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00078",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2412_94483098_dbcbcc62",
+  "group": "AM2412",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00079",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2426_f444fb0c_11ae0c17",
+  "group": "AM2426",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00080",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2430_183f3cbf_52410a92",
+  "group": "AM2430",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00081",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2490_6489b18b_238ec6a7",
+  "group": "AM2490",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00082",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2497_38130a2d_c86aef7f",
+  "group": "AM2497",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00083",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2540_e4af43ca_499144ba",
+  "group": "AM2540",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00084",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2679_60678b2a_22025b8d",
+  "group": "AM2679",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00085",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2679_cb4f9a4f_5ec38399",
+  "group": "AM2679",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00086",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2819_d742fa27_ccfdd41a",
+  "group": "AM2819",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00087",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM2869_197683c7_04b23f9a",
+  "group": "AM2869",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00088",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3000_56526d5f_5ef4db9d",
+  "group": "AM3000",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00089",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3042_a6ae5632_d24766fd",
+  "group": "AM3042",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00090",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3165_3a9ad3b2_d432ca71",
+  "group": "AM3165",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00091",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3165_c86afb5e_145fdc94",
+  "group": "AM3165",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00092",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3184_dd4886b2_5abb5a65",
+  "group": "AM3184",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00093",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3202_91612090_87d313a4",
+  "group": "AM3202",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00094",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3444_82df2028_c69785cd",
+  "group": "AM3444",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00095",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3444_dc3b3e01_127b8d2d",
+  "group": "AM3444",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00096",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3471_36a3ca9c_6a9452fd",
+  "group": "AM3471",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00097",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3514_bdf1d922_34de1a86",
+  "group": "AM3514",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00098",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3537_26b1dbf9_82e9b5d0",
+  "group": "AM3537",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00099",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3554_e2da3f4f_6890de95",
+  "group": "AM3554",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00100",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3641_7093f473_6ecddd84",
+  "group": "AM3641",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00101",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3685_32f71f8a_b793da90",
+  "group": "AM3685",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00102",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3709_51dfe256_58785ac6",
+  "group": "AM3709",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00103",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3778_00c86c0a_2df16bc9",
+  "group": "AM3778",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00104",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3778_d15b8cd7_6190d02f",
+  "group": "AM3778",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00105",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3817_035f50f9_ea9c847f",
+  "group": "AM3817",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00106",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3944_d232cb94_b7f40867",
+  "group": "AM3944",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00107",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3986_d90cbaa7_02bf3786",
+  "group": "AM3986",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00108",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM3986_f25d47be_29217479",
+  "group": "AM3986",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00109",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4214_4d49eb7a_017eb573",
+  "group": "AM4214",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00110",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4220_158ca2c7_8a34ce1f",
+  "group": "AM4220",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00111",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4220_6669299b_853173f9",
+  "group": "AM4220",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00112",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4220_d8415a48_f42b4ad7",
+  "group": "AM4220",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00113",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4220_fb1d5234_bfb45019",
+  "group": "AM4220",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00114",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4405_455531e4_2e11e40c",
+  "group": "AM4405",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00115",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4405_538299b4_1f98aab9",
+  "group": "AM4405",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00116",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4405_aa951bfd_7f1cf8fe",
+  "group": "AM4405",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00117",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4604_ebbe5c60_f5337660",
+  "group": "AM4604",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00118",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4615_0b4a05a5_c3f89d11",
+  "group": "AM4615",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00119",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4649_c4252a66_10194c04",
+  "group": "AM4649",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00120",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM4998_dfb5e901_b60d8822",
+  "group": "AM4998",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00121",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5081_21d8f8e8_2dc67429",
+  "group": "AM5081",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00122",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5081_c65d8707_92b54c3e",
+  "group": "AM5081",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00123",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5300_1ab70de7_393ea58a",
+  "group": "AM5300",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00124",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5375_e427c97e_ff5d7e0d",
+  "group": "AM5375",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00125",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5505_aa6b8f71_b6df6ce2",
+  "group": "AM5505",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00126",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5505_e15e3247_d7aa2b4e",
+  "group": "AM5505",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00127",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5600_eb26f9fc_37343f62",
+  "group": "AM5600",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00128",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5694_5ddac0c5_7353080e",
+  "group": "AM5694",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00129",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5739_f5bf5628_0d598410",
+  "group": "AM5739",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00130",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5762_732d5e2b_6149ca50",
+  "group": "AM5762",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00131",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5815_7917b7ba_c45f84d3",
+  "group": "AM5815",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00132",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5815_ad768fe2_4830f119",
+  "group": "AM5815",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00133",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5815_d70bef74_163a381e",
+  "group": "AM5815",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00134",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5815_ec9e8988_8d21b75e",
+  "group": "AM5815",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00135",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5817_10c11cb0_b9efc003",
+  "group": "AM5817",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00136",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5817_9001f071_03a53ab0",
+  "group": "AM5817",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00137",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5817_dd1b19e6_4a5ab7f7",
+  "group": "AM5817",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00138",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5895_6bbd1f70_05d10b46",
+  "group": "AM5895",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00139",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5899_efdee3a9_f4ec1ea4",
+  "group": "AM5899",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00140",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5930_3d9df024_7d10fd88",
+  "group": "AM5930",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00141",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5930_4b582b08_aefb7915",
+  "group": "AM5930",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00142",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5930_583ab14e_ba2747ed",
+  "group": "AM5930",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00143",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5930_5e573d9a_0abb2de9",
+  "group": "AM5930",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00144",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5930_acee903a_b2a54e71",
+  "group": "AM5930",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00145",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5978_0ba2e9ce_79ffa9ce",
+  "group": "AM5978",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00146",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM5978_78e89334_b5c75a9f",
+  "group": "AM5978",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00147",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_05f2ded4_154d145f",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00148",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_25655a34_66c56e97",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00149",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_2fdc0bb0_e0236700",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00150",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_50a7f6fa_0b89587d",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00151",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_59f6e561_8437acab",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00152",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_61f920f7_2e49145d",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00153",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_6a7c05d4_51fa507c",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00154",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_9fcab981_ebbd2aa3",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00155",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_b51af8c4_1167c8be",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00156",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_bae8e5f1_3f053522",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00157",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_c2f4c097_5ac96f2a",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00158",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_c736978f_8c9b3388",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00159",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_dadbe70a_0c5520c2",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00160",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6018_dcb2f74a_e6a082da",
+  "group": "AM6018",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00161",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6111_36c71bfd_9a811be7",
+  "group": "AM6111",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00162",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM7398_7212a23e_ad625bba",
+  "group": "AM7398",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00163",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM8523_b927818d_28f8b743",
+  "group": "AM8523",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00164",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6827_79108f78_46a4b73d",
+  "group": "AM6827",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00165",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM6929_6b74a763_12ab5bff",
+  "group": "AM6929",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00166",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM7039_44e33ff7_f1ecd47b",
+  "group": "AM7039",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00167",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM8651_bfc9ac17_64e4a044",
+  "group": "AM8651",
+  "status": "CANDIDATE_NEGATIVE",
+  "classes": {},
+  "source_image_path": "SRC-00168",
+  "full_image_reviewed_documented": false
+ },
+ {
+  "stem": "AM0011_99bf7565_2c74d5c0",
+  "group": "AM0011",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00169"
+ },
+ {
+  "stem": "AM0113_6e17beed_8a7e2883",
+  "group": "AM0113",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00170"
+ },
+ {
+  "stem": "AM0113_ff52d4dc_165c6af4",
+  "group": "AM0113",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00171"
+ },
+ {
+  "stem": "AM0154_596b93eb_94718e74",
+  "group": "AM0154",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00172"
+ },
+ {
+  "stem": "AM0179_384ff285_6467e404",
+  "group": "AM0179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00173"
+ },
+ {
+  "stem": "AM0179_6aba4226_13c9fbb3",
+  "group": "AM0179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00174"
+ },
+ {
+  "stem": "AM0179_9ce9f9de_27baa20e",
+  "group": "AM0179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00175"
+ },
+ {
+  "stem": "AM0207_13e021d2_7e107ea6",
+  "group": "AM0207",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00176"
+ },
+ {
+  "stem": "AM0207_2022c6e1_7b0a4da7",
+  "group": "AM0207",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00177"
+ },
+ {
+  "stem": "AM0207_64f14b2a_5c512901",
+  "group": "AM0207",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00178"
+ },
+ {
+  "stem": "AM0207_9ec23f6f_1c1ae5d3",
+  "group": "AM0207",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00179"
+ },
+ {
+  "stem": "AM0207_e0266f7f_4e210beb",
+  "group": "AM0207",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00180"
+ },
+ {
+  "stem": "AM0307_197c04ea_e028065c",
+  "group": "AM0307",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00181"
+ },
+ {
+  "stem": "AM0307_dea503bb_e640b780",
+  "group": "AM0307",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00182"
+ },
+ {
+  "stem": "AM0345_2e94b33e_93f0c056",
+  "group": "AM0345",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00183"
+ },
+ {
+  "stem": "AM0345_bdae1859_2e5130b6",
+  "group": "AM0345",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00184"
+ },
+ {
+  "stem": "AM0365_b958e8ef_e30710e8",
+  "group": "AM0365",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00185"
+ },
+ {
+  "stem": "AM0365_ff6541f3_fde9359a",
+  "group": "AM0365",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00186"
+ },
+ {
+  "stem": "AM0405_5795396a_c02865f4",
+  "group": "AM0405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00187"
+ },
+ {
+  "stem": "AM0422_51e795ae_f7d23a3f",
+  "group": "AM0422",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00188"
+ },
+ {
+  "stem": "AM0422_9892a035_9b3ea487",
+  "group": "AM0422",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00189"
+ },
+ {
+  "stem": "AM0471_28b5e7f1_6a342df0",
+  "group": "AM0471",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00190"
+ },
+ {
+  "stem": "AM0492_3629043f_dff575f1",
+  "group": "AM0492",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00191"
+ },
+ {
+  "stem": "AM0492_5c3cfb93_a6d9075f",
+  "group": "AM0492",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00192"
+ },
+ {
+  "stem": "AM0492_66e16dac_4d514880",
+  "group": "AM0492",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00193"
+ },
+ {
+  "stem": "AM0492_eea945c5_72791778",
+  "group": "AM0492",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00194"
+ },
+ {
+  "stem": "AM0492_fcc316a8_9d4ad397",
+  "group": "AM0492",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00195"
+ },
+ {
+  "stem": "AM0532_09250779_40e7489d",
+  "group": "AM0532",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00196"
+ },
+ {
+  "stem": "AM0532_24e22c51_819b1ae5",
+  "group": "AM0532",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00197"
+ },
+ {
+  "stem": "AM0532_c7313c59_24248b2f",
+  "group": "AM0532",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00198"
+ },
+ {
+  "stem": "AM0581_5c2fe615_4fa28fce",
+  "group": "AM0581",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00199"
+ },
+ {
+  "stem": "AM0581_6c8decc7_69e5c0a2",
+  "group": "AM0581",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00200"
+ },
+ {
+  "stem": "AM0581_ea8d1332_6e5587b5",
+  "group": "AM0581",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00201"
+ },
+ {
+  "stem": "AM0664_d0d6bbc8_16bde84b",
+  "group": "AM0664",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00202"
+ },
+ {
+  "stem": "AM0775_e9959dba_7cdf4960",
+  "group": "AM0775",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00203"
+ },
+ {
+  "stem": "AM0782_9c17bbac_0bd9a492",
+  "group": "AM0782",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00204"
+ },
+ {
+  "stem": "AM0790_faa78e3b_76a06c20",
+  "group": "AM0790",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00205"
+ },
+ {
+  "stem": "AM0795_4bfcf1e4_c6b5b515",
+  "group": "AM0795",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00206"
+ },
+ {
+  "stem": "AM0817_4b46cde8_36febdb7",
+  "group": "AM0817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00207"
+ },
+ {
+  "stem": "AM0817_76771f0a_f713fa78",
+  "group": "AM0817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00208"
+ },
+ {
+  "stem": "AM0817_c3c417bd_e8ebb8d2",
+  "group": "AM0817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00209"
+ },
+ {
+  "stem": "AM0817_ce69dffe_a5a9cb93",
+  "group": "AM0817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00210"
+ },
+ {
+  "stem": "AM0817_edee0b39_4f850f44",
+  "group": "AM0817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00211"
+ },
+ {
+  "stem": "AM0880_4b5f57b6_ecb772bb",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00212"
+ },
+ {
+  "stem": "AM0880_57ccdfd8_ad258767",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00213"
+ },
+ {
+  "stem": "AM0880_8e5a07ae_d8b9d751",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00214"
+ },
+ {
+  "stem": "AM0880_957253e5_a397cee6",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00215"
+ },
+ {
+  "stem": "AM0880_970b00ee_cc9556bd",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00216"
+ },
+ {
+  "stem": "AM0880_9c178386_0cd6c4d2",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00217"
+ },
+ {
+  "stem": "AM0880_e5b9b61f_5f130d45",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00218"
+ },
+ {
+  "stem": "AM0880_fdcb8e5e_b090e25e",
+  "group": "AM0880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00219"
+ },
+ {
+  "stem": "AM0928_3acd6409_c61c6492",
+  "group": "AM0928",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00220"
+ },
+ {
+  "stem": "AM0928_b9efd445_45bf26cd",
+  "group": "AM0928",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00221"
+ },
+ {
+  "stem": "AM0932_92b2bd5f_98a72b53",
+  "group": "AM0932",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00222"
+ },
+ {
+  "stem": "AM0938_3218cdc1_eb1cac5b",
+  "group": "AM0938",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00223"
+ },
+ {
+  "stem": "AM0938_d4ef179c_b599220b",
+  "group": "AM0938",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00224"
+ },
+ {
+  "stem": "AM0974_dd516780_8e3e4074",
+  "group": "AM0974",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00225"
+ },
+ {
+  "stem": "AM0975_5c3c256c_010ee0f6",
+  "group": "AM0975",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00226"
+ },
+ {
+  "stem": "AM0985_1c7f21ad_4a3a20cb",
+  "group": "AM0985",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00227"
+ },
+ {
+  "stem": "AM1012_1bb67b41_abf2bf6a",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00228"
+ },
+ {
+  "stem": "AM1012_42730520_c05ac8f9",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00229"
+ },
+ {
+  "stem": "AM1012_525f5b71_2ed3fbff",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00230"
+ },
+ {
+  "stem": "AM1012_8deb5590_2ac6a7df",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00231"
+ },
+ {
+  "stem": "AM1012_ab59d5c4_4b350728",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00232"
+ },
+ {
+  "stem": "AM1012_dd9a1758_f55b22ad",
+  "group": "AM1012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00233"
+ },
+ {
+  "stem": "AM1022_4e897cb6_18ac5836",
+  "group": "AM1022",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00234"
+ },
+ {
+  "stem": "AM1029_d274908c_d84297f9",
+  "group": "AM1029",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00235"
+ },
+ {
+  "stem": "AM1050_69b2bfa2_5c35a2c0",
+  "group": "AM1050",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00236"
+ },
+ {
+  "stem": "AM1056_03a15154_692c3294",
+  "group": "AM1056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00237"
+ },
+ {
+  "stem": "AM1056_360a8f5c_446554ce",
+  "group": "AM1056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00238"
+ },
+ {
+  "stem": "AM1056_903cd1c7_c1eb53a9",
+  "group": "AM1056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00239"
+ },
+ {
+  "stem": "AM1065_5383df55_a29e939a",
+  "group": "AM1065",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00240"
+ },
+ {
+  "stem": "AM1065_b0c310e2_86874b74",
+  "group": "AM1065",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00241"
+ },
+ {
+  "stem": "AM1065_b14214e0_aa66df44",
+  "group": "AM1065",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00242"
+ },
+ {
+  "stem": "AM1066_ee88a787_3a076cce",
+  "group": "AM1066",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00243"
+ },
+ {
+  "stem": "AM1091_181934f9_2ddd7fd4",
+  "group": "AM1091",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00244"
+ },
+ {
+  "stem": "AM1091_2a33125a_db0464b2",
+  "group": "AM1091",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00245"
+ },
+ {
+  "stem": "AM1091_5f32571d_2787a336",
+  "group": "AM1091",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00246"
+ },
+ {
+  "stem": "AM1133_6db0cf10_a3d9b987",
+  "group": "AM1133",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00247"
+ },
+ {
+  "stem": "AM1133_81524671_8bb0acbd",
+  "group": "AM1133",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00248"
+ },
+ {
+  "stem": "AM1133_8a2f5f2a_07915b5c",
+  "group": "AM1133",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00249"
+ },
+ {
+  "stem": "AM1133_f7cc8662_a9b44d34",
+  "group": "AM1133",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00250"
+ },
+ {
+  "stem": "AM1182_1e70f4ad_567bc37c",
+  "group": "AM1182",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00251"
+ },
+ {
+  "stem": "AM1182_a7fde34a_f9a0d966",
+  "group": "AM1182",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00252"
+ },
+ {
+  "stem": "AM1182_aae9170a_65a2ecaf",
+  "group": "AM1182",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00253"
+ },
+ {
+  "stem": "AM1218_673fce99_58fd1abc",
+  "group": "AM1218",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00254"
+ },
+ {
+  "stem": "AM1218_8f3e9ed7_03edd6e7",
+  "group": "AM1218",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00255"
+ },
+ {
+  "stem": "AM1259_55f271ad_b266c92d",
+  "group": "AM1259",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00256"
+ },
+ {
+  "stem": "AM1279_20310a41_4db0c637",
+  "group": "AM1279",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00257"
+ },
+ {
+  "stem": "AM1279_42976538_5164eb6e",
+  "group": "AM1279",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00258"
+ },
+ {
+  "stem": "AM1279_ab9d6821_4826f5b0",
+  "group": "AM1279",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00259"
+ },
+ {
+  "stem": "AM1279_c4d77281_ccfebea4",
+  "group": "AM1279",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00260"
+ },
+ {
+  "stem": "AM1296_06c652d3_6cfe6d78",
+  "group": "AM1296",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00261"
+ },
+ {
+  "stem": "AM1296_fae84f22_57c5a373",
+  "group": "AM1296",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00262"
+ },
+ {
+  "stem": "AM1345_07263f17_ec27ccb9",
+  "group": "AM1345",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00263"
+ },
+ {
+  "stem": "AM1345_4232e65a_f42cc34b",
+  "group": "AM1345",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00264"
+ },
+ {
+  "stem": "AM1345_b0feb5e2_624266e1",
+  "group": "AM1345",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00265"
+ },
+ {
+  "stem": "AM1403_2c2fc52c_0ff826dc",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00266"
+ },
+ {
+  "stem": "AM1403_43498b85_be29f73e",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00267"
+ },
+ {
+  "stem": "AM1403_45203847_fb3bfb66",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00268"
+ },
+ {
+  "stem": "AM1403_5df115ed_fa2c3a02",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00269"
+ },
+ {
+  "stem": "AM1403_71735512_cb3c5f83",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00270"
+ },
+ {
+  "stem": "AM1403_adeeee1a_3f546dc6",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00271"
+ },
+ {
+  "stem": "AM1403_b4dd7324_0b46678a",
+  "group": "AM1403",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00272"
+ },
+ {
+  "stem": "AM1408_51c527fc_c603ef33",
+  "group": "AM1408",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00273"
+ },
+ {
+  "stem": "AM1408_704ab766_2318f863",
+  "group": "AM1408",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00274"
+ },
+ {
+  "stem": "AM1408_7e2d9350_ad9cf0b1",
+  "group": "AM1408",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00275"
+ },
+ {
+  "stem": "AM1408_842197d3_cc922449",
+  "group": "AM1408",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00276"
+ },
+ {
+  "stem": "AM1416_3929f31e_e9f1e478",
+  "group": "AM1416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00277"
+ },
+ {
+  "stem": "AM1416_7c248dab_eed9719d",
+  "group": "AM1416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00278"
+ },
+ {
+  "stem": "AM1416_a2e44268_9cd4d93f",
+  "group": "AM1416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00279"
+ },
+ {
+  "stem": "AM1416_fa3f40bd_80cbae4b",
+  "group": "AM1416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00280"
+ },
+ {
+  "stem": "AM1438_d8c5376b_23d8d48e",
+  "group": "AM1438",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00281"
+ },
+ {
+  "stem": "AM1567_06b78401_5bae197b",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00282"
+ },
+ {
+  "stem": "AM1567_121df938_c5c698c4",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00283"
+ },
+ {
+  "stem": "AM1567_468487a0_29d817f3",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00284"
+ },
+ {
+  "stem": "AM1567_5b6f53e9_cb519932",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00285"
+ },
+ {
+  "stem": "AM1567_675c4d37_5c3607a9",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00286"
+ },
+ {
+  "stem": "AM1567_d56cec1a_9c765e42",
+  "group": "AM1567",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00287"
+ },
+ {
+  "stem": "AM1574_c4f96695_ea23a566",
+  "group": "AM1574",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00288"
+ },
+ {
+  "stem": "AM1574_f1747dc3_869aa9d7",
+  "group": "AM1574",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00289"
+ },
+ {
+  "stem": "AM1605_95f97afa_cbed6232",
+  "group": "AM1605",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00290"
+ },
+ {
+  "stem": "AM1605_f03c4235_23fcf207",
+  "group": "AM1605",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00291"
+ },
+ {
+  "stem": "AM1673_b6d90c00_07f515bf",
+  "group": "AM1673",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00292"
+ },
+ {
+  "stem": "AM1708_842e5384_e64fecdd",
+  "group": "AM1708",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00293"
+ },
+ {
+  "stem": "AM1721_0a111dca_c9512206",
+  "group": "AM1721",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00294"
+ },
+ {
+  "stem": "AM1721_4c4f168c_cefa0bfa",
+  "group": "AM1721",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00295"
+ },
+ {
+  "stem": "AM1721_4de580a2_9623e674",
+  "group": "AM1721",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00296"
+ },
+ {
+  "stem": "AM1721_65dfdca7_6754a91f",
+  "group": "AM1721",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00297"
+ },
+ {
+  "stem": "AM1826_ed3f9275_3551a843",
+  "group": "AM1826",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00298"
+ },
+ {
+  "stem": "AM1851_2ffc2c98_d1a873a5",
+  "group": "AM1851",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00299"
+ },
+ {
+  "stem": "AM1851_506a57a6_bcb0af78",
+  "group": "AM1851",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00300"
+ },
+ {
+  "stem": "AM1851_83dabf6e_8dab8e84",
+  "group": "AM1851",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00301"
+ },
+ {
+  "stem": "AM1929_2759ad69_0bd87215",
+  "group": "AM1929",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00302"
+ },
+ {
+  "stem": "AM1967_212d8834_bd47cc3e",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00303"
+ },
+ {
+  "stem": "AM1967_22551d72_8c9f5d2d",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00304"
+ },
+ {
+  "stem": "AM1967_375609f0_b399815d",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00305"
+ },
+ {
+  "stem": "AM1967_a49732a6_ecbd2287",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00306"
+ },
+ {
+  "stem": "AM1967_ae1222e1_35697b8e",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00307"
+ },
+ {
+  "stem": "AM1967_d3abc0e2_3ac24e4a",
+  "group": "AM1967",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00308"
+ },
+ {
+  "stem": "AM1968_2fac8cfe_ac0b71ef",
+  "group": "AM1968",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00309"
+ },
+ {
+  "stem": "AM1968_e1a3d1ee_13004105",
+  "group": "AM1968",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00310"
+ },
+ {
+  "stem": "AM2026_1b50888a_0d3e0db4",
+  "group": "AM2026",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00311"
+ },
+ {
+  "stem": "AM2089_f35940c1_4e0cfb95",
+  "group": "AM2089",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00312"
+ },
+ {
+  "stem": "AM2153_10ed15ac_4d51adcd",
+  "group": "AM2153",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00313"
+ },
+ {
+  "stem": "AM2153_e168c5bb_2696a428",
+  "group": "AM2153",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00314"
+ },
+ {
+  "stem": "AM2179_74a124a0_a5a6b32a",
+  "group": "AM2179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00315"
+ },
+ {
+  "stem": "AM2203_5970ce0f_ad3ac75c",
+  "group": "AM2203",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00316"
+ },
+ {
+  "stem": "AM2213_28368c36_36660bd4",
+  "group": "AM2213",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00317"
+ },
+ {
+  "stem": "AM2323_26b012aa_924fef66",
+  "group": "AM2323",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00318"
+ },
+ {
+  "stem": "AM2406_817e2e64_d377d11f",
+  "group": "AM2406",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00319"
+ },
+ {
+  "stem": "AM2406_a603d84f_5f6ef66e",
+  "group": "AM2406",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00320"
+ },
+ {
+  "stem": "AM2412_3d6ad134_7e7fd34b",
+  "group": "AM2412",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00321"
+ },
+ {
+  "stem": "AM2412_6825b4f9_b347b6f7",
+  "group": "AM2412",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00322"
+ },
+ {
+  "stem": "AM2490_2e5b5483_ed1a077f",
+  "group": "AM2490",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00323"
+ },
+ {
+  "stem": "AM2490_32913031_b6d57925",
+  "group": "AM2490",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00324"
+ },
+ {
+  "stem": "AM2490_4d6d3801_3030e146",
+  "group": "AM2490",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00325"
+ },
+ {
+  "stem": "AM2512_25e7999c_ae96ad86",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00326"
+ },
+ {
+  "stem": "AM2512_27700afc_581c561e",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00327"
+ },
+ {
+  "stem": "AM2512_2c0d2cd7_cf1368e2",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00328"
+ },
+ {
+  "stem": "AM2512_36cccb5a_d41bc716",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00329"
+ },
+ {
+  "stem": "AM2512_47d13039_b5106c39",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00330"
+ },
+ {
+  "stem": "AM2512_4e7d37e4_5d165e22",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00331"
+ },
+ {
+  "stem": "AM2512_515b1186_3eb355df",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00332"
+ },
+ {
+  "stem": "AM2512_7124edad_34c4e682",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00333"
+ },
+ {
+  "stem": "AM2512_bc75ac75_a7e2c135",
+  "group": "AM2512",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00334"
+ },
+ {
+  "stem": "AM2587_eb6c80fe_16d8a159",
+  "group": "AM2587",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00335"
+ },
+ {
+  "stem": "AM2748_680091a9_57e30085",
+  "group": "AM2748",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00336"
+ },
+ {
+  "stem": "AM2759_e684caac_12c7d2f8",
+  "group": "AM2759",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00337"
+ },
+ {
+  "stem": "AM2805_1826bd34_72bf1a38",
+  "group": "AM2805",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00338"
+ },
+ {
+  "stem": "AM2819_505b31ae_93f5a2c0",
+  "group": "AM2819",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00339"
+ },
+ {
+  "stem": "AM2819_c9841265_db7da924",
+  "group": "AM2819",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00340"
+ },
+ {
+  "stem": "AM2825_78bfa239_5ba85cfd",
+  "group": "AM2825",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00341"
+ },
+ {
+  "stem": "AM2848_140e2aea_1a815e3b",
+  "group": "AM2848",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00342"
+ },
+ {
+  "stem": "AM2848_59a9177a_1f12b453",
+  "group": "AM2848",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00343"
+ },
+ {
+  "stem": "AM2848_adcbec8d_31db4cbc",
+  "group": "AM2848",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00344"
+ },
+ {
+  "stem": "AM2850_9538f23f_d79511cb",
+  "group": "AM2850",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00345"
+ },
+ {
+  "stem": "AM2901_960aa910_d5415ea2",
+  "group": "AM2901",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00346"
+ },
+ {
+  "stem": "AM2901_ff01fc27_e2205441",
+  "group": "AM2901",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00347"
+ },
+ {
+  "stem": "AM2963_31a2b086_1d5070de",
+  "group": "AM2963",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00348"
+ },
+ {
+  "stem": "AM3000_558df3e7_da8495f8",
+  "group": "AM3000",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00349"
+ },
+ {
+  "stem": "AM3000_e5ae2a04_ddfd0a4f",
+  "group": "AM3000",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00350"
+ },
+ {
+  "stem": "AM3072_57dddf81_1793574a",
+  "group": "AM3072",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00351"
+ },
+ {
+  "stem": "AM3072_bb0a8a8f_a23f4b95",
+  "group": "AM3072",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00352"
+ },
+ {
+  "stem": "AM3102_60ce767a_c9d86722",
+  "group": "AM3102",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00353"
+ },
+ {
+  "stem": "AM3102_807f2909_cc9519ef",
+  "group": "AM3102",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00354"
+ },
+ {
+  "stem": "AM3102_808081be_7fddf453",
+  "group": "AM3102",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00355"
+ },
+ {
+  "stem": "AM3107_3b4bca45_c751c666",
+  "group": "AM3107",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00356"
+ },
+ {
+  "stem": "AM3107_408ce78a_6dd414f7",
+  "group": "AM3107",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00357"
+ },
+ {
+  "stem": "AM3150_e985fa5b_33cd344c",
+  "group": "AM3150",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00358"
+ },
+ {
+  "stem": "AM3227_6b6195dd_51222988",
+  "group": "AM3227",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00359"
+ },
+ {
+  "stem": "AM3233_28af3c8a_96eed612",
+  "group": "AM3233",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00360"
+ },
+ {
+  "stem": "AM3233_7bed6086_28ed088c",
+  "group": "AM3233",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00361"
+ },
+ {
+  "stem": "AM3235_53e3c25f_2487812b",
+  "group": "AM3235",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00362"
+ },
+ {
+  "stem": "AM3235_7064e752_8f453591",
+  "group": "AM3235",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00363"
+ },
+ {
+  "stem": "AM3235_75e16218_4264831f",
+  "group": "AM3235",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00364"
+ },
+ {
+  "stem": "AM3274_28650537_fe565404",
+  "group": "AM3274",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00365"
+ },
+ {
+  "stem": "AM3274_3dffe5fb_83c3a4e1",
+  "group": "AM3274",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00366"
+ },
+ {
+  "stem": "AM3274_467c3176_aec7029c",
+  "group": "AM3274",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00367"
+ },
+ {
+  "stem": "AM3274_49adba9a_1fb7c43a",
+  "group": "AM3274",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00368"
+ },
+ {
+  "stem": "AM3362_4d9c350b_67b69df7",
+  "group": "AM3362",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00369"
+ },
+ {
+  "stem": "AM3362_5539714a_1043eac1",
+  "group": "AM3362",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00370"
+ },
+ {
+  "stem": "AM3362_6aabe1c8_709e69b4",
+  "group": "AM3362",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00371"
+ },
+ {
+  "stem": "AM3390_edb8aff5_eea19c94",
+  "group": "AM3390",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00372"
+ },
+ {
+  "stem": "AM3406_5eea055a_46a84bdd",
+  "group": "AM3406",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00373"
+ },
+ {
+  "stem": "AM3406_ae86487b_03e490fc",
+  "group": "AM3406",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00374"
+ },
+ {
+  "stem": "AM3411_3f55879a_684035bf",
+  "group": "AM3411",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00375"
+ },
+ {
+  "stem": "AM3440_37c097b9_a8c5308c",
+  "group": "AM3440",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00376"
+ },
+ {
+  "stem": "AM3440_6cbe2e38_ca5a8576",
+  "group": "AM3440",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00377"
+ },
+ {
+  "stem": "AM3440_c7e9e5fd_d986da69",
+  "group": "AM3440",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00378"
+ },
+ {
+  "stem": "AM3440_d8dacd45_75b12c0b",
+  "group": "AM3440",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00379"
+ },
+ {
+  "stem": "AM3440_ffe62027_b518e58e",
+  "group": "AM3440",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00380"
+ },
+ {
+  "stem": "AM3444_0b2c1ac2_1df55082",
+  "group": "AM3444",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00381"
+ },
+ {
+  "stem": "AM3444_6e72ab0f_76d9b9e4",
+  "group": "AM3444",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00382"
+ },
+ {
+  "stem": "AM3463_1322ad9a_9d77c1e2",
+  "group": "AM3463",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00383"
+ },
+ {
+  "stem": "AM3463_3024b96b_c20f3fdf",
+  "group": "AM3463",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00384"
+ },
+ {
+  "stem": "AM3463_473a6c2d_6d9c5871",
+  "group": "AM3463",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00385"
+ },
+ {
+  "stem": "AM3463_7b6ed545_90ef8a03",
+  "group": "AM3463",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00386"
+ },
+ {
+  "stem": "AM3463_bbf22d05_48ad7a0f",
+  "group": "AM3463",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00387"
+ },
+ {
+  "stem": "AM3471_a8d5a4e8_061887fc",
+  "group": "AM3471",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00388"
+ },
+ {
+  "stem": "AM3471_d95b4918_bc226b70",
+  "group": "AM3471",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00389"
+ },
+ {
+  "stem": "AM3474_e880356f_e2de0939",
+  "group": "AM3474",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00390"
+ },
+ {
+  "stem": "AM3530_f36ec49c_0dafa421",
+  "group": "AM3530",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00391"
+ },
+ {
+  "stem": "AM3537_0b1bb3f7_ae315c04",
+  "group": "AM3537",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00392"
+ },
+ {
+  "stem": "AM3554_a27a3a27_7b5e13db",
+  "group": "AM3554",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00393"
+ },
+ {
+  "stem": "AM3579_33157a39_1d82519b",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00394"
+ },
+ {
+  "stem": "AM3579_4ee64eee_db99774d",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00395"
+ },
+ {
+  "stem": "AM3579_69016016_663edb11",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00396"
+ },
+ {
+  "stem": "AM3579_69c15b15_20f62cbd",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00397"
+ },
+ {
+  "stem": "AM3579_85df4cf1_ebd4ccd4",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00398"
+ },
+ {
+  "stem": "AM3579_ac3de0e7_f725a997",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00399"
+ },
+ {
+  "stem": "AM3579_bfc99621_99a9443b",
+  "group": "AM3579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00400"
+ },
+ {
+  "stem": "AM3594_07ea80df_0b1e46bf",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00401"
+ },
+ {
+  "stem": "AM3594_09254576_f9f989b2",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00402"
+ },
+ {
+  "stem": "AM3594_536345b6_f85cdfd4",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00403"
+ },
+ {
+  "stem": "AM3594_b73cd98c_1f6a99eb",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00404"
+ },
+ {
+  "stem": "AM3594_bc172068_63799953",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00405"
+ },
+ {
+  "stem": "AM3594_ccc62b3c_2f1719d5",
+  "group": "AM3594",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00406"
+ },
+ {
+  "stem": "AM3608_6a90587e_09347eb4",
+  "group": "AM3608",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00407"
+ },
+ {
+  "stem": "AM3619_1a09fc21_d11b0a19",
+  "group": "AM3619",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00408"
+ },
+ {
+  "stem": "AM3642_3bbe9271_40906e5d",
+  "group": "AM3642",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00409"
+ },
+ {
+  "stem": "AM3642_c9671a2e_5071bbc9",
+  "group": "AM3642",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00410"
+ },
+ {
+  "stem": "AM3817_4f08cdfe_0536e4ae",
+  "group": "AM3817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00411"
+ },
+ {
+  "stem": "AM3817_965ac28c_2226a768",
+  "group": "AM3817",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00412"
+ },
+ {
+  "stem": "AM3823_020a3ede_a43ee2a5",
+  "group": "AM3823",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00413"
+ },
+ {
+  "stem": "AM3823_1bd32a5f_88a18603",
+  "group": "AM3823",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00414"
+ },
+ {
+  "stem": "AM3823_4918d251_752c0cad",
+  "group": "AM3823",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00415"
+ },
+ {
+  "stem": "AM3924_ae4aae6a_321d5b20",
+  "group": "AM3924",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00416"
+ },
+ {
+  "stem": "AM3924_b0049c52_cc489596",
+  "group": "AM3924",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00417"
+ },
+ {
+  "stem": "AM3924_e09ec1c5_cd329c56",
+  "group": "AM3924",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00418"
+ },
+ {
+  "stem": "AM3924_e332f925_d2e76856",
+  "group": "AM3924",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00419"
+ },
+ {
+  "stem": "AM3924_fbb751b2_4a407292",
+  "group": "AM3924",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00420"
+ },
+ {
+  "stem": "AM3934_94b5373b_4e3a40fc",
+  "group": "AM3934",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00421"
+ },
+ {
+  "stem": "AM3944_2546a94f_d25414d2",
+  "group": "AM3944",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00422"
+ },
+ {
+  "stem": "AM3944_6bac6f30_9ce879ee",
+  "group": "AM3944",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00423"
+ },
+ {
+  "stem": "AM3944_c6dcfb4a_2ab3bc76",
+  "group": "AM3944",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00424"
+ },
+ {
+  "stem": "AM3944_e0a0c59f_c30efae0",
+  "group": "AM3944",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00425"
+ },
+ {
+  "stem": "AM4012_26ccb8d3_bc04c800",
+  "group": "AM4012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00426"
+ },
+ {
+  "stem": "AM4012_9deced62_08cbe93d",
+  "group": "AM4012",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00427"
+ },
+ {
+  "stem": "AM4089_61a3b513_96a8d1da",
+  "group": "AM4089",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00428"
+ },
+ {
+  "stem": "AM4151_8070eb20_d870dc2c",
+  "group": "AM4151",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00429"
+ },
+ {
+  "stem": "AM4220_23e57647_890c9950",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00430"
+ },
+ {
+  "stem": "AM4220_2674d0bf_9da55319",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00431"
+ },
+ {
+  "stem": "AM4220_503d0990_08de6782",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00432"
+ },
+ {
+  "stem": "AM4220_601b3a26_8d336f67",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00433"
+ },
+ {
+  "stem": "AM4220_7a8b6e11_55337058",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00434"
+ },
+ {
+  "stem": "AM4220_98dd1b18_637a7c68",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00435"
+ },
+ {
+  "stem": "AM4220_9e9008d3_e8895b68",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00436"
+ },
+ {
+  "stem": "AM4220_aac8ed00_55efb3eb",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00437"
+ },
+ {
+  "stem": "AM4220_bc3d9959_be0a22f5",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00438"
+ },
+ {
+  "stem": "AM4220_cdda0968_f6fb2ff4",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00439"
+ },
+ {
+  "stem": "AM4220_d6a6fbca_ed4549b8",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00440"
+ },
+ {
+  "stem": "AM4220_db4014d0_9d0be6bb",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00441"
+ },
+ {
+  "stem": "AM4220_ecf4596f_1eb69ec5",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00442"
+ },
+ {
+  "stem": "AM4220_fd1749e7_534ae31d",
+  "group": "AM4220",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00443"
+ },
+ {
+  "stem": "AM4320_500ba042_934e7bd0",
+  "group": "AM4320",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00444"
+ },
+ {
+  "stem": "AM4405_02aafe95_2c9500ec",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00445"
+ },
+ {
+  "stem": "AM4405_23f8260d_a0e8de41",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00446"
+ },
+ {
+  "stem": "AM4405_6c9c1842_35c6a55b",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00447"
+ },
+ {
+  "stem": "AM4405_83e78cf6_b8acf7c4",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00448"
+ },
+ {
+  "stem": "AM4405_d51c09a4_8b3b01b4",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00449"
+ },
+ {
+  "stem": "AM4405_dc078052_31c8af2f",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00450"
+ },
+ {
+  "stem": "AM4405_eb1b9026_726c3e97",
+  "group": "AM4405",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00451"
+ },
+ {
+  "stem": "AM4469_797d8376_cf395a6e",
+  "group": "AM4469",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00452"
+ },
+ {
+  "stem": "AM4469_f209b28e_b8e252a0",
+  "group": "AM4469",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00453"
+ },
+ {
+  "stem": "AM4604_02f1d425_7d96d9b2",
+  "group": "AM4604",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00454"
+ },
+ {
+  "stem": "AM4604_e9253a82_96e1b9d6",
+  "group": "AM4604",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00455"
+ },
+ {
+  "stem": "AM4615_029b9cde_be822c67",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00456"
+ },
+ {
+  "stem": "AM4615_05ba4103_4b1d870a",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00457"
+ },
+ {
+  "stem": "AM4615_0639bc8c_5c26820a",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00458"
+ },
+ {
+  "stem": "AM4615_1b3835eb_2e9ecdbf",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00459"
+ },
+ {
+  "stem": "AM4615_4a16f82e_0b06a302",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00460"
+ },
+ {
+  "stem": "AM4615_4cd5a659_97305f48",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00461"
+ },
+ {
+  "stem": "AM4615_4ce5028d_1dddd84c",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00462"
+ },
+ {
+  "stem": "AM4615_53b1b40a_e9b474f6",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00463"
+ },
+ {
+  "stem": "AM4615_66952595_026693a3",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00464"
+ },
+ {
+  "stem": "AM4615_6954065b_c59a6128",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00465"
+ },
+ {
+  "stem": "AM4615_7d27bffc_78623642",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00466"
+ },
+ {
+  "stem": "AM4615_bc5c4a75_827537d9",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00467"
+ },
+ {
+  "stem": "AM4615_d3083e16_eae1076d",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00468"
+ },
+ {
+  "stem": "AM4615_e0c88673_9948d0c8",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00469"
+ },
+ {
+  "stem": "AM4615_eb69fe5a_53a71759",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00470"
+ },
+ {
+  "stem": "AM4615_ec007c1d_e9201f23",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00471"
+ },
+ {
+  "stem": "AM4615_f25a241c_217bae5a",
+  "group": "AM4615",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00472"
+ },
+ {
+  "stem": "AM4618_744ea538_fcc5a4e5",
+  "group": "AM4618",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00473"
+ },
+ {
+  "stem": "AM4618_fb804840_919511a3",
+  "group": "AM4618",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00474"
+ },
+ {
+  "stem": "AM4675_362232b5_db223881",
+  "group": "AM4675",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00475"
+ },
+ {
+  "stem": "AM4675_66194cf6_5b40db62",
+  "group": "AM4675",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00476"
+ },
+ {
+  "stem": "AM4824_79a97047_015f8b39",
+  "group": "AM4824",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00477"
+ },
+ {
+  "stem": "AM4882_8f7c5030_55f51146",
+  "group": "AM4882",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00478"
+ },
+ {
+  "stem": "AM4901_cbe3d44e_ad1256c4",
+  "group": "AM4901",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00479"
+ },
+ {
+  "stem": "AM4929_3c5838d6_cb34ba20",
+  "group": "AM4929",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00480"
+ },
+ {
+  "stem": "AM4932_541b4fc7_50ae905c",
+  "group": "AM4932",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00481"
+ },
+ {
+  "stem": "AM4965_2aa609f2_dd0d7d14",
+  "group": "AM4965",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00482"
+ },
+ {
+  "stem": "AM4965_4e062707_a0253c7c",
+  "group": "AM4965",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00483"
+ },
+ {
+  "stem": "AM4965_5a7cd34d_7f6f3d2e",
+  "group": "AM4965",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00484"
+ },
+ {
+  "stem": "AM4965_e9d4d794_35aea292",
+  "group": "AM4965",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00485"
+ },
+ {
+  "stem": "AM5010_20694b02_f601b5d9",
+  "group": "AM5010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00486"
+ },
+ {
+  "stem": "AM5010_2f67c951_693fc0dc",
+  "group": "AM5010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00487"
+ },
+ {
+  "stem": "AM5010_4ff3c613_f00a5536",
+  "group": "AM5010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00488"
+ },
+ {
+  "stem": "AM5010_766b7f70_192c85ca",
+  "group": "AM5010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00489"
+ },
+ {
+  "stem": "AM5037_b9bbadd5_0a30c7ef",
+  "group": "AM5037",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00490"
+ },
+ {
+  "stem": "AM5074_5a20304f_64102b2d",
+  "group": "AM5074",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00491"
+ },
+ {
+  "stem": "AM5074_9a3919e2_88dcbeec",
+  "group": "AM5074",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00492"
+ },
+ {
+  "stem": "AM5074_ac06c06a_87ffff7c",
+  "group": "AM5074",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00493"
+ },
+ {
+  "stem": "AM5081_49c7e080_b45bcd45",
+  "group": "AM5081",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00494"
+ },
+ {
+  "stem": "AM5081_8ea3d31d_fb8960f8",
+  "group": "AM5081",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00495"
+ },
+ {
+  "stem": "AM5081_bbe6b849_94aee5b2",
+  "group": "AM5081",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00496"
+ },
+ {
+  "stem": "AM5085_16c043af_1531790c",
+  "group": "AM5085",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00497"
+ },
+ {
+  "stem": "AM5085_1fe4a072_effc3da0",
+  "group": "AM5085",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00498"
+ },
+ {
+  "stem": "AM5118_a8b2e4e3_60c1331d",
+  "group": "AM5118",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00499"
+ },
+ {
+  "stem": "AM5181_3730e97c_5f1d890d",
+  "group": "AM5181",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00500"
+ },
+ {
+  "stem": "AM5181_f0aab76c_0494aefb",
+  "group": "AM5181",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00501"
+ },
+ {
+  "stem": "AM5224_699e6f63_54d9f1c5",
+  "group": "AM5224",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00502"
+ },
+ {
+  "stem": "AM5337_4b6a75f4_f353ac17",
+  "group": "AM5337",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00503"
+ },
+ {
+  "stem": "AM5465_01306235_65715ccf",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00504"
+ },
+ {
+  "stem": "AM5465_04d5a859_f6d038d7",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00505"
+ },
+ {
+  "stem": "AM5465_0d0182db_f1e940ca",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00506"
+ },
+ {
+  "stem": "AM5465_20cdb5df_7b858788",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00507"
+ },
+ {
+  "stem": "AM5465_46236f4e_e739669f",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00508"
+ },
+ {
+  "stem": "AM5465_60f85bad_7d8d023d",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00509"
+ },
+ {
+  "stem": "AM5465_7b32590c_4fdbc882",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00510"
+ },
+ {
+  "stem": "AM5465_8a6c0475_cd00cbe5",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00511"
+ },
+ {
+  "stem": "AM5465_8ca83d45_612c492d",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00512"
+ },
+ {
+  "stem": "AM5465_e803e4ad_5fcfe27e",
+  "group": "AM5465",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00513"
+ },
+ {
+  "stem": "AM5470_e9114862_516ccdcc",
+  "group": "AM5470",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00514"
+ },
+ {
+  "stem": "AM5633_f19c169b_d70f46fe",
+  "group": "AM5633",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00515"
+ },
+ {
+  "stem": "AM5656_6eff697a_1bdb9f67",
+  "group": "AM5656",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00516"
+ },
+ {
+  "stem": "AM5656_99117909_0e3a1f2a",
+  "group": "AM5656",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00517"
+ },
+ {
+  "stem": "AM5656_de8f1b23_141ab735",
+  "group": "AM5656",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00518"
+ },
+ {
+  "stem": "AM5762_f6f91bd3_cdf1867c",
+  "group": "AM5762",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00519"
+ },
+ {
+  "stem": "AM5838_0792ad4b_b451a213",
+  "group": "AM5838",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00520"
+ },
+ {
+  "stem": "AM5838_5140a60f_fac8a0f1",
+  "group": "AM5838",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00521"
+ },
+ {
+  "stem": "AM5838_bb4b134e_245e6202",
+  "group": "AM5838",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00522"
+ },
+ {
+  "stem": "AM5891_47b96377_8bed5da2",
+  "group": "AM5891",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00523"
+ },
+ {
+  "stem": "AM5891_afbfa779_b1d70e77",
+  "group": "AM5891",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00524"
+ },
+ {
+  "stem": "AM5930_84190ebc_5f85520f",
+  "group": "AM5930",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00525"
+ },
+ {
+  "stem": "AM5930_983b031a_350ec3fa",
+  "group": "AM5930",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00526"
+ },
+ {
+  "stem": "AM5934_e5f93ac1_ba749246",
+  "group": "AM5934",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00527"
+ },
+ {
+  "stem": "AM5978_0a30d5cb_8ecaab55",
+  "group": "AM5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00528"
+ },
+ {
+  "stem": "AM5978_3fc50d4f_4d58aa3a",
+  "group": "AM5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00529"
+ },
+ {
+  "stem": "AM5978_ea25f098_f24dd59c",
+  "group": "AM5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00530"
+ },
+ {
+  "stem": "AM5978_f07d55e1_a3c8e807",
+  "group": "AM5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00531"
+ },
+ {
+  "stem": "AM5999_2b73aab4_cf4cfcb0",
+  "group": "AM5999",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00532"
+ },
+ {
+  "stem": "AM6010_4f38e518_6303c0e9",
+  "group": "AM6010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00533"
+ },
+ {
+  "stem": "AM6010_e683ed65_3dd190fb",
+  "group": "AM6010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00534"
+ },
+ {
+  "stem": "AM6010_f4af06a1_afe439f4",
+  "group": "AM6010",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00535"
+ },
+ {
+  "stem": "AM6104_b18d0724_b02f9a23",
+  "group": "AM6104",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00536"
+ },
+ {
+  "stem": "AM6104_d4ef36c1_a11a604e",
+  "group": "AM6104",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00537"
+ },
+ {
+  "stem": "AM6104_dd030aa8_1890827f",
+  "group": "AM6104",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00538"
+ },
+ {
+  "stem": "AM6111_36f7f7b9_f3ef4e4c",
+  "group": "AM6111",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00539"
+ },
+ {
+  "stem": "AM6167_5d7a5162_74dd5df3",
+  "group": "AM6167",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00540"
+ },
+ {
+  "stem": "AM6167_e6f99f6d_649663b2",
+  "group": "AM6167",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00541"
+ },
+ {
+  "stem": "AM6217_09d27683_6a115449",
+  "group": "AM6217",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00542"
+ },
+ {
+  "stem": "AM6217_8149badf_0ae8bf0f",
+  "group": "AM6217",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00543"
+ },
+ {
+  "stem": "AM6217_d25ef230_aba31331",
+  "group": "AM6217",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00544"
+ },
+ {
+  "stem": "AM6294_eb5305ab_5f8c28cb",
+  "group": "AM6294",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00545"
+ },
+ {
+  "stem": "AM6306_0b68661a_08a90642",
+  "group": "AM6306",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00546"
+ },
+ {
+  "stem": "AM6306_861d72d5_6bfc6761",
+  "group": "AM6306",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00547"
+ },
+ {
+  "stem": "AM6306_8db9e756_bffb1d06",
+  "group": "AM6306",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00548"
+ },
+ {
+  "stem": "AM6306_a0bf0e42_f38d143e",
+  "group": "AM6306",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00549"
+ },
+ {
+  "stem": "AM6332_71410bca_4118dfd1",
+  "group": "AM6332",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00550"
+ },
+ {
+  "stem": "AM6389_527e8e56_cf861804",
+  "group": "AM6389",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00551"
+ },
+ {
+  "stem": "AM6389_8a488ebe_92516ea4",
+  "group": "AM6389",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00552"
+ },
+ {
+  "stem": "AM6393_29220c97_c0ad3a2c",
+  "group": "AM6393",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00553"
+ },
+ {
+  "stem": "AM6393_5a11a605_d3811517",
+  "group": "AM6393",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00554"
+ },
+ {
+  "stem": "AM6393_c4d8666b_13311a56",
+  "group": "AM6393",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00555"
+ },
+ {
+  "stem": "AM6427_138dc16e_fb19b277",
+  "group": "AM6427",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00556"
+ },
+ {
+  "stem": "AM6427_51579c74_1de376ef",
+  "group": "AM6427",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00557"
+ },
+ {
+  "stem": "AM6427_905fc8d6_d40cf4ed",
+  "group": "AM6427",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00558"
+ },
+ {
+  "stem": "AM6427_95760b2f_fe4094e9",
+  "group": "AM6427",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00559"
+ },
+ {
+  "stem": "AM6427_958b13a1_6be11f0f",
+  "group": "AM6427",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00560"
+ },
+ {
+  "stem": "AM6503_515b050c_94640377",
+  "group": "AM6503",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00561"
+ },
+ {
+  "stem": "AM6506_af837acc_298acf72",
+  "group": "AM6506",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00562"
+ },
+ {
+  "stem": "AM6506_b0e12561_a1fe9f3f",
+  "group": "AM6506",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00563"
+ },
+ {
+  "stem": "AM6506_ee7adf81_6bbbac82",
+  "group": "AM6506",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00564"
+ },
+ {
+  "stem": "AM6513_4cc9d6fc_68fe9b5e",
+  "group": "AM6513",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00565"
+ },
+ {
+  "stem": "AM6513_f5b7c393_f0c2be86",
+  "group": "AM6513",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00566"
+ },
+ {
+  "stem": "AM6620_3d3bf5a5_5d8b39d4",
+  "group": "AM6620",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00567"
+ },
+ {
+  "stem": "AM6620_a286abd9_33777383",
+  "group": "AM6620",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00568"
+ },
+ {
+  "stem": "AM6623_1febdbb7_ccdfbd8b",
+  "group": "AM6623",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00569"
+ },
+ {
+  "stem": "AM6630_4868f84b_12cd315e",
+  "group": "AM6630",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00570"
+ },
+ {
+  "stem": "AM6670_054abbdf_45da7b78",
+  "group": "AM6670",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00571"
+ },
+ {
+  "stem": "AM6672_0011699a_23130765",
+  "group": "AM6672",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00572"
+ },
+ {
+  "stem": "AM6672_59177587_189cd72e",
+  "group": "AM6672",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00573"
+ },
+ {
+  "stem": "AM6672_887d9c46_826b8e21",
+  "group": "AM6672",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00574"
+ },
+ {
+  "stem": "AM6672_f9e03575_26fa02cf",
+  "group": "AM6672",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00575"
+ },
+ {
+  "stem": "AM6694_1564d425_e0812337",
+  "group": "AM6694",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00576"
+ },
+ {
+  "stem": "AM6694_cfb29ef6_4f79aa35",
+  "group": "AM6694",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00577"
+ },
+ {
+  "stem": "AM6805_a41e3210_c41bb797",
+  "group": "AM6805",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00578"
+ },
+ {
+  "stem": "AM6821_15b165e3_55c1328d",
+  "group": "AM6821",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00579"
+ },
+ {
+  "stem": "AM6821_568cf614_c25226a3",
+  "group": "AM6821",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00580"
+ },
+ {
+  "stem": "AM6858_c68451ef_a4d41a50",
+  "group": "AM6858",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00581"
+ },
+ {
+  "stem": "AM6885_21f3c928_71074e6d",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00582"
+ },
+ {
+  "stem": "AM6885_291c1020_2b183dbf",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00583"
+ },
+ {
+  "stem": "AM6885_b1fe23dd_7b3298ae",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00584"
+ },
+ {
+  "stem": "AM6885_dd73e8f3_cd7b0234",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00585"
+ },
+ {
+  "stem": "AM6885_de2f88f2_269d951e",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00586"
+ },
+ {
+  "stem": "AM6885_e352896d_945db1e5",
+  "group": "AM6885",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00587"
+ },
+ {
+  "stem": "AM6929_140d4d3f_fac1879e",
+  "group": "AM6929",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00588"
+ },
+ {
+  "stem": "AM6929_73e600b8_d6f816fb",
+  "group": "AM6929",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00589"
+ },
+ {
+  "stem": "AM6929_e93ca623_65f89109",
+  "group": "AM6929",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00590"
+ },
+ {
+  "stem": "AM6966_a15233c0_358c538b",
+  "group": "AM6966",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00591"
+ },
+ {
+  "stem": "AM7002_90566c99_a0747637",
+  "group": "AM7002",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00592"
+ },
+ {
+  "stem": "AM7002_df523bd7_05f234c9",
+  "group": "AM7002",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00593"
+ },
+ {
+  "stem": "AM7039_449bfa1d_5e7da137",
+  "group": "AM7039",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00594"
+ },
+ {
+  "stem": "AM7039_a0aca371_bc7ee884",
+  "group": "AM7039",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00595"
+ },
+ {
+  "stem": "AM7039_c20f00bd_27cdd1b3",
+  "group": "AM7039",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00596"
+ },
+ {
+  "stem": "AM7059_875ce810_c7b1467c",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00597"
+ },
+ {
+  "stem": "AM7059_8d40a044_f8489515",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00598"
+ },
+ {
+  "stem": "AM7059_90866c6c_e907bbfb",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00599"
+ },
+ {
+  "stem": "AM7059_aa2fae00_6c349f0d",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00600"
+ },
+ {
+  "stem": "AM7059_b73932b6_9df5f9fb",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00601"
+ },
+ {
+  "stem": "AM7059_e11f0251_d8c16b7d",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00602"
+ },
+ {
+  "stem": "AM7059_f8962a6d_63bcebbf",
+  "group": "AM7059",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00603"
+ },
+ {
+  "stem": "AM7120_9b398e7c_c07fe674",
+  "group": "AM7120",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00604"
+ },
+ {
+  "stem": "AM7120_e0c43c20_fabe047e",
+  "group": "AM7120",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00605"
+ },
+ {
+  "stem": "AM7122_1666c202_cfbb5598",
+  "group": "AM7122",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00606"
+ },
+ {
+  "stem": "AM7122_51f44020_fc7c7e93",
+  "group": "AM7122",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00607"
+ },
+ {
+  "stem": "AM7122_9dacf84f_bcbf13da",
+  "group": "AM7122",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00608"
+ },
+ {
+  "stem": "AM7122_f5905b95_a2d69198",
+  "group": "AM7122",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00609"
+ },
+ {
+  "stem": "AM7175_01b69e4c_869b3098",
+  "group": "AM7175",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00610"
+ },
+ {
+  "stem": "AM7175_6d9a586c_7f63ac49",
+  "group": "AM7175",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00611"
+ },
+ {
+  "stem": "AM7282_69a7c608_57601ecf",
+  "group": "AM7282",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00612"
+ },
+ {
+  "stem": "AM7308_00576c8a_14e854fa",
+  "group": "AM7308",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00613"
+ },
+ {
+  "stem": "AM7337_7b70c60c_031bc14f",
+  "group": "AM7337",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00614"
+ },
+ {
+  "stem": "AM7366_08694232_624fa63c",
+  "group": "AM7366",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00615"
+ },
+ {
+  "stem": "AM7366_fed504ba_45b6dd1d",
+  "group": "AM7366",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00616"
+ },
+ {
+  "stem": "AM7398_8db30ecd_e917c9ff",
+  "group": "AM7398",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00617"
+ },
+ {
+  "stem": "AM7398_ebe758b8_55fca17e",
+  "group": "AM7398",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00618"
+ },
+ {
+  "stem": "AM7399_211216be_693000a9",
+  "group": "AM7399",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00619"
+ },
+ {
+  "stem": "AM7416_3660a8f8_29ac3285",
+  "group": "AM7416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00620"
+ },
+ {
+  "stem": "AM7416_4ba13c4a_68da771c",
+  "group": "AM7416",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00621"
+ },
+ {
+  "stem": "AM7442_269a992e_898f23c5",
+  "group": "AM7442",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00622"
+ },
+ {
+  "stem": "AM7442_a1a4745a_48382951",
+  "group": "AM7442",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00623"
+ },
+ {
+  "stem": "AM7476_d2ee8cf0_c69e0ef2",
+  "group": "AM7476",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00624"
+ },
+ {
+  "stem": "AM7497_0e796c97_929ed183",
+  "group": "AM7497",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00625"
+ },
+ {
+  "stem": "AM7497_a67569c0_87ec6bf9",
+  "group": "AM7497",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00626"
+ },
+ {
+  "stem": "AM7532_39b21c57_c80c3713",
+  "group": "AM7532",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00627"
+ },
+ {
+  "stem": "AM7573_6c20751e_831041c2",
+  "group": "AM7573",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00628"
+ },
+ {
+  "stem": "AM7581_05976ee1_1a86e2a7",
+  "group": "AM7581",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00629"
+ },
+ {
+  "stem": "AM7581_47f086ea_8ee2eba0",
+  "group": "AM7581",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00630"
+ },
+ {
+  "stem": "AM7600_845f19de_c2325e24",
+  "group": "AM7600",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00631"
+ },
+ {
+  "stem": "AM7609_1009a950_bccd63d8",
+  "group": "AM7609",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00632"
+ },
+ {
+  "stem": "AM7609_a3ef05e5_2cf1d720",
+  "group": "AM7609",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00633"
+ },
+ {
+  "stem": "AM7609_ae8beb27_b2822e6f",
+  "group": "AM7609",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00634"
+ },
+ {
+  "stem": "AM7637_9b3e4d0a_94544d99",
+  "group": "AM7637",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00635"
+ },
+ {
+  "stem": "AM7647_eb7a1463_152833a8",
+  "group": "AM7647",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00636"
+ },
+ {
+  "stem": "AM7657_570c3b15_9e39f66a",
+  "group": "AM7657",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00637"
+ },
+ {
+  "stem": "AM7657_831ee4de_07612560",
+  "group": "AM7657",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00638"
+ },
+ {
+  "stem": "AM7657_ab0e4d07_f7744215",
+  "group": "AM7657",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00639"
+ },
+ {
+  "stem": "AM7660_a90f152d_a2bed165",
+  "group": "AM7660",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00640"
+ },
+ {
+  "stem": "AM7709_82d7568c_826a92be",
+  "group": "AM7709",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00641"
+ },
+ {
+  "stem": "AM7752_97b70f54_2ad60df0",
+  "group": "AM7752",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00642"
+ },
+ {
+  "stem": "AM7846_f63aba17_5a3c0783",
+  "group": "AM7846",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00643"
+ },
+ {
+  "stem": "AM7864_de90695b_ed911d0b",
+  "group": "AM7864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00644"
+ },
+ {
+  "stem": "AM7916_dae9cd2c_070e47b9",
+  "group": "AM7916",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00645"
+ },
+ {
+  "stem": "AM7939_47ba5dd9_bca4d5b6",
+  "group": "AM7939",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00646"
+ },
+ {
+  "stem": "AM7990_036da841_d5f5a209",
+  "group": "AM7990",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00647"
+ },
+ {
+  "stem": "AM8078_681d326c_170e90aa",
+  "group": "AM8078",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00648"
+ },
+ {
+  "stem": "AM8078_cb0a6c7f_5e0b0222",
+  "group": "AM8078",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00649"
+ },
+ {
+  "stem": "AM8091_13320333_1b5752bb",
+  "group": "AM8091",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00650"
+ },
+ {
+  "stem": "AM8091_4923e682_6d1b5d63",
+  "group": "AM8091",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00651"
+ },
+ {
+  "stem": "AM8141_5507fbe1_1470172b",
+  "group": "AM8141",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00652"
+ },
+ {
+  "stem": "AM8276_1d1603bc_8bd38d05",
+  "group": "AM8276",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00653"
+ },
+ {
+  "stem": "AM8323_26dfa60d_0bc1cff6",
+  "group": "AM8323",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00654"
+ },
+ {
+  "stem": "AM8323_82282c45_ad70541a",
+  "group": "AM8323",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00655"
+ },
+ {
+  "stem": "AM8323_93e8c9cf_2bb8ad38",
+  "group": "AM8323",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00656"
+ },
+ {
+  "stem": "AM8323_9fa3d2d0_43a77539",
+  "group": "AM8323",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00657"
+ },
+ {
+  "stem": "AM8343_696eef84_e2e5467b",
+  "group": "AM8343",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00658"
+ },
+ {
+  "stem": "AM8343_d942c628_358176e8",
+  "group": "AM8343",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00659"
+ },
+ {
+  "stem": "AM8343_e45bc89d_4dd394b2",
+  "group": "AM8343",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00660"
+ },
+ {
+  "stem": "AM8343_f3ea1b4e_ada8df74",
+  "group": "AM8343",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00661"
+ },
+ {
+  "stem": "AM8349_8c8fe942_5cdf34dc",
+  "group": "AM8349",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00662"
+ },
+ {
+  "stem": "AM8351_2bc7490f_ae9d830d",
+  "group": "AM8351",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00663"
+ },
+ {
+  "stem": "AM8354_6368137e_0a7a1f34",
+  "group": "AM8354",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00664"
+ },
+ {
+  "stem": "AM8354_ae19c7bf_44e22fb6",
+  "group": "AM8354",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00665"
+ },
+ {
+  "stem": "AM8354_b711e196_4e347ba0",
+  "group": "AM8354",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00666"
+ },
+ {
+  "stem": "AM8354_cf4eace8_ad53da3e",
+  "group": "AM8354",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00667"
+ },
+ {
+  "stem": "AM8354_e7f240a9_1ec65bd4",
+  "group": "AM8354",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00668"
+ },
+ {
+  "stem": "AM8418_4b0d5ab0_dd7afba7",
+  "group": "AM8418",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00669"
+ },
+ {
+  "stem": "AM8523_2015339c_ffe1b331",
+  "group": "AM8523",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00670"
+ },
+ {
+  "stem": "AM8523_f57071b9_e38b0b3e",
+  "group": "AM8523",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00671"
+ },
+ {
+  "stem": "AM8651_1157e76b_e0283768",
+  "group": "AM8651",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00672"
+ },
+ {
+  "stem": "AM8651_4dac32eb_efcf9fad",
+  "group": "AM8651",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00673"
+ },
+ {
+  "stem": "AM8651_a3e820c3_76d780e5",
+  "group": "AM8651",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00674"
+ },
+ {
+  "stem": "AM8651_ca7a4df0_d30737ac",
+  "group": "AM8651",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00675"
+ },
+ {
+  "stem": "AM8790_475f10f0_4f8c12e1",
+  "group": "AM8790",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00676"
+ },
+ {
+  "stem": "AM8790_4d8da924_46613f51",
+  "group": "AM8790",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00677"
+ },
+ {
+  "stem": "AM8790_df97b3d9_ad8cf70b",
+  "group": "AM8790",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00678"
+ },
+ {
+  "stem": "AM8853_5e57aace_66959ca7",
+  "group": "AM8853",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00679"
+ },
+ {
+  "stem": "AM8853_aaff8ce0_f4d64b03",
+  "group": "AM8853",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00680"
+ },
+ {
+  "stem": "AM8853_f77bc616_c919b341",
+  "group": "AM8853",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00681"
+ },
+ {
+  "stem": "AM9003_5df5a242_8bac5d92",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00682"
+ },
+ {
+  "stem": "AM9003_7a7ba41f_bc045712",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00683"
+ },
+ {
+  "stem": "AM9003_823de5d2_7d8172f5",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00684"
+ },
+ {
+  "stem": "AM9003_890891eb_e7f5566a",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00685"
+ },
+ {
+  "stem": "AM9003_cb3a56ca_5e82afab",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00686"
+ },
+ {
+  "stem": "AM9003_dce7bf27_8aaf7409",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00687"
+ },
+ {
+  "stem": "AM9003_e8b1b209_79099542",
+  "group": "AM9003",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00688"
+ },
+ {
+  "stem": "AM9017_3ac5be21_cc49e241",
+  "group": "AM9017",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00689"
+ },
+ {
+  "stem": "AM9076_19ef0375_9b77224c",
+  "group": "AM9076",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00690"
+ },
+ {
+  "stem": "AM9076_1f45824f_3adc2330",
+  "group": "AM9076",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00691"
+ },
+ {
+  "stem": "AM9076_38162e62_b41f1050",
+  "group": "AM9076",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00692"
+ },
+ {
+  "stem": "AM9177_143ef72b_b023752f",
+  "group": "AM9177",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00693"
+ },
+ {
+  "stem": "AM9177_237b52ec_b3f03354",
+  "group": "AM9177",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00694"
+ },
+ {
+  "stem": "AM9177_59f83bc7_284a9b0f",
+  "group": "AM9177",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00695"
+ },
+ {
+  "stem": "AM9177_e6edcc20_d52c656e",
+  "group": "AM9177",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00696"
+ },
+ {
+  "stem": "AM9179_3e90e592_b237b6e5",
+  "group": "AM9179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00697"
+ },
+ {
+  "stem": "AM9179_4dd6d0c5_f7043b9a",
+  "group": "AM9179",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00698"
+ },
+ {
+  "stem": "AM9188_03c3f2f0_10ee6a24",
+  "group": "AM9188",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00699"
+ },
+ {
+  "stem": "AM9188_634e957c_0d7a43f6",
+  "group": "AM9188",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00700"
+ },
+ {
+  "stem": "AM9188_9c95b1c2_f5ba0685",
+  "group": "AM9188",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00701"
+ },
+ {
+  "stem": "AM9282_f3175ec2_c55a716b",
+  "group": "AM9282",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00702"
+ },
+ {
+  "stem": "AM9335_62dffc35_2ea77b27",
+  "group": "AM9335",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00703"
+ },
+ {
+  "stem": "AM9335_b91f98e4_43f6b9a4",
+  "group": "AM9335",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00704"
+ },
+ {
+  "stem": "AM9433_1342a5d7_b1b92030",
+  "group": "AM9433",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00705"
+ },
+ {
+  "stem": "AM9445_005fbe20_8bc814da",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00706"
+ },
+ {
+  "stem": "AM9445_099d5923_e56da770",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00707"
+ },
+ {
+  "stem": "AM9445_1fe431bc_ed5da879",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00708"
+ },
+ {
+  "stem": "AM9445_30e16f5d_7108c5f6",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00709"
+ },
+ {
+  "stem": "AM9445_58b0aa55_59d307fa",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00710"
+ },
+ {
+  "stem": "AM9445_da34e591_b27f6750",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00711"
+ },
+ {
+  "stem": "AM9445_dd5c6bf9_912c8d4b",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00712"
+ },
+ {
+  "stem": "AM9445_fccbb02c_b5cf8306",
+  "group": "AM9445",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00713"
+ },
+ {
+  "stem": "AM9497_4d4ea0d3_4b57abea",
+  "group": "AM9497",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00714"
+ },
+ {
+  "stem": "AM9502_3ed29acf_f4ab7564",
+  "group": "AM9502",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00715"
+ },
+ {
+  "stem": "AM9535_4c286f49_fc4b10ef",
+  "group": "AM9535",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00716"
+ },
+ {
+  "stem": "AM9535_e5a9d2ee_23c12ed0",
+  "group": "AM9535",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00717"
+ },
+ {
+  "stem": "AM9535_e94947ec_c48ec09a",
+  "group": "AM9535",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00718"
+ },
+ {
+  "stem": "AM9535_ff71f75f_2d352825",
+  "group": "AM9535",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00719"
+ },
+ {
+  "stem": "AM9555_2c89d91c_957b7853",
+  "group": "AM9555",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00720"
+ },
+ {
+  "stem": "AM9562_423a81eb_6c4016f7",
+  "group": "AM9562",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00721"
+ },
+ {
+  "stem": "AM9569_2d0168b1_d46a8493",
+  "group": "AM9569",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00722"
+ },
+ {
+  "stem": "AM9569_c826540d_92095f51",
+  "group": "AM9569",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00723"
+ },
+ {
+  "stem": "AM9569_d071d77a_8bfddf0e",
+  "group": "AM9569",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00724"
+ },
+ {
+  "stem": "AM9579_4885ebd8_6bb8919c",
+  "group": "AM9579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00725"
+ },
+ {
+  "stem": "AM9584_f0060738_045d03e7",
+  "group": "AM9584",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00726"
+ },
+ {
+  "stem": "AM9621_8558fae3_3fd5af3e",
+  "group": "AM9621",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00727"
+ },
+ {
+  "stem": "AM9724_912c6587_9a29c5c3",
+  "group": "AM9724",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00728"
+ },
+ {
+  "stem": "AM9724_bfd7187a_07ea2f1c",
+  "group": "AM9724",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00729"
+ },
+ {
+  "stem": "AM9728_5b3d3712_d1b19c71",
+  "group": "AM9728",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00730"
+ },
+ {
+  "stem": "AM9728_bf6d2a2b_ab7dbe84",
+  "group": "AM9728",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00731"
+ },
+ {
+  "stem": "AM9734_beec58a7_c64e93f2",
+  "group": "AM9734",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00732"
+ },
+ {
+  "stem": "AM9933_015f2a66_1fb408b4",
+  "group": "AM9933",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00733"
+ },
+ {
+  "stem": "AM9933_6d6f2f0b_bf3ba900",
+  "group": "AM9933",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00734"
+ },
+ {
+  "stem": "AM9933_949ca039_9e65d67a",
+  "group": "AM9933",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00735"
+ },
+ {
+  "stem": "AM9933_dbaba63c_37b4a1cc",
+  "group": "AM9933",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00736"
+ },
+ {
+  "stem": "AM9946_61e548d5_e5a13513",
+  "group": "AM9946",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00737"
+ },
+ {
+  "stem": "AM9999_107060ff_117f0249",
+  "group": "AM9999",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00738"
+ },
+ {
+  "stem": "AM9999_db9806f0_10b6b443",
+  "group": "AM9999",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00739"
+ },
+ {
+  "stem": "BE0541_79ed75ce_5a9fbd11",
+  "group": "BE0541",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00740"
+ },
+ {
+  "stem": "BE0541_9b6c9939_6b38c103",
+  "group": "BE0541",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00741"
+ },
+ {
+  "stem": "BE0541_c7853063_1e470f38",
+  "group": "BE0541",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00742"
+ },
+ {
+  "stem": "BE1861_64a2288a_108157ec",
+  "group": "BE1861",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00743"
+ },
+ {
+  "stem": "BE6065_9cbcc474_d3dba452",
+  "group": "BE6065",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00744"
+ },
+ {
+  "stem": "BE6837_27bea722_318ab12e",
+  "group": "BE6837",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00745"
+ },
+ {
+  "stem": "BE6837_91ac584e_b031cdb5",
+  "group": "BE6837",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00746"
+ },
+ {
+  "stem": "BE6837_b9590ee3_221b1ce0",
+  "group": "BE6837",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00747"
+ },
+ {
+  "stem": "BE6837_ce2d8f5f_648ba8a5",
+  "group": "BE6837",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00748"
+ },
+ {
+  "stem": "BE7256_48848819_a3730083",
+  "group": "BE7256",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00749"
+ },
+ {
+  "stem": "BE7256_5442ae83_e1ce2299",
+  "group": "BE7256",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00750"
+ },
+ {
+  "stem": "BE7256_bb4bfc5e_7e25d663",
+  "group": "BE7256",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00751"
+ },
+ {
+  "stem": "BE7256_e8955a13_1eb56f12",
+  "group": "BE7256",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00752"
+ },
+ {
+  "stem": "ML0056_416bdd63_3d4e6792",
+  "group": "ML0056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00753"
+ },
+ {
+  "stem": "ML0056_6782d232_f96f8a35",
+  "group": "ML0056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00754"
+ },
+ {
+  "stem": "ML0056_e9ed52d9_ef7d0692",
+  "group": "ML0056",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00755"
+ },
+ {
+  "stem": "ML0060_25a030e6_ce71133e",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00756"
+ },
+ {
+  "stem": "ML0060_798a07d3_459758cc",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00757"
+ },
+ {
+  "stem": "ML0060_9f6a634d_c3826d5f",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00758"
+ },
+ {
+  "stem": "ML0060_ad1bdba3_75260b8d",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00759"
+ },
+ {
+  "stem": "ML0060_d739b9bb_2810cc8d",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00760"
+ },
+ {
+  "stem": "ML0060_e5d41817_96ced60c",
+  "group": "ML0060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00761"
+ },
+ {
+  "stem": "ML0127_30a1b56a_d6d1fc9d",
+  "group": "ML0127",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00762"
+ },
+ {
+  "stem": "ML0239_9c05372d_17c1b2b1",
+  "group": "ML0239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00763"
+ },
+ {
+  "stem": "ML0423_1194fc59_e4cddb9c",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00764"
+ },
+ {
+  "stem": "ML0423_293d36e2_f162b9b7",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00765"
+ },
+ {
+  "stem": "ML0423_342cab6b_a86263c7",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00766"
+ },
+ {
+  "stem": "ML0423_381ee2ad_6926e4e2",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00767"
+ },
+ {
+  "stem": "ML0423_3ae2d22b_1e37d644",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00768"
+ },
+ {
+  "stem": "ML0423_6f45981a_287c7dac",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00769"
+ },
+ {
+  "stem": "ML0423_918aacc5_fe7c7d11",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00770"
+ },
+ {
+  "stem": "ML0423_a24e1b92_cca6b40f",
+  "group": "ML0423",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00771"
+ },
+ {
+  "stem": "ML0449_61f128a0_364a977f",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00772"
+ },
+ {
+  "stem": "ML0449_980127f2_78b010fc",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00773"
+ },
+ {
+  "stem": "ML0449_a6f1b83d_37251647",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00774"
+ },
+ {
+  "stem": "ML0449_c392f003_d1373269",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00775"
+ },
+ {
+  "stem": "ML0449_ed2cfc62_d01fd453",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00776"
+ },
+ {
+  "stem": "ML0449_edbcbdb8_ae7138a5",
+  "group": "ML0449",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00777"
+ },
+ {
+  "stem": "ML0655_0f543576_ae6a4c96",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00778"
+ },
+ {
+  "stem": "ML0655_13ed3c90_b33c3b0c",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00779"
+ },
+ {
+  "stem": "ML0655_284b22d1_20b172b7",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00780"
+ },
+ {
+  "stem": "ML0655_6c09d5ed_21065bd9",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00781"
+ },
+ {
+  "stem": "ML0655_a29c74dc_dab10db0",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00782"
+ },
+ {
+  "stem": "ML0655_bb7f6e34_d0a2227b",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00783"
+ },
+ {
+  "stem": "ML0655_bd9c8b13_36b066c8",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00784"
+ },
+ {
+  "stem": "ML0655_d19c7c5c_ff398716",
+  "group": "ML0655",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00785"
+ },
+ {
+  "stem": "ML0677_c508d72b_980cb1e6",
+  "group": "ML0677",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00786"
+ },
+ {
+  "stem": "ML0677_ee66500a_682c681a",
+  "group": "ML0677",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00787"
+ },
+ {
+  "stem": "ML0686_89d7613b_a63efc86",
+  "group": "ML0686",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00788"
+ },
+ {
+  "stem": "ML0717_6a9a0b71_a30a5267",
+  "group": "ML0717",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00789"
+ },
+ {
+  "stem": "ML0907_362cc2b5_96b8d9d7",
+  "group": "ML0907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00790"
+ },
+ {
+  "stem": "ML0907_514f8186_06364846",
+  "group": "ML0907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00791"
+ },
+ {
+  "stem": "ML0907_fa4b89f9_29aae696",
+  "group": "ML0907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00792"
+ },
+ {
+  "stem": "ML1067_3af90f58_e55f1296",
+  "group": "ML1067",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00793"
+ },
+ {
+  "stem": "ML1067_a4f9d5da_edc58952",
+  "group": "ML1067",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00794"
+ },
+ {
+  "stem": "ML1320_2aac3efb_afe35753",
+  "group": "ML1320",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00795"
+ },
+ {
+  "stem": "ML1457_01ffc8df_302a4af5",
+  "group": "ML1457",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00796"
+ },
+ {
+  "stem": "ML1457_369f5927_2d351ef3",
+  "group": "ML1457",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00797"
+ },
+ {
+  "stem": "ML1457_507cf65f_a784df8b",
+  "group": "ML1457",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00798"
+ },
+ {
+  "stem": "ML1457_67f5dbaa_8f0be14d",
+  "group": "ML1457",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00799"
+ },
+ {
+  "stem": "ML1522_946b8228_3a1a8840",
+  "group": "ML1522",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00800"
+ },
+ {
+  "stem": "ML1546_52e506ae_8cdda6fd",
+  "group": "ML1546",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00801"
+ },
+ {
+  "stem": "ML1546_6495dc3d_4c4941e0",
+  "group": "ML1546",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00802"
+ },
+ {
+  "stem": "ML1578_b0cc90d9_d55d09f2",
+  "group": "ML1578",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00803"
+ },
+ {
+  "stem": "ML1578_eb941d97_5d29bca6",
+  "group": "ML1578",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00804"
+ },
+ {
+  "stem": "ML1643_4ff57b9a_24dca920",
+  "group": "ML1643",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00805"
+ },
+ {
+  "stem": "ML1643_92f6c946_c4edd006",
+  "group": "ML1643",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00806"
+ },
+ {
+  "stem": "ML1645_c6c694e5_f98d730d",
+  "group": "ML1645",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00807"
+ },
+ {
+  "stem": "ML1700_5a6dc8f0_c4123ed7",
+  "group": "ML1700",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00808"
+ },
+ {
+  "stem": "ML1700_6c2aaf58_4ce4f707",
+  "group": "ML1700",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00809"
+ },
+ {
+  "stem": "ML1746_c546a79e_8c8b9d37",
+  "group": "ML1746",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00810"
+ },
+ {
+  "stem": "ML2002_9bd7034a_cc32864a",
+  "group": "ML2002",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00811"
+ },
+ {
+  "stem": "ML2200_09446d3a_740aeef0",
+  "group": "ML2200",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00812"
+ },
+ {
+  "stem": "ML2290_d11447ec_c638ba19",
+  "group": "ML2290",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00813"
+ },
+ {
+  "stem": "ML2421_b7039b21_e0d87d61",
+  "group": "ML2421",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00814"
+ },
+ {
+  "stem": "ML2421_dea2b279_cb4f636d",
+  "group": "ML2421",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00815"
+ },
+ {
+  "stem": "ML2426_212554fc_1a0ffdd0",
+  "group": "ML2426",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00816"
+ },
+ {
+  "stem": "ML2426_f7d481d4_5ed2d6e9",
+  "group": "ML2426",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00817"
+ },
+ {
+  "stem": "ML2426_fc3cb0a6_7a1a0627",
+  "group": "ML2426",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00818"
+ },
+ {
+  "stem": "ML2485_54071bdf_1292cf19",
+  "group": "ML2485",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00819"
+ },
+ {
+  "stem": "ML2485_9e831418_0257fa19",
+  "group": "ML2485",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00820"
+ },
+ {
+  "stem": "ML2638_23aefbb7_413b9de7",
+  "group": "ML2638",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00821"
+ },
+ {
+  "stem": "ML2638_3c96f8ac_3d990e8b",
+  "group": "ML2638",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00822"
+ },
+ {
+  "stem": "ML2638_57ee66f0_9aaed9e3",
+  "group": "ML2638",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00823"
+ },
+ {
+  "stem": "ML2638_6f43fff0_893ff0b5",
+  "group": "ML2638",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00824"
+ },
+ {
+  "stem": "ML2638_eb8fef38_02767a6f",
+  "group": "ML2638",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00825"
+ },
+ {
+  "stem": "ML2679_dbce7e5f_9eae55b5",
+  "group": "ML2679",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00826"
+ },
+ {
+  "stem": "ML2702_4308ec22_24e9e9ce",
+  "group": "ML2702",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00827"
+ },
+ {
+  "stem": "ML2702_af38bc75_5317e399",
+  "group": "ML2702",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00828"
+ },
+ {
+  "stem": "ML3018_0176e814_c80b1df0",
+  "group": "ML3018",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00829"
+ },
+ {
+  "stem": "ML3018_e393c287_419b3053",
+  "group": "ML3018",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00830"
+ },
+ {
+  "stem": "ML3098_1d3e5b0b_2ae877d2",
+  "group": "ML3098",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00831"
+ },
+ {
+  "stem": "ML3098_462cee27_bd79cf52",
+  "group": "ML3098",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00832"
+ },
+ {
+  "stem": "ML3113_8f005a62_65c4ae8d",
+  "group": "ML3113",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00833"
+ },
+ {
+  "stem": "ML3124_7c513bc1_1dd56b1f",
+  "group": "ML3124",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00834"
+ },
+ {
+  "stem": "ML3124_994f4db7_615083d7",
+  "group": "ML3124",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00835"
+ },
+ {
+  "stem": "ML3129_6c5a323f_72167e58",
+  "group": "ML3129",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00836"
+ },
+ {
+  "stem": "ML3129_8747038c_9148ccba",
+  "group": "ML3129",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00837"
+ },
+ {
+  "stem": "ML3129_cb8d1e86_84e5608c",
+  "group": "ML3129",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00838"
+ },
+ {
+  "stem": "ML3129_d68a30c7_8dbbbadd",
+  "group": "ML3129",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00839"
+ },
+ {
+  "stem": "ML3152_2c260cd9_70227fe0",
+  "group": "ML3152",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00840"
+ },
+ {
+  "stem": "ML3152_4a623c52_fe167873",
+  "group": "ML3152",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00841"
+ },
+ {
+  "stem": "ML3165_55705620_a678563e",
+  "group": "ML3165",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00842"
+ },
+ {
+  "stem": "ML3252_4413ba03_bb25bb5c",
+  "group": "ML3252",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00843"
+ },
+ {
+  "stem": "ML3478_104b8346_6642cfdb",
+  "group": "ML3478",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00844"
+ },
+ {
+  "stem": "ML3486_82af6768_fe60312f",
+  "group": "ML3486",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00845"
+ },
+ {
+  "stem": "ML3508_3f05b2d5_172604a6",
+  "group": "ML3508",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00846"
+ },
+ {
+  "stem": "ML3558_09e51e56_a2a958c4",
+  "group": "ML3558",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00847"
+ },
+ {
+  "stem": "ML3558_0ea50607_57ba4743",
+  "group": "ML3558",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00848"
+ },
+ {
+  "stem": "ML3564_0ea2b656_9f4d6146",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00849"
+ },
+ {
+  "stem": "ML3564_54b6c57c_65d8e446",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00850"
+ },
+ {
+  "stem": "ML3564_6a8ec629_966bfdcf",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00851"
+ },
+ {
+  "stem": "ML3564_a98f826e_d6904186",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00852"
+ },
+ {
+  "stem": "ML3564_eef7424f_a815de11",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00853"
+ },
+ {
+  "stem": "ML3564_f85695c5_faa93da9",
+  "group": "ML3564",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00854"
+ },
+ {
+  "stem": "ML3746_a2851119_938f5131",
+  "group": "ML3746",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00855"
+ },
+ {
+  "stem": "ML3746_dccf7353_9ea75d68",
+  "group": "ML3746",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00856"
+ },
+ {
+  "stem": "ML3786_0303ce92_a3dba0c9",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00857"
+ },
+ {
+  "stem": "ML3786_274f1198_39c365d4",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00858"
+ },
+ {
+  "stem": "ML3786_3c1bb2fc_aa4bc96f",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00859"
+ },
+ {
+  "stem": "ML3786_52234ced_add6908b",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00860"
+ },
+ {
+  "stem": "ML3786_84473a06_3d1d2bb9",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00861"
+ },
+ {
+  "stem": "ML3786_b589e81d_d7e5c7cb",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00862"
+ },
+ {
+  "stem": "ML3786_c6476823_973b70d0",
+  "group": "ML3786",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00863"
+ },
+ {
+  "stem": "ML3801_abd3cdb2_d5c0a2fb",
+  "group": "ML3801",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00864"
+ },
+ {
+  "stem": "ML3801_ad2644f4_5057c88e",
+  "group": "ML3801",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00865"
+ },
+ {
+  "stem": "ML3801_dc79b82d_9c665165",
+  "group": "ML3801",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00866"
+ },
+ {
+  "stem": "ML3838_525ff756_463f3184",
+  "group": "ML3838",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00867"
+ },
+ {
+  "stem": "ML3866_5dabe49c_acb4021f",
+  "group": "ML3866",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00868"
+ },
+ {
+  "stem": "ML3866_64a9baf1_2a2a03c4",
+  "group": "ML3866",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00869"
+ },
+ {
+  "stem": "ML3866_f8ccd349_089aabc9",
+  "group": "ML3866",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00870"
+ },
+ {
+  "stem": "ML4046_08292f21_e0b956c6",
+  "group": "ML4046",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00871"
+ },
+ {
+  "stem": "ML4046_211a49fc_ea733fff",
+  "group": "ML4046",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00872"
+ },
+ {
+  "stem": "ML4046_a2081251_650978ed",
+  "group": "ML4046",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00873"
+ },
+ {
+  "stem": "ML4245_768f8f13_3396a521",
+  "group": "ML4245",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00874"
+ },
+ {
+  "stem": "ML4271_79b48777_42408d74",
+  "group": "ML4271",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00875"
+ },
+ {
+  "stem": "ML4508_733bc2d6_6466f834",
+  "group": "ML4508",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00876"
+ },
+ {
+  "stem": "ML4672_2cd676d9_188567e4",
+  "group": "ML4672",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00877"
+ },
+ {
+  "stem": "ML4799_27a76d67_dfdb67d1",
+  "group": "ML4799",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00878"
+ },
+ {
+  "stem": "ML4799_8bb3b912_3551166e",
+  "group": "ML4799",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00879"
+ },
+ {
+  "stem": "ML4851_a8ca0c2c_c9618d94",
+  "group": "ML4851",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00880"
+ },
+ {
+  "stem": "ML4864_6f40bfe4_73ca4284",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00881"
+ },
+ {
+  "stem": "ML4864_7b984eda_5ef2356e",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00882"
+ },
+ {
+  "stem": "ML4864_a14c6319_d7c3572b",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00883"
+ },
+ {
+  "stem": "ML4864_c2987687_a149bed5",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00884"
+ },
+ {
+  "stem": "ML4864_d6647a7b_a7a3de82",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00885"
+ },
+ {
+  "stem": "ML4864_fbc92aaa_95953fc5",
+  "group": "ML4864",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00886"
+ },
+ {
+  "stem": "ML4904_c0de698e_f6eb3a59",
+  "group": "ML4904",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00887"
+ },
+ {
+  "stem": "ML4904_ffd73576_ccd4cd60",
+  "group": "ML4904",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00888"
+ },
+ {
+  "stem": "ML4909_08247a63_104928f1",
+  "group": "ML4909",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00889"
+ },
+ {
+  "stem": "ML4909_14438f88_f96bafb8",
+  "group": "ML4909",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00890"
+ },
+ {
+  "stem": "ML4909_7e02dd06_d8d0dfd0",
+  "group": "ML4909",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00891"
+ },
+ {
+  "stem": "ML4909_f23fb3b7_6499885d",
+  "group": "ML4909",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00892"
+ },
+ {
+  "stem": "ML5013_428c4227_b63a745b",
+  "group": "ML5013",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00893"
+ },
+ {
+  "stem": "ML5013_47075061_698490b9",
+  "group": "ML5013",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00894"
+ },
+ {
+  "stem": "ML5013_4fae6960_5177fa9a",
+  "group": "ML5013",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00895"
+ },
+ {
+  "stem": "ML5013_7ef4118d_b46b5b92",
+  "group": "ML5013",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00896"
+ },
+ {
+  "stem": "ML5013_88225d4e_90320cbd",
+  "group": "ML5013",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00897"
+ },
+ {
+  "stem": "ML5041_5cb6ff3c_cd17c7c7",
+  "group": "ML5041",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00898"
+ },
+ {
+  "stem": "ML5041_fbb1e728_dba5b419",
+  "group": "ML5041",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00899"
+ },
+ {
+  "stem": "ML5090_d0dad9cc_cc4106ad",
+  "group": "ML5090",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00900"
+ },
+ {
+  "stem": "ML5131_945f6e1c_9368af93",
+  "group": "ML5131",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00901"
+ },
+ {
+  "stem": "ML5131_a2097e86_f21e9924",
+  "group": "ML5131",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00902"
+ },
+ {
+  "stem": "ML5233_90d558c0_691cdee7",
+  "group": "ML5233",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00903"
+ },
+ {
+  "stem": "ML5294_15663b1b_b5e27727",
+  "group": "ML5294",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00904"
+ },
+ {
+  "stem": "ML5294_f5a8d999_df227354",
+  "group": "ML5294",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00905"
+ },
+ {
+  "stem": "ML5294_f7c83f4a_a4c3b055",
+  "group": "ML5294",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00906"
+ },
+ {
+  "stem": "ML5309_a891e4a7_cb4ba9cb",
+  "group": "ML5309",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00907"
+ },
+ {
+  "stem": "ML5558_a2f56e7b_e1faa0c4",
+  "group": "ML5558",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00908"
+ },
+ {
+  "stem": "ML5558_b6c56ced_024b3e30",
+  "group": "ML5558",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00909"
+ },
+ {
+  "stem": "ML5645_185d6560_f02ee718",
+  "group": "ML5645",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00910"
+ },
+ {
+  "stem": "ML5645_e4aa5248_9629f572",
+  "group": "ML5645",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00911"
+ },
+ {
+  "stem": "ML5688_f9f087cd_d7395420",
+  "group": "ML5688",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00912"
+ },
+ {
+  "stem": "ML5727_0d73313d_2eee26cb",
+  "group": "ML5727",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00913"
+ },
+ {
+  "stem": "ML5727_b16de1ee_a3b628a5",
+  "group": "ML5727",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00914"
+ },
+ {
+  "stem": "ML5727_fcbe2005_7bfdcc59",
+  "group": "ML5727",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00915"
+ },
+ {
+  "stem": "ML5907_76d1a853_6acfc006",
+  "group": "ML5907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00916"
+ },
+ {
+  "stem": "ML5907_a838597f_5a49e5ac",
+  "group": "ML5907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00917"
+ },
+ {
+  "stem": "ML5907_e70cc18e_2a929889",
+  "group": "ML5907",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00918"
+ },
+ {
+  "stem": "ML5919_2271b4a6_53b8c6da",
+  "group": "ML5919",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00919"
+ },
+ {
+  "stem": "ML5919_48876ab2_498de2c7",
+  "group": "ML5919",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00920"
+ },
+ {
+  "stem": "ML5978_26a0b5eb_bd611942",
+  "group": "ML5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00921"
+ },
+ {
+  "stem": "ML5978_5b191c47_06c5cbe4",
+  "group": "ML5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00922"
+ },
+ {
+  "stem": "ML5978_a190879f_c4f67fd1",
+  "group": "ML5978",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00923"
+ },
+ {
+  "stem": "ML6142_4b8fdba4_97b20a03",
+  "group": "ML6142",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00924"
+ },
+ {
+  "stem": "ML6142_cf61e698_be1597b9",
+  "group": "ML6142",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00925"
+ },
+ {
+  "stem": "ML6259_3b454296_e9afe2a6",
+  "group": "ML6259",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00926"
+ },
+ {
+  "stem": "ML6259_83dd8289_1bce5ace",
+  "group": "ML6259",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00927"
+ },
+ {
+  "stem": "ML6259_cbba56c4_7cf86565",
+  "group": "ML6259",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00928"
+ },
+ {
+  "stem": "ML6303_0f7f4d61_c381a4ce",
+  "group": "ML6303",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00929"
+ },
+ {
+  "stem": "ML6303_ff7da6af_64400a09",
+  "group": "ML6303",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00930"
+ },
+ {
+  "stem": "ML6480_82a5408b_c9c36f47",
+  "group": "ML6480",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00931"
+ },
+ {
+  "stem": "ML6539_1ce922d4_7ac707bb",
+  "group": "ML6539",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00932"
+ },
+ {
+  "stem": "ML6577_a4c93cf8_6e491057",
+  "group": "ML6577",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00933"
+ },
+ {
+  "stem": "ML6577_c727d5c5_c118bb09",
+  "group": "ML6577",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00934"
+ },
+ {
+  "stem": "ML6642_0c88ad92_45571d12",
+  "group": "ML6642",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00935"
+ },
+ {
+  "stem": "ML6642_728c5031_b8cc61b2",
+  "group": "ML6642",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00936"
+ },
+ {
+  "stem": "ML6730_5f1f80d3_7fd59d58",
+  "group": "ML6730",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00937"
+ },
+ {
+  "stem": "ML6761_23108efa_b50fb9fa",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00938"
+ },
+ {
+  "stem": "ML6761_2a4f04c8_ac3ab5e6",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00939"
+ },
+ {
+  "stem": "ML6761_4efff18d_62f206cf",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00940"
+ },
+ {
+  "stem": "ML6761_51f48f18_c558a40d",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00941"
+ },
+ {
+  "stem": "ML6761_7c55679c_f0c99338",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00942"
+ },
+ {
+  "stem": "ML6761_8b47982b_1a593d9e",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00943"
+ },
+ {
+  "stem": "ML6761_a29e7f38_3603b188",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00944"
+ },
+ {
+  "stem": "ML6761_b7a70983_5009b91d",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00945"
+ },
+ {
+  "stem": "ML6761_bfc44be4_e24ec4a5",
+  "group": "ML6761",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00946"
+ },
+ {
+  "stem": "ML6880_7d51d35c_f362d2d8",
+  "group": "ML6880",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00947"
+ },
+ {
+  "stem": "ML7006_056152d6_7913166c",
+  "group": "ML7006",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00948"
+ },
+ {
+  "stem": "ML7006_58a8266d_cf6fe1a2",
+  "group": "ML7006",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00949"
+ },
+ {
+  "stem": "ML7060_4068066e_d6eda0ae",
+  "group": "ML7060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00950"
+ },
+ {
+  "stem": "ML7060_adfce5db_5699bde0",
+  "group": "ML7060",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00951"
+ },
+ {
+  "stem": "ML7105_e0736317_186da6cd",
+  "group": "ML7105",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00952"
+ },
+ {
+  "stem": "ML7127_334c4f47_86119b57",
+  "group": "ML7127",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00953"
+ },
+ {
+  "stem": "ML7239_31e0c8a0_715c62b8",
+  "group": "ML7239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00954"
+ },
+ {
+  "stem": "ML7239_63298f1e_5751546d",
+  "group": "ML7239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00955"
+ },
+ {
+  "stem": "ML7239_67cd8575_fc182a84",
+  "group": "ML7239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00956"
+ },
+ {
+  "stem": "ML7239_6e81539b_411fb501",
+  "group": "ML7239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00957"
+ },
+ {
+  "stem": "ML7239_db873c17_57e33977",
+  "group": "ML7239",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00958"
+ },
+ {
+  "stem": "ML7286_70e828f8_11dfa039",
+  "group": "ML7286",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00959"
+ },
+ {
+  "stem": "ML7286_a8ab5d00_e54793b7",
+  "group": "ML7286",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00960"
+ },
+ {
+  "stem": "ML7286_c4820e55_b152d9dd",
+  "group": "ML7286",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00961"
+ },
+ {
+  "stem": "ML7286_e32b12e3_0fe4ba73",
+  "group": "ML7286",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00962"
+ },
+ {
+  "stem": "ML7286_e3504f19_f947764c",
+  "group": "ML7286",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00963"
+ },
+ {
+  "stem": "ML7483_d5950501_e136aabf",
+  "group": "ML7483",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00964"
+ },
+ {
+  "stem": "ML7776_252cd5f5_7cc146f5",
+  "group": "ML7776",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00965"
+ },
+ {
+  "stem": "ML7828_5cb8a20a_acdca2e6",
+  "group": "ML7828",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00966"
+ },
+ {
+  "stem": "ML7989_6bef0a34_918a6d10",
+  "group": "ML7989",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00967"
+ },
+ {
+  "stem": "ML8093_4ada9277_a62eeb70",
+  "group": "ML8093",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00968"
+ },
+ {
+  "stem": "ML8381_1df6be61_31298c3f",
+  "group": "ML8381",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00969"
+ },
+ {
+  "stem": "ML8381_5f094035_bfad0422",
+  "group": "ML8381",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00970"
+ },
+ {
+  "stem": "ML8381_a3b09bb8_e398e1de",
+  "group": "ML8381",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00971"
+ },
+ {
+  "stem": "ML8484_1c0f021b_437d54d8",
+  "group": "ML8484",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00972"
+ },
+ {
+  "stem": "ML8484_74c75b61_5e2577fd",
+  "group": "ML8484",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00973"
+ },
+ {
+  "stem": "ML8484_a66085a1_b9fa55c2",
+  "group": "ML8484",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00974"
+ },
+ {
+  "stem": "ML8538_97a21e6e_52893e2e",
+  "group": "ML8538",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00975"
+ },
+ {
+  "stem": "ML8579_5ca5c0d7_e8acf662",
+  "group": "ML8579",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00976"
+ },
+ {
+  "stem": "ML8702_acdcf5cc_d4e2cafc",
+  "group": "ML8702",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00977"
+ },
+ {
+  "stem": "ML8716_7cbeba3a_e0186625",
+  "group": "ML8716",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00978"
+ },
+ {
+  "stem": "ML8775_244576f5_5d701f21",
+  "group": "ML8775",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00979"
+ },
+ {
+  "stem": "ML8800_67914ba0_f94545a7",
+  "group": "ML8800",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00980"
+ },
+ {
+  "stem": "ML8846_5fd157a1_6acdc033",
+  "group": "ML8846",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00981"
+ },
+ {
+  "stem": "ML8846_68138365_47c4830d",
+  "group": "ML8846",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00982"
+ },
+ {
+  "stem": "ML8846_c53d867a_5469b36b",
+  "group": "ML8846",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00983"
+ },
+ {
+  "stem": "ML8850_18e4be87_f36bfa9c",
+  "group": "ML8850",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00984"
+ },
+ {
+  "stem": "ML8852_2a9a4dc9_b3e530d3",
+  "group": "ML8852",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00985"
+ },
+ {
+  "stem": "ML8879_cc60003f_c7e8afcb",
+  "group": "ML8879",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00986"
+ },
+ {
+  "stem": "ML9119_17f5e27a_a9cb1328",
+  "group": "ML9119",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00987"
+ },
+ {
+  "stem": "ML9119_9c19439f_347bb722",
+  "group": "ML9119",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00988"
+ },
+ {
+  "stem": "ML9119_9cc1ccba_aa70a0b9",
+  "group": "ML9119",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00989"
+ },
+ {
+  "stem": "ML9119_d06d6fc7_7a753a1e",
+  "group": "ML9119",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00990"
+ },
+ {
+  "stem": "ML9348_224ccade_aeab3489",
+  "group": "ML9348",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00991"
+ },
+ {
+  "stem": "ML9348_f2ff7d26_e0685c57",
+  "group": "ML9348",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00992"
+ },
+ {
+  "stem": "ML9415_37ed944b_7024e09f",
+  "group": "ML9415",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00993"
+ },
+ {
+  "stem": "ML9426_ec7575ea_ae122fb8",
+  "group": "ML9426",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00994"
+ },
+ {
+  "stem": "ML9499_54bee76c_602cc446",
+  "group": "ML9499",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00995"
+ },
+ {
+  "stem": "ML9499_b9e6383d_7a04ba55",
+  "group": "ML9499",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00996"
+ },
+ {
+  "stem": "ML9536_4558d1de_6164f71b",
+  "group": "ML9536",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00997"
+ },
+ {
+  "stem": "ML9536_a9b963a8_921f5e98",
+  "group": "ML9536",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00998"
+ },
+ {
+  "stem": "ML9752_1d248348_947392f3",
+  "group": "ML9752",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-00999"
+ },
+ {
+  "stem": "ML9752_1e750398_10a69243",
+  "group": "ML9752",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01000"
+ },
+ {
+  "stem": "ML9752_a499e7ff_4d1543fa",
+  "group": "ML9752",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01001"
+ },
+ {
+  "stem": "ML9752_f7a1cc86_5a105619",
+  "group": "ML9752",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01002"
+ },
+ {
+  "stem": "ML9946_3b1dbcdf_b075c820",
+  "group": "ML9946",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01003"
+ },
+ {
+  "stem": "ML9946_cb9ed71d_6408ad5b",
+  "group": "ML9946",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01004"
+ },
+ {
+  "stem": "ML9977_8d8b4475_a2bdef46",
+  "group": "ML9977",
+  "status": "UNVERIFIED_NEGATIVE_CANDIDATE",
+  "classes": {},
+  "source_image_path": "SRC-01005"
+ }
+]
