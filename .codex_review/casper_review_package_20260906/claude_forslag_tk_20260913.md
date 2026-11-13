@@ -6,8 +6,8 @@ Ingen rad i `priority_tk_batch.csv` er endret; `operator_decision`-feltene er
 fortsatt tomme og skal fylles ut av Casper.
 
 Ingen video er brukt. Retning og tilkobling i rørets lengderetning kan ikke
-avgjøres fra ett stillbilde, så alle forslag som peker mot TK er merket for
-videosjekk før avgjørelse.
+avgjøres fra ett stillbilde, så alle `USER_REVIEW`-forslag må sjekkes i video
+før avgjørelse.
 
 Forslagskategorier:
 - `USER_REVIEW` — plausibel tilkobling, men trenger video eller ny vurdering
@@ -62,3 +62,8 @@ for gruppen, men ingen ramme er koblet. Jeg har ikke kontrollert videoen for
 - Gruppen AM0336 er allerede kjent for å gi flere feil funn i tidligere
   vurderinger. Det er grunnen til at #3 foreslås utelukket fremfor å
   vurderes på nytt.
+- Nye bokser i `vurdering_claude_tk_20260913.csv` står i kolonnen
+  `claude_ny_bbox_cx_cy_w_h` som normaliserte `cx;cy;w;h` separert med
+  semikolon (ikke komma, for å unngå CSV-konflikt). Fem rader har boks:
+  #5, #8, #9, #10 og #15. Boksene er anslått visuelt og kontrollert med
+  `bbox_check_20260913/`.
