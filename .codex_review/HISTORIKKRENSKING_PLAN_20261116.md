@@ -6,8 +6,13 @@ utført. Dette dokumentet er ikke juridisk rådgivning.
 ## Situasjon
 
 - Anonym tilgang til `https://github.com/caspoer/Rorinspektor` ga HTTP 200 den
-  16.11.2026. Repoet er offentlig tilgjengelig.
-- Fem filer er sporet i HEAD og dermed pushet til `origin`:
+  16.11.2026. GitHub API oppgir `"visibility": "public"`.
+- Default branch er `claude/dazzling-faraday-NQNew`. Den inneholder
+  `data/rorrapport_video/dataset_manifest.csv` og
+  `data/rorrapport_video/rorrapport_video_sft.json` direkte i treet, ifølge
+  GitHubs tree-API.
+- I tillegg er fem filer sporet i `agents/mcp-server-configurations` og dermed
+  pushet til `origin`:
   - `data/rorrapport_video/dataset_manifest.csv`
   - `data/rorrapport_video/rorrapport_video_sft.json`
   - `data/rorrapport_video/rorrapport_video_sft.orig.json`
