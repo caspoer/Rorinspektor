@@ -62,6 +62,9 @@ zapit_bilder/
 /data/rorrapport_video/pilot_40_rapporttekst.csv
 /data/rorrapport_video/vurderingsliste_rorrapport_video.csv
 
+# Generated from rorrapport_video_sft.json; contains absolute OneDrive paths.
+/training/pin_rorrapport_video_list.txt
+
 # Generic pretrained base model — auto-downloaded by ultralytics if missing
 /yolov8n.pt
 
