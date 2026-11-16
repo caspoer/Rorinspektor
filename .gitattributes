@@ -1,0 +1,3 @@
+# Normalize line endings in the repository. Working trees may still use CRLF
+# on Windows; Git compares and stores the normalized LF form.
+* text=auto
