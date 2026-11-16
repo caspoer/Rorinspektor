@@ -1,12 +1,16 @@
 # Plan for historikkrensking — 2026-11-16
 
-Status: **UTKAST**. Ingen historikkrewrite, force-push eller ekstern endring er
-utført. Dette dokumentet er ikke juridisk rådgivning.
+Status: **UTKAST**. Repoet er gjort privat 16.11.2026 (anonym tilgang gir nå
+HTTP 404). Ingen historikkrewrite eller force-push er utført. Dette dokumentet
+er ikke juridisk rådgivning.
 
 ## Situasjon
 
 - Anonym tilgang til `https://github.com/caspoer/Rorinspektor` ga HTTP 200 den
-  16.11.2026. GitHub API oppgir `"visibility": "public"`.
+  16.11.2026. GitHub API oppgav da `"visibility": "public"`.
+- Senere samme dag ga anonym tilgang HTTP 404. Repoet er dermed ikke lenger
+  offentlig tilgjengelig. Dette stopper videre eksponering, men fjerner ikke
+  allerede kopierte data eller innholdet i historikken.
 - Default branch er `claude/dazzling-faraday-NQNew`. Den inneholder
   `data/rorrapport_video/dataset_manifest.csv` og
   `data/rorrapport_video/rorrapport_video_sft.json` direkte i treet, ifølge
@@ -40,7 +44,7 @@ utført. Dette dokumentet er ikke juridisk rådgivning.
 ## Forutsetninger før en rewrite
 
 1. Repoet gjøres privat: GitHub → Settings → Danger Zone → Change visibility.
-   Dette må gjøres av Casper.
+   **Utført 16.11.2026, verifisert med HTTP 404 for anonym tilgang.**
 2. Alle som har en klone avtaler tidspunkt. Ingen aktive endringer under rewrite.
 3. Ta en full speilbackup utenfor repoet først.
 4. Beslutt om alle brancher og tags skal renses, eller bare berørte brancher.
@@ -104,7 +108,7 @@ Merknader:
 
 ## Beslutninger
 
-1. Skal repoet gjøres privat nå? **Anbefalt: ja, umiddelbart.**
+1. Repoet er gjort privat. **Utført.**
 2. Skal hele historikken renses, eller bare berørte brancher? **Anbefalt: hele
    repoet, dersom det skal renses.**
 3. Når kan rewrite gjøres, og hvem må koordineres? **Anbefalt: eget tidsvindu
