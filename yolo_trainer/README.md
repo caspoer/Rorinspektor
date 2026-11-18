@@ -59,8 +59,11 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
    python -m yolo_trainer.cli extract --root "D:\videoer\zapit" --stride-seconds 2
    ```
 
-   Uklare frames blir `exclude_blur`, like naboframes blir `duplicate`.
-   Et utrukket frame er en kandidat, aldri et negativt eksempel.
+   Ved store eller delvise batcher kan samme kommando kjøres med `--resume`:
+   da hoppes videoer som allerede har status `ok`/`partial` i
+   `workspace/videos.jsonl` over. Uklare frames blir `exclude_blur`, like
+   naboframes blir `duplicate`. Et utrukket frame er en kandidat, aldri et
+   negativt eksempel.
 
 2. Lag prosjekt og merk i YOLO Trainer:
 

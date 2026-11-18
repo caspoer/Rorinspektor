@@ -21,7 +21,7 @@ from typing import Any
 from yolo_trainer.dataset import build_dataset, load_dataset
 from yolo_trainer.project import create_project, list_projects
 from yolo_trainer.training import get_run, list_runs, start_training, stop_run
-from yolo_trainer.video_ingest import iter_videos, scan
+from yolo_trainer.video_ingest import iter_videos, load_video_results, scan
 
 
 def _print(payload: Any) -> None:
@@ -49,6 +49,11 @@ def _build_parser() -> argparse.ArgumentParser:
     extract_parser.add_argument("--blur-threshold", type=float, default=40.0)
     extract_parser.add_argument("--jpeg-quality", type=int, default=95)
     extract_parser.add_argument("--seed", type=int, default=42)
+    extract_parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Hopp over videoer som allerede har status ok/partial i videos.jsonl",
+    )
 
     project_parser = sub.add_parser("project", help="Lag YOLO Trainer-prosjekt")
     project_parser.add_argument("--name", required=True)
@@ -119,6 +124,16 @@ def main(argv: list[str] | None = None) -> int:
             if not paths:
                 print(f"FEIL: fant ingen videofiler under {root}", file=sys.stderr)
                 return 1
+        if args.resume:
+            done = {
+                result.get("video")
+                for result in load_video_results()
+                if result.get("status") in {"ok", "partial"}
+            }
+            paths = [path for path in paths if str(path) not in done]
+            if not paths:
+                print("Ingen nye videoer å trekke ut (alle er allerede behandlet).")
+                return 0
         _print(
             extract(
                 paths,
