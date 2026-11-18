@@ -203,6 +203,25 @@ def evaluate_gate(
     }
 
 
+def _find_cross_group_duplicates(
+    selected: list[dict[str, Any]],
+) -> list[tuple[str, list[str]]]:
+    """Finn identiske bildefiler som opptrer i flere videogrupper.
+
+    Samme fysiske opptak lastet opp to ganger skal ikke havne på hver sin side
+    av splitten; det ville gitt lekkasje mellom train/val/test.
+    """
+    groups_by_digest: dict[str, set[str]] = {}
+    for item in selected:
+        digest = sha256_file(item["image"])
+        groups_by_digest.setdefault(digest, set()).add(item["video_id"])
+    return [
+        (digest, sorted(groups))
+        for digest, groups in groups_by_digest.items()
+        if len(groups) > 1
+    ]
+
+
 def _collect_exclusions(video_ids: set[str]) -> dict[str, int]:
     excluded_blur = 0
     duplicates = 0
@@ -295,6 +314,18 @@ def build_dataset(
         raise TrainerError(
             409,
             "Ingen merkede bilder i prosjektet. Merk minst én boks eller bekreft et negativt bilde.",
+        )
+
+    duplicates = _find_cross_group_duplicates(selected)
+    if duplicates:
+        summary = "; ".join(
+            f"{digest[:12]} i {', '.join(groups)}" for digest, groups in duplicates[:3]
+        )
+        raise TrainerError(
+            409,
+            "Identiske bilder finnes i flere videogrupper, så splitten ville lekke: "
+            + summary
+            + ". Fjern dupliserte videoer eller merk dem som ekskludert før bygging.",
         )
 
     assignment = _split_groups(

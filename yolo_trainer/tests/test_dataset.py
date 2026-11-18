@@ -162,6 +162,20 @@ class BuildDatasetTests(WorkspaceTestCase):
             build_dataset("proj", dataset_id="ds-bad-label", seed=42)
         self.assertIn("forventet 5 felt", raised.exception.detail)
 
+    def test_identical_images_across_videos_are_rejected(self) -> None:
+        self.make_project()
+        rows = project_manifest("proj")
+        first = rows[0]
+        other = next(row for row in rows if row["video_id"] != first["video_id"])
+        source = project_dir("proj") / "images" / first["image"]
+        target = project_dir("proj") / "images" / other["image"]
+        target.write_bytes(source.read_bytes())
+
+        with self.assertRaises(TrainerError) as raised:
+            build_dataset("proj", dataset_id="ds-duplicate", seed=42)
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("lekke", raised.exception.detail)
+
     def test_fewer_than_three_videos_is_rejected(self) -> None:
         self.make_project(videos=2)
         with self.assertRaises(TrainerError) as raised:
