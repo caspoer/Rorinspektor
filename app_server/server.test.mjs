@@ -1,3 +1,4 @@
+
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
 import { createAppServer } from './server.mjs'
+import { createFirstAdmin } from './create-admin.mjs'
 import { openDatabase } from './db.mjs'
 import { buildReportSnapshot, REPORT_REVIEW_CHECKLIST, REPORT_REVIEW_CHECKLIST_VERSION } from '../src/lib/reportSnapshot.js'
 
@@ -141,11 +143,16 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
   assert.equal(result.response.status, 200)
   assert.equal(result.payload.requiresBootstrap, true)
 
-  result = await readResponse(await api('/api/auth/bootstrap', {
+   const adminEmail = 'admin@example.no'
+  const adminPassword = 'SikkerTest123!'
+  const createdAdmin = await createFirstAdmin({ dbPath: join(root, 'test.sqlite'), email: adminEmail, fullName: 'Testadministrator', password: adminPassword })
+  assert.equal(createdAdmin.role, 'admin')
+
+  result = await readResponse(await api('/api/auth/login', {
     method: 'POST',
-    body: { email: 'admin@example.no', fullName: 'Testadministrator', password: 'SikkerTest123!' },
+    body: { email: adminEmail, password: adminPassword },
   }))
-  assert.equal(result.response.status, 201)
+   assert.equal(result.response.status, 200)
   assert.equal(result.payload.user.role, 'admin')
   const adminUserId = result.payload.user.id
   assert.match(cookie, /^ri_session=/)
@@ -1268,4 +1275,40 @@ test('intern API bevarer autorisasjon, rapportgodkjenning og modellsporbarhet', 
 
   result = await readResponse(await api('/api/auth/me'))
   assert.equal(result.response.status, 401)
+})
+
+test('bootstrap-ruten er fjernet, og create-admin nekter når brukere finnes', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'rorinspektor-bootstrap-'))
+  const dbPath = join(root, 'test.sqlite')
+  const app = createAppServer({
+    dbPath,
+    storageDir: join(root, 'uploads'),
+    operationalModelDir: join(root, 'operational-model'),
+    allowedOrigins: [ORIGIN],
+  })
+  try {
+    await new Promise((resolve, reject) => {
+      app.server.once('error', reject)
+      app.server.listen(0, '127.0.0.1', resolve)
+    })
+    const baseUrl = 'http://127.0.0.1:' + app.server.address().port
+    const response = await fetch(baseUrl + '/api/auth/bootstrap', {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'x@example.no', fullName: 'X', password: 'SikkerTest123!' }),
+    })
+    assert.equal(response.status, 404)
+    await createFirstAdmin({ dbPath, email: 'a@example.no', fullName: 'A', password: 'SikkerTest123!' })
+    await assert.rejects(
+      createFirstAdmin({ dbPath, email: 'b@example.no', fullName: 'B', password: 'SikkerTest123!' }),
+      /allerede brukere/,
+    )
+    await assert.rejects(
+      createFirstAdmin({ dbPath: join(root, 'ny.sqlite'), email: 'c@example.no', fullName: 'C', password: 'kort' }),
+      /minst 12 tegn/,
+    )
+  } finally {
+    await app.close()
+    await rm(root, { recursive: true, force: true })
+  }
 })

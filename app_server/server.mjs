@@ -947,24 +947,6 @@ export function createAppServer({
         return sendJson(res, 200, { status: 'ok', service: 'rorinspektor-app-api', requiresBootstrap: users === 0 }, headers)
       }
 
-      if (req.method === 'POST' && pathname === '/api/auth/bootstrap') {
-        assertMutationOrigin(req)
-        if (db.prepare('SELECT COUNT(*) AS count FROM users').get().count > 0) throw new HttpError(409, 'Systemet er allerede initialisert.')
-        const body = await readJson(req)
-        const email = normalizeEmail(body.email)
-        if (!email.includes('@')) throw new HttpError(400, 'Ugyldig e-postadresse.')
-        const fullName = requireText(body.fullName, 'Navn', 160)
-        const password = passwordRecord(body.password)
-        const id = randomUUID()
-        const timestamp = nowIso()
-        db.prepare(`INSERT INTO users (id, email, full_name, role, password_salt, password_hash, created_at, updated_at)
-                    VALUES (?, ?, ?, 'admin', ?, ?, ?, ?)`)
-          .run(id, email, fullName, password.salt, password.hash, timestamp, timestamp)
-        const token = createSession(id)
-        const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id)
-        return sendJson(res, 201, { user: publicUser(user) }, { ...headers, 'set-cookie': sessionCookie(token, { secure: secureCookies, maxAgeSeconds: Math.floor(sessionTtlMs / 1000) }) })
-      }
-
       if (req.method === 'POST' && pathname === '/api/auth/login') {
         assertMutationOrigin(req)
         const body = await readJson(req)
