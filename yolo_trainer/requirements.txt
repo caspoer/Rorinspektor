@@ -1,0 +1,11 @@
+# Kjøres fra repo-roten:
+#   python -m pip install -r yolo_trainer/requirements.txt
+#
+# PyTorch installeres separat med riktig CUDA-wheel (RTX 5070 / Blackwell):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+ultralytics>=8.3
+opencv-python>=4.10
+numpy>=1.26
