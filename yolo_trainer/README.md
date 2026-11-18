@@ -129,6 +129,11 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
 
 - `torch.cuda.is_available()` er `False`: installer cu128-hjulet på nytt i
   `yolo_trainer\.venv`, og sjekk at NVIDIA-driveren er oppdatert.
+- Videoene åpnes ikke (`cv2.VideoCapture` returnerer `False`, ffmpeg sier
+  `Invalid argument`): filen er en OneDrive-placeholder som bare finnes i
+  skyen (`RECALL_ON_DATA_ACCESS`). Start OneDrive, velg «Alltid behold på
+  denne enheten», eller kopier videoene til en lokal disk før uttrekk.
+  Serveren registrerer slike filmer som `unreadable` og fortsetter med neste.
 - `Datasettet er endret etter frysing`: en fil i `val`/`test` er endret.
   Bygg et nytt datasett med ny ID; ikke rediger låste filer.
 - `Fryseporten er ikke bestått`: se `failures` i `gate_report.json` eller
