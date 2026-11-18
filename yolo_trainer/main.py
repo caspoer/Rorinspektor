@@ -32,7 +32,7 @@ from yolo_trainer.config import (
     workspace,
 )
 from yolo_trainer.dataset import build_dataset, load_dataset
-from yolo_trainer.project import create_project, list_projects
+from yolo_trainer.project import add_frames_to_project, create_project, list_projects
 from yolo_trainer.schemas import (
     BuildRequest,
     ExtractRequest,
@@ -184,6 +184,11 @@ def post_project(request: ProjectRequest) -> dict[str, Any]:
         video_ids=request.video_ids,
         taxonomy_version=request.taxonomy_version,
     )
+
+
+@app.post("/projects/{name}/extend", dependencies=[Depends(require_token)])
+def extend_project(name: str) -> dict[str, Any]:
+    return add_frames_to_project(name)
 
 
 @app.get("/datasets")

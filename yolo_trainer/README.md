@@ -72,7 +72,15 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
    ```
 
    Prosjektet ligger i `yolo_trainer/workspace/projects/zapit-batch-1` med
-   `images/`, `labels/` og `annotations/confirmed_negatives.txt`.
+   `images/`, `labels/` og `annotations/confirmed_negatives.txt`. Nye
+   kandidatframes kan legges til samme prosjekt uten å røre merkede bilder:
+
+   ```powershell
+   python -m yolo_trainer.cli project --name zapit-batch-1 --add
+   ```
+
+   Tillegget er idempotent: bare frames som ikke allerede finnes i
+   `manifest.csv` lenkes inn.
 
 3. Merkereglene:
 

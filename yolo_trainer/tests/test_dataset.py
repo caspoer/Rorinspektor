@@ -8,7 +8,13 @@ from pathlib import Path
 import yolo_trainer.config as config
 from yolo_trainer.config import TrainerError
 from yolo_trainer.dataset import build_dataset, load_dataset, verify_fingerprint, verify_locked_files
-from yolo_trainer.project import confirmed_negatives, create_project, project_dir, project_manifest
+from yolo_trainer.project import (
+    add_frames_to_project,
+    confirmed_negatives,
+    create_project,
+    project_dir,
+    project_manifest,
+)
 from yolo_trainer.training import start_training
 from yolo_trainer.video_ingest import frames_root
 
@@ -78,6 +84,56 @@ class WorkspaceTestCase(unittest.TestCase):
                 )
             elif index < class_boxes * 4 + negatives:
                 (labels / f"{stem}.txt").write_text("", encoding="utf-8", newline="\n")
+
+
+class ProjectExtensionTests(WorkspaceTestCase):
+    def _add_frames(self, video_id: str, count: int = 1) -> None:
+        folder = frames_root() / video_id
+        folder.mkdir(parents=True)
+        entries = []
+        for index in range(count):
+            path = folder / f"frame_{index:09d}.jpg"
+            path.write_bytes(f"jpeg-{video_id}-{index}".encode("utf-8"))
+            entries.append(
+                {
+                    "name": path.name,
+                    "relative": f"frames/{video_id}/{path.name}",
+                    "video": f"C:/fake/{video_id}.mp4",
+                    "video_id": video_id,
+                    "source_frame": index * 50,
+                    "timestamp_s": index * 2.0,
+                    "status": "candidate",
+                    "blur": 120.0,
+                    "dhash": f"{index:016x}",
+                    "sha256": config.sha256_file(path),
+                    "file": str(path),
+                }
+            )
+        (folder / "manifest.jsonl").write_text(
+            "".join(json.dumps(entry, sort_keys=True) + "\n" for entry in entries),
+            encoding="utf-8",
+        )
+
+    def test_extension_adds_new_frames_once(self) -> None:
+        self.make_project(videos=1, class_boxes=2, negatives=2)
+        before = len(project_manifest("proj"))
+        self._add_frames("vid-extra", count=2)
+
+        first = add_frames_to_project("proj")
+        self.assertEqual(first["added"], 2)
+        self.assertEqual(first["images"], before + 2)
+        self.assertEqual(len(project_manifest("proj")), before + 2)
+
+        again = add_frames_to_project("proj")
+        self.assertEqual(again["added"], 0)
+        self.assertEqual(again["images"], before + 2)
+        self.assertEqual(len(project_manifest("proj")), before + 2)
+
+    def test_extension_requires_existing_project(self) -> None:
+        self.populate(videos=1)
+        with self.assertRaises(TrainerError) as caught:
+            add_frames_to_project("finnes-ikke")
+        self.assertEqual(caught.exception.status_code, 404)
 
 
 class BuildDatasetTests(WorkspaceTestCase):

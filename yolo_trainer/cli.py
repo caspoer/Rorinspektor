@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from yolo_trainer.dataset import build_dataset, load_dataset
-from yolo_trainer.project import create_project, list_projects
+from yolo_trainer.project import add_frames_to_project, create_project, list_projects
 from yolo_trainer.training import get_run, list_runs, start_training, stop_run
 from yolo_trainer.video_ingest import iter_videos, load_video_results, scan
 
@@ -59,6 +59,11 @@ def _build_parser() -> argparse.ArgumentParser:
     project_parser.add_argument("--name", required=True)
     project_parser.add_argument("--video-id", action="append", default=None)
     project_parser.add_argument("--taxonomy", default=None)
+    project_parser.add_argument(
+        "--add",
+        action="store_true",
+        help="Legg nye kandidatframes til et eksisterende prosjekt i stedet for å lage nytt",
+    )
 
     build_parser = sub.add_parser("build", help="Bygg frosset YOLO-datasett")
     build_parser.add_argument("--project", required=True)
@@ -152,7 +157,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "project":
-        _print(create_project(args.name, video_ids=args.video_id, taxonomy_version=args.taxonomy))
+        if args.add:
+            _print(
+                add_frames_to_project(
+                    args.name, video_ids=args.video_id, taxonomy_version=args.taxonomy
+                )
+            )
+        else:
+            _print(
+                create_project(
+                    args.name, video_ids=args.video_id, taxonomy_version=args.taxonomy
+                )
+            )
         return 0
 
     if args.command == "build":

@@ -202,6 +202,119 @@ def create_project(
     }
 
 
+def _candidate_entries(video_ids: list[str] | None) -> list[dict[str, Any]]:
+    entries = [
+        entry
+        for entry in all_frame_entries()
+        if entry.get("status") == CANDIDATE and entry.get("file")
+    ]
+    if video_ids:
+        allowed = set(video_ids)
+        entries = [entry for entry in entries if entry.get("video_id") in allowed]
+    return entries
+
+
+def _link_or_copy(source: Path, destination: Path) -> bool:
+    try:
+        os.link(source, destination)
+        return True
+    except OSError:
+        shutil.copy2(source, destination)
+        return False
+
+
+def _write_manifest(manifest_path: Path, rows: list[dict[str, Any]]) -> None:
+    with manifest_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=["image", "stem", "video_id", "video", "source_frame", "timestamp_s"],
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def add_frames_to_project(
+    name: str,
+    video_ids: list[str] | None = None,
+    taxonomy_version: str | None = None,
+) -> dict[str, Any]:
+    """Legg nye kandidatframes til et eksisterende prosjekt (idempotent)."""
+    target = project_dir(name)
+    info_path = target / PROJECT_FILE
+    if not info_path.is_file():
+        raise TrainerError(404, f"Fant ikke prosjektet: {name}")
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    if taxonomy_version and taxonomy_version != info.get("taxonomyVersion"):
+        raise TrainerError(
+            409,
+            f"Prosjektet bruker taksonomien {info.get('taxonomyVersion')}, ikke {taxonomy_version}.",
+        )
+
+    for folder in FOLDERS:
+        (target / folder).mkdir(parents=True, exist_ok=True)
+
+    manifest_path = target / MANIFEST_NAME
+    rows = project_manifest(name) if manifest_path.is_file() else []
+    known = {row["stem"] for row in rows}
+    entries = _candidate_entries(video_ids)
+    added = linked = copied = 0
+    for entry in entries:
+        source = Path(entry["file"])
+        stem = _stem(entry["video_id"], entry["name"])
+        if stem in known:
+            continue
+        if not source.is_file():
+            raise TrainerError(409, f"Kandidatfilen mangler på disk: {source}")
+        destination = target / "images" / f"{stem}{source.suffix.lower()}"
+        if destination.exists():
+            raise TrainerError(409, f"Duplikat filnavn i prosjektet: {destination.name}")
+        if _link_or_copy(source, destination):
+            linked += 1
+        else:
+            copied += 1
+        rows.append(
+            {
+                "image": destination.name,
+                "stem": stem,
+                "video_id": entry["video_id"],
+                "video": entry["video"],
+                "source_frame": entry["source_frame"],
+                "timestamp_s": entry["timestamp_s"],
+            }
+        )
+        known.add(stem)
+        added += 1
+
+    _write_manifest(manifest_path, rows)
+    negatives = target / "annotations" / CONFIRMED_NEGATIVES_FILE
+    if not negatives.is_file():
+        negatives.write_text(
+            "# Ett bildestem per linje = bekreftet negativt bilde (ingen funn).\n"
+            "# Bilder uten label-fil og uten oppføring her er umerkede og holdes utenfor datasettet.\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    info.update(
+        {
+            "updatedAt": now_iso(),
+            "images": len(rows),
+            "hardLinks": linked,
+            "copied": copied,
+        }
+    )
+    atomic_write_json(info_path, info)
+    return {
+        "name": name,
+        "path": str(target),
+        "taxonomyVersion": info.get("taxonomyVersion"),
+        "classes": info.get("classes", []),
+        "added": added,
+        "images": len(rows),
+        "hardLinks": linked,
+        "copied": copied,
+    }
+
+
 def project_manifest(name: str) -> list[dict[str, str]]:
     manifest = project_dir(name) / MANIFEST_NAME
     if not manifest.is_file():
