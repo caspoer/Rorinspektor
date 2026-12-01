@@ -86,6 +86,15 @@ nuclear_cleanup.ps1
 # Lokalt arbeidsdatasett-skratsj (regenererbart)
 /tmp/
 
+# Lokale vurderingsbilder, beslutninger og videoreferanser
+/.codex_review/video_review_app_*
+/.codex_review/video_review_batch_*/
+/.codex_review/video_review_pilot_*/
+/.codex_review/lca_priority_*/
+/.codex_review/re_priority_*/
+/.codex_review/freeze_candidate_*/
+/server/training_runs/
+
 # Ad-hoc TK/RE-probe: omgår frysegaten og bruker invertert klasserekkefølge
 # (0:RE, 1:TK) mot taksonomiens 0:stikkledning, 1:retningsendring.
 # Ikke en sanksjonert treningsvei — holdes utenfor repoet.
@@ -98,3 +107,6 @@ ds-bundle/
 .design-sync/learnings/
 .design-sync/node_modules
 esp32_camera_controller/**/secrets.h
+
+# Lokal Codex CLI-miljøkonfig (autogenerert, ikke repo-innhold)
+/.codex/

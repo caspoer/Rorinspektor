@@ -12,6 +12,8 @@ from candidate_evaluation import (
     evaluate_candidate_run,
     evaluate_at_threshold,
     select_validation_threshold,
+    normalise_box,
+    predict_records,
 )
 
 
@@ -74,6 +76,18 @@ class FakeModel:
 
 
 class CandidateEvaluationTests(unittest.TestCase):
+    def test_edge_rounding_is_clamped_but_real_overflow_fails(self):
+        cx, _, width, _ = normalise_box((0.9000002, 0.5, 0.2, 0.2))
+        self.assertAlmostEqual(cx, 0.9000001)
+        self.assertAlmostEqual(width, 0.1999998)
+        with self.assertRaisesRegex(CandidateEvaluationError, "utenfor"):
+            normalise_box((0.901, 0.5, 0.2, 0.2))
+
+    def test_zero_area_model_prediction_is_ignored(self):
+        model = FakeModel({"frame.jpg": [prediction(0, 0.8, (0.5, 0.0, 0.2, 0.0))]})
+        records = [{"image_id": "frame.jpg", "image_path": "frame.jpg", "group": "G-1", "ground_truth": []}]
+        self.assertEqual(predict_records(model, records, CLASS_MAP), {"frame.jpg": []})
+
     def test_iou_and_class_aware_matching(self):
         self.assertAlmostEqual(box_iou((0.5, 0.5, 0.2, 0.2), (0.5, 0.5, 0.2, 0.2)), 1.0)
         records = [record("a", "AM1", [(0, (0.5, 0.5, 0.2, 0.2))])]
@@ -102,6 +116,21 @@ class CandidateEvaluationTests(unittest.TestCase):
         self.assertEqual(test_predictions["some-test-image"][0]["confidence"], 0.999)
         self.assertEqual(first, second)
         self.assertEqual(first.threshold, 0.2)
+
+    def test_incremental_threshold_selection_matches_full_evaluation(self):
+        records = [record("a", "G-A", [(0, (0.5, 0.5, 0.2, 0.2))]),
+                   record("b", "G-B", [(1, (0.5, 0.5, 0.2, 0.2))])]
+        predictions = {"a": [prediction(0, 0.9), prediction(1, 0.4), prediction(0, 0.2)],
+                       "b": [prediction(1, 0.3), prediction(0, 0.1)]}
+        thresholds = {1.0, 0.9, 0.4, 0.3, 0.2, 0.1}
+        expected = max((evaluate_at_threshold(records, predictions, threshold, CLASS_MAP)
+                        for threshold in thresholds),
+                       key=lambda result: (result["macro_f1"], result["macro_recall"],
+                                           result["macro_precision"], result["threshold"]))
+        actual = select_validation_threshold(records, predictions, CLASS_MAP)
+        self.assertEqual(actual.threshold, expected["threshold"])
+        self.assertEqual(actual.macro_f1, expected["macro_f1"])
+        self.assertEqual(actual.candidates_evaluated, len(thresholds))
 
     def test_test_evidence_reports_subtypes_and_all_miss_categories(self):
         records = [

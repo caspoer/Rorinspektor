@@ -36,6 +36,41 @@ def phash(gray: np.ndarray) -> str:
     return f"{result:016X}"
 
 
+def representative_frames(capture, first: int, total: int, limit: int) -> list[int]:
+    """Pick one usable, visually distinct frame per time window."""
+    boundaries = np.linspace(first, total, limit + 1, dtype=int)
+    selected = []
+    hashes = []
+    for start, stop in zip(boundaries[:-1], boundaries[1:]):
+        if stop <= start:
+            continue
+        choices = []
+        for frame_index in sorted({start + int((stop - start - 1) * fraction) for fraction in (.22, .50, .78)}):
+            capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+            ok, image = capture.read()
+            if not ok or image is None:
+                continue
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            # Compare the pipe view without the typical date and time overlay.
+            interior = gray[gray.shape[0] // 6 : gray.shape[0] * 5 // 6]
+            if interior.size == 0:
+                continue
+            thumb = cv2.resize(interior, (160, 120), interpolation=cv2.INTER_AREA)
+            exposure = float(np.mean((thumb > 12) & (thumb < 248)))
+            sharpness = float(cv2.Laplacian(thumb, cv2.CV_64F).var())
+            if exposure < .10 or sharpness < 2:
+                continue
+            signature = int(phash(thumb), 16)
+            if any((signature ^ previous).bit_count() < 8 for previous in hashes):
+                continue
+            choices.append((sharpness * exposure, frame_index, signature))
+        if choices:
+            _, frame_index, signature = max(choices)
+            selected.append(frame_index)
+            hashes.append(signature)
+    return selected
+
+
 def parse_video(value: str) -> tuple[str, Path]:
     if "=" not in value:
         raise argparse.ArgumentTypeError("Video må gis som GRUPPE=FILSTI")
@@ -56,9 +91,12 @@ def main() -> int:
     parser.add_argument("--every-seconds", type=float, default=3.0)
     parser.add_argument("--start-seconds", type=float, default=3.0)
     parser.add_argument("--jpeg-quality", type=int, default=95)
+    parser.add_argument("--max-frames-per-video", type=int, help="Pick up to this many distinct frames across the recording")
     args = parser.parse_args()
     if args.every_seconds <= 0 or args.start_seconds < 0:
         raise SystemExit("every-seconds må være positiv og start-seconds kan ikke være negativ")
+    if args.max_frames_per_video is not None and args.max_frames_per_video < 1:
+        parser.error("max-frames-per-video må være positiv")
     groups = [group for group, _ in args.video]
     if len(groups) != len(set(groups)):
         raise SystemExit("Hver video må ha en unik gruppe-ID")
@@ -86,14 +124,15 @@ def main() -> int:
         duration = frame_count / fps
         frame_dir = frames_root / group
         frame_dir.mkdir()
-        frame_index = int(round(args.start_seconds * fps))
+        first_frame = min(frame_count, int(round(args.start_seconds * fps)))
         step = max(1, int(round(args.every_seconds * fps)))
+        frame_indices = (representative_frames(capture, first_frame, frame_count, args.max_frames_per_video)
+                         if args.max_frames_per_video is not None else range(first_frame, frame_count, step))
         ordinal = 0
-        while frame_index < frame_count:
+        for frame_index in frame_indices:
             capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
             ok, image = capture.read()
             if not ok or image is None:
-                frame_index += step
                 continue
             ordinal += 1
             second = frame_index / fps
@@ -111,7 +150,6 @@ def main() -> int:
                 "sharpness": f"{cv2.Laplacian(gray, cv2.CV_64F).var():.3f}", "phash": phash(gray),
                 "review_status": "pending", "decision": "", "notes": "",
             })
-            frame_index += step
         capture.release()
         videos.append({
             "group": group, "source_video": str(source), "source_sha256": source_hash,
