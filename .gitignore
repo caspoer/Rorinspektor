@@ -20,6 +20,9 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# Claude Code local settings (machine-specific paths and permissions)
+.claude/settings.local.json
 *.suo
 *.ntvs*
 *.njsproj
@@ -55,6 +58,12 @@ zapit_bilder/
 # Keep the local source data out of Git; publish only explicitly anonymized exports.
 /data/rorrapport_video/dataset_manifest.csv
 /data/rorrapport_video/rorrapport_video_sft.json
+/data/rorrapport_video/rorrapport_video_sft.orig.json
+/data/rorrapport_video/pilot_40_rapporttekst.csv
+/data/rorrapport_video/vurderingsliste_rorrapport_video.csv
+
+# Generated from rorrapport_video_sft.json; contains absolute OneDrive paths.
+/training/pin_rorrapport_video_list.txt
 
 # Generic pretrained base model — auto-downloaded by ultralytics if missing
 /yolov8n.pt

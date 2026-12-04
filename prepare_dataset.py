@@ -32,6 +32,7 @@ ZAPIT_CAP_DEFAULT = 500  # per-class cap — caps the dominant classes (TK/RE/UB
                          # oversampling the small ones, per research: capping avoids both the
                          # extreme class imbalance AND diluting the loss signal with 88% weak labels.
 VAL_FRACTION = 0.15  # held out BEFORE oversampling, per source, for real validation loss
+MIN_GROUPS_FOR_VAL = 4  # med færre uavhengige grupper gir en holdout ingen mening
 
 
 def load_mapping(mapping_path):
@@ -56,15 +57,29 @@ def parse_klokke(position):
     return str(h) if 1 <= h <= 12 else None
 
 
-def sharegpt_record(image_rel_path, observasjoner):
+def sharegpt_record(image_rel_path, observasjoner, group=None):
     target = json.dumps({"observasjoner": observasjoner}, ensure_ascii=False)
-    return {
+    record = {
         "messages": [
             {"role": "user", "content": f"<image>{PROMPT}"},
             {"role": "assistant", "content": target},
         ],
         "images": [image_rel_path],
     }
+    if group is not None:
+        record["_group"] = group
+    return record
+
+
+def strip_group(record):
+    """Kopi uten intern _group-nøkkel. Originalen beholdes, splitten trenger den."""
+    return {k: v for k, v in record.items() if k != "_group"}
+
+
+def inspection_group(img_path):
+    """Filnavn starter med inspeksjons-ID (#AM1234_...). Bilder og videoer fra samme inspeksjon er naboframes.
+    Ledende '#' fjernes, slik at samme inspeksjon får samme nøkkel uansett kilde."""
+    return Path(img_path).name.split("_", 1)[0].lstrip("#")
 
 
 def build_zapit_examples(mapping, zapit_dir, images_out_dir, cap):
@@ -113,7 +128,7 @@ def build_zapit_examples(mapping, zapit_dir, images_out_dir, cap):
                 "merknad": "",
                 "confidence": 50,
             }]
-            records.append(sharegpt_record(f"images/{dest_name}", observasjoner))
+            records.append(sharegpt_record(f"images/{dest_name}", observasjoner, group=inspection_group(img_path)))
             counts[f"zapit:{code}->{target_kode}"] += 1
 
     if capped_from:
@@ -177,7 +192,7 @@ def build_video_normal_examples(videos_dir, exclude_addresses, images_out_dir, f
             if not ok:
                 continue
             dest.write_bytes(buf.tobytes())
-            records.append(sharegpt_record(f"images/{dest_name}", []))
+            records.append(sharegpt_record(f"images/{dest_name}", [], group=inspection_group(vf)))
             used += 1
 
     print(f"Hentet {used} 'normal'-frames fra {len(video_files) - len(exclude_norm)} umerkede videoer (uten rapport).")
@@ -300,16 +315,45 @@ def build_report_examples(mapping, findings_path, images_out_dir):
     return records, counts
 
 
+def choose_val_groups(group_sizes, frac, seed):
+    """Velg hele grupper til valideringssettet. group_sizes: {gruppenøkkel: antall poster}.
+    Kjøres én gang over alle kilder, slik at samme inspeksjon aldri havner på begge sider."""
+    if not group_sizes or frac <= 0 or len(group_sizes) < MIN_GROUPS_FOR_VAL:
+        return set()
+    total = sum(group_sizes.values())
+    order = list(group_sizes)
+    random.Random(seed).shuffle(order)
+    target = total * frac
+    val_keys, held = set(), 0
+    for key in order:
+        if len(val_keys) == len(order) - 1:
+            break
+        if held + group_sizes[key] <= target:
+            val_keys.add(key)
+            held += group_sizes[key]
+    if not val_keys:
+        val_keys.add(min(order, key=lambda k: group_sizes[k]))
+    return val_keys
+
+
+def split_by_groups(records, val_keys, key_of):
+    """Del records i (train, val) etter om gruppen er valgt til val."""
+    train = [r for r in records if key_of(r) not in val_keys]
+    val = [r for r in records if key_of(r) in val_keys]
+    return train, val
+
+
 def split_val(records, frac, seed):
     """Hold out a fraction BEFORE oversampling — oversampling after would leak
-    near-duplicate images across train/val and make val loss meaningless."""
+    near-duplicate images across train/val and make val loss meaningless.
+
+    Hele grupper (`_group`) holdes ut samlet. Poster uten `_group` er egne grupper.
+    Ingen gruppe passer under målet -> den minste holdes ut, ikke ingenting."""
     if not records or frac <= 0:
         return records, []
-    rng = random.Random(seed)
-    shuffled = records[:]
-    rng.shuffle(shuffled)
-    n_val = max(1, int(len(shuffled) * frac)) if len(shuffled) >= 4 else 0
-    return shuffled[n_val:], shuffled[:n_val]
+    key_of = lambda r: r.get("_group", id(r))
+    sizes = Counter(key_of(r) for r in records)
+    return split_by_groups(records, choose_val_groups(sizes, frac, seed), key_of)
 
 
 def main():
@@ -335,27 +379,20 @@ def main():
 
     mapping = load_mapping(args.mapping)
     zapit_records, zapit_counts = build_zapit_examples(mapping, args.zapit_dir, images_out_dir, args.zapit_cap)
-    zapit_train, zapit_val = split_val(zapit_records, VAL_FRACTION, seed=1)
 
     normal_records_raw = []
     if args.normal_dir:
         normal_records_raw = build_normal_examples(args.normal_dir, images_out_dir)
-    normal_train_raw, normal_val = split_val(normal_records_raw, VAL_FRACTION, seed=2)
-    normal_train = normal_train_raw * OVERSAMPLE_NORMAL
 
     app_records = []
     app_normal_count = 0
     if args.app_dataset:
         app_records, app_normal_count, _ = build_app_examples(args.app_dataset, images_out_dir)
-    app_train_raw, app_val = split_val(app_records, VAL_FRACTION, seed=3)
-    app_train = app_train_raw * OVERSAMPLE_APP
 
     report_records_raw = []
     report_counts = Counter()
     if args.reports_findings and Path(args.reports_findings).exists():
         report_records_raw, report_counts = build_report_examples(mapping, args.reports_findings, images_out_dir)
-    report_train_raw, report_val = split_val(report_records_raw, VAL_FRACTION, seed=4)
-    report_train = report_train_raw * OVERSAMPLE_REPORTS
 
     video_normal_raw = []
     covered_addresses = []
@@ -364,8 +401,25 @@ def main():
         covered_addresses = list({f["address"] for f in findings_all})
     if args.videos_dir:
         video_normal_raw = build_video_normal_examples(args.videos_dir, covered_addresses, images_out_dir, args.video_normal_frames)
-    video_normal_train_raw, video_normal_val = split_val(video_normal_raw, VAL_FRACTION, seed=5)
-    video_normal_train = video_normal_train_raw * OVERSAMPLE_VIDEO_NORMAL
+
+    # Valgrupper velges én gang over alle kilder, så samme inspeksjon ikke havner på begge sider.
+    sources = {
+        'zapit': zapit_records, 'normal': normal_records_raw, 'app': app_records,
+        'report': report_records_raw, 'video_normal': video_normal_raw,
+    }
+    key_of = lambda r: r.get('_group', id(r))
+    sizes = Counter(key_of(r) for recs in sources.values() for r in recs)
+    val_keys = choose_val_groups(sizes, VAL_FRACTION, seed=1)
+    split = {name: split_by_groups(recs, val_keys, key_of) for name, recs in sources.items()}
+    zapit_train, zapit_val = split['zapit']
+    normal_train = split['normal'][0] * OVERSAMPLE_NORMAL
+    normal_val = split['normal'][1]
+    app_train = split['app'][0] * OVERSAMPLE_APP
+    app_val = split['app'][1]
+    report_train = split['report'][0] * OVERSAMPLE_REPORTS
+    report_val = split['report'][1]
+    video_normal_train = split['video_normal'][0] * OVERSAMPLE_VIDEO_NORMAL
+    video_normal_val = split['video_normal'][1]
 
     all_train = zapit_train + normal_train + app_train + report_train + video_normal_train
     all_val = zapit_val + normal_val + app_val + report_val + video_normal_val
@@ -376,12 +430,12 @@ def main():
     jsonl_path = out_dir / "vlm_sft.jsonl"
     with open(jsonl_path, "w", encoding="utf-8") as f:
         for r in all_train:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            f.write(json.dumps(strip_group(r), ensure_ascii=False) + "\n")
 
     val_path = out_dir / "vlm_val.jsonl"
     with open(val_path, "w", encoding="utf-8") as f:
         for r in all_val:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            f.write(json.dumps(strip_group(r), ensure_ascii=False) + "\n")
 
     dataset_info = {
         "vlm_sft": {
@@ -401,9 +455,9 @@ def main():
     print(f"Skrev {len(all_val)} valideringseksempler (holdt utenfor oversampling) til {val_path}")
     print(f"  - {len(zapit_train)} fra zapit_bilder (cap={args.zapit_cap or 'ingen'}, svakt merket, confidence=50) [{len(zapit_val)} i val]")
     print(f"  - {len(normal_train)} 'normal' fra {args.normal_dir or '(av)'} ({OVERSAMPLE_NORMAL}x oversamplet) [{len(normal_val)} i val]")
-    print(f"  - {len(video_normal_train)} 'normal' fra umerkede videoer ({OVERSAMPLE_VIDEO_NORMAL}x oversamplet av {len(video_normal_train_raw)} unike) [{len(video_normal_val)} i val]")
+    print(f"  - {len(video_normal_train)} 'normal' fra umerkede videoer ({OVERSAMPLE_VIDEO_NORMAL}x oversamplet av {len(video_normal_raw)} unike) [{len(video_normal_val)} i val]")
     print(f"  - {len(app_train)} fra app-datasett ({OVERSAMPLE_APP}x oversamplet) [{len(app_val)} i val]")
-    print(f"  - {len(report_train)} fra ekte PDF-rapporter+video ({OVERSAMPLE_REPORTS}x oversamplet av {len(report_train_raw)} unike, "
+    print(f"  - {len(report_train)} fra ekte PDF-rapporter+video ({OVERSAMPLE_REPORTS}x oversamplet av {len(report_records_raw)} unike, "
           f"confidence=90 — høyest tillit av alle kildene) [{len(report_val)} i val]")
     print(f"  - totalt 'normal' (ingen avvik)-treningseksempler: {total_normal} ({100 * total_normal / len(all_train):.1f}% av treningssettet)")
     print("\nFordeling zapit_bilder -> WRc-kode (etter cap):")

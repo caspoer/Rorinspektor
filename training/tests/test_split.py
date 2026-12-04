@@ -9,9 +9,12 @@ noe som synes på tallene, bare på oppførselen ute i felt.
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # prepare_dataset.py ligger i rotmappen
 
-from prepare_dataset import split_val, sharegpt_record, strip_group  # noqa: E402
+from collections import Counter  # noqa: E402
+from prepare_dataset import (  # noqa: E402
+    choose_val_groups, inspection_group, sharegpt_record, split_by_groups, split_val, strip_group,
+)
 
 
 def _recs(spec):
@@ -99,6 +102,25 @@ def test_strip_group():
     assert "_group" not in s
     assert set(s) == {"messages", "images"}
     assert r["_group"] == "g1", "strip_group skal ikke mutere originalen"
+
+
+def test_samme_inspeksjon_paa_samme_side_tvers_kilder():
+    # Zapit og videonormal fra samme inspeksjon må ikke splittes ulikt.
+    zapit = _recs({f"AM{i:04d}": 3 for i in range(10)})
+    video = [sharegpt_record(f"images/v{i}_{j}.jpg", [], group=f"AM{i:04d}") for i in range(10) for j in range(2)]
+    sizes = Counter(r["_group"] for r in zapit + video)
+    val_keys = choose_val_groups(sizes, 0.15, seed=1)
+    key = lambda r: r["_group"]
+    zt, zv = split_by_groups(zapit, val_keys, key)
+    vt, vv = split_by_groups(video, val_keys, key)
+    assert len(zt) + len(zv) == len(zapit) and len(vt) + len(vv) == len(video)
+    assert not ({r["_group"] for r in zt + vt} & {r["_group"] for r in zv + vv})
+
+
+def test_inspeksjonsnokkel_ignorerer_hash():
+    from pathlib import Path
+    assert inspection_group(Path("#AM0022_Gate 1, Oslo_x (2)__abc__midt.jpg")) == "AM0022"
+    assert inspection_group(Path("AM0022_x.jpg")) == "AM0022"
 
 
 if __name__ == "__main__":
