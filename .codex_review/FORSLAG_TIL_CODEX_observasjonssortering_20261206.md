@@ -20,7 +20,9 @@ Casper har bestemt hvordan jobbobservasjonene (tabellen `observations`) skal sor
 | --- | --- |
 | `app_server/server.mjs:1134` | `SELECT * FROM observations WHERE job_id = ? ORDER BY distance_m, created_at`. Strekningene blandes. |
 | `src/pages/Report.jsx:89` | Bekreftede observasjoner per strekning sorteres etter `avstand`. |
-| `src/pages/JobDetail.jsx:123` | Bekreftede observasjoner per strekning filtreres, men sorteres ikke. |
+| `src/pages/JobDetail.jsx:123` | Bekreftede observasjoner per strekning filtreres og telles. Siden viser ingen liste. |
+| `src/pages/Manual.jsx:42–46` | Bekreftede observasjoner per strekning sorteres etter `avstand` og vises som liste. |
+| `src/pages/Review.jsx:241` | AI-funn vises i den rekkefølgen analysen leverte dem. |
 | `app_server/schema.sql:92–114` | `observations` har ingen kolonne for flagg eller rekkefølge. |
 | `app_server/db.mjs:13–122` | Migreringer gjøres med `PRAGMA table_info` + `ALTER TABLE … ADD COLUMN`. |
 
@@ -35,7 +37,9 @@ Casper har bestemt hvordan jobbobservasjonene (tabellen `observations`) skal sor
 
 ### 1. Sortert visning, uten lagret rekkefølge
 
-Sorter i visningene der operatøren går gjennom observasjonene (`JobDetail.jsx`, og eventuelt `Review.jsx`). Nøkkelen er (kategoriindeks fra `OBSERVATIONS`, `distance_m`, `created_at`, `id`) per strekning. Visningene importerer allerede `OBSERVATIONS`.
+Det detaljerte forslaget, med kode, test og endringspunkter, står i `FORSLAG_TIL_CODEX_sortert_observasjonsvisning_20261206.md`. Det erstatter dette avsnittet. Avsnittet nevnte først `JobDetail.jsx`, men den siden viser bare antallet. Listene finnes i `Manual.jsx` og `Review.jsx`.
+
+Nøkkelen er (kategoriindeks fra `OBSERVATIONS`, `distance_m`, `created_at`, opprinnelig rekkefølge) per strekning.
 
 Ingen ny kolonne for rekkefølge anbefales. Rekkefølgen kan alltid utledes fra feltene, mens en lagret rekkefølge blir utdatert når nye observasjoner legges til. Serverens `ORDER BY` kan stå som den er, siden API-kontrakten da ikke endres.
 
@@ -45,11 +49,11 @@ Ingen ny kolonne for rekkefølge anbefales. Rekkefølgen kan alltid utledes fra 
 
 - Ny kolonne `quality_flags_json TEXT NOT NULL DEFAULT '[]'` på `observations`, migrert på samme måte som i `db.mjs`.
 - Flaggene settes bare ved en eksplisitt, operatørgodkjent import av `flagg.csv`. Den eksisterende databasebackupen (`backupDatabase`, `APP_BACKUP_DIR`) tas først, slik den gjøres ved import av review-køen.
-- Flagg vises i `JobDetail`/`Review` som merknader til kontroll. De endrer aldri `status` og sletter aldri noe.
+- Flagg vises i observasjonslisten i `Manual` (og eventuelt som et antall i `JobDetail`) som merknader til kontroll. De endrer aldri `status` og sletter aldri noe.
 
 ## Åpne spørsmål til Codex og Casper
 
-1. Hvilke visninger skal få den nye rekkefølgen: `JobDetail`, `Review` eller begge?
+1. Hvilke visninger skal få den nye rekkefølgen: `Manual`, `Review` eller begge? Se beslutningslisten i `FORSLAG_TIL_CODEX_sortert_observasjonsvisning_20261206.md`.
 2. Skal PDF-rapporten beholde avstandsrekkefølgen? Anbefaling: ja.
 3. Skal flaggene lagres i databasen (forslag 2), eller holder det med rapporten fra skriptet?
 4. Hvilken toleranse skal brukes for D2? Skriptet foreslår ingen verdi selv, men rapporten viser hvor mange desimaler avstandene faktisk har.
