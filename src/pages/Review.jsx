@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob, saveSegment, saveToDataset } from '../lib/storage.js'
+import { getJob, saveJob, saveToDataset } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
+import { readReviewFindings, reviewTarget, saveConfirmedReview } from '../lib/reviewObservations.js'
 
 function FindingCard({ f, onUpdate }) {
   const obs = OBSERVATIONS.find(o => o.id === f.type || o.kode === f.kode)
@@ -132,11 +133,13 @@ export default function Review() {
   const [job] = useState(() => getJob(actualJobId))
   const [findings, setFindings] = useState(() => {
     const raw = sessionStorage.getItem(findingsKey)
-    return raw ? JSON.parse(raw).map(f => ({ ...f, status: 'pending', klokke: f.klokke || '12' })) : []
+    return raw ? readReviewFindings(JSON.parse(raw), findingsKey).map(f => ({ ...f, status: 'pending', klokke: f.klokke || '12' })) : []
   })
   const [finishing, setFinishing] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
-  const seg = segId ? (job?.segmenter || []).find(s => s.id === segId) : null
+  const target = reviewTarget(job, segId)
+  const seg = target === job ? null : target
 
   const updateFinding = (i, patch) => {
     setFindings(prev => {
@@ -148,6 +151,7 @@ export default function Review() {
 
   const finishReview = async () => {
     setFinishing(true)
+    setSaveError('')
     const confirmed = findings
       .filter(f => f.status === 'confirmed')
       .map(f => {
@@ -156,43 +160,48 @@ export default function Review() {
       })
     const normalOnes = findings.filter(f => f.status === 'normal')
 
-    if (seg && segId) {
-      saveSegment(actualJobId, { ...seg, obs: confirmed })
-    } else {
-      saveJob({ ...job, obs: confirmed })
+    try {
+      saveConfirmedReview({ getJob, saveJob, jobId: actualJobId, segmentId: segId, confirmed })
+
+      await Promise.all(confirmed.map(f => saveToDataset({
+        image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
+        observation_type: f.type, kode: f.kode, label: f.navn,
+        description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
+        bbox: f.bbox || null,
+        confidence: f.confidence,
+        rortype: seg ? seg.material : job?.rortype,
+        dimensjon: seg ? seg.dim : job?.dim,
+        source_file: seg ? seg.navn : job?.ledId,
+        group_id: actualJobId,
+        verified: true,
+      })))
+
+      await Promise.all(normalOnes.filter(f => f.frameBase64).map(f => saveToDataset({
+        image_url: `data:image/jpeg;base64,${f.frameBase64}`,
+        observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
+        description: 'Referansebilde — normalt rør uten avvik',
+        severity: 0, position: '', confidence: 100,
+        rortype: seg ? seg.material : job?.rortype,
+        dimensjon: seg ? seg.dim : job?.dim,
+        source_file: seg ? seg.navn : job?.ledId,
+        group_id: actualJobId,
+        verified: true,
+        negative_confirmed: true,
+      })))
+
+      sessionStorage.removeItem(findingsKey)
+      navigate(reportPath)
+    } catch (error) {
+      setSaveError(error.message || 'Kunne ikke lagre gjennomgangen. Prøv igjen.')
+      setFinishing(false)
     }
-
-    await Promise.all(confirmed.map(f => saveToDataset({
-      image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
-      observation_type: f.type, kode: f.kode, label: f.navn,
-      description: f.merknad, severity: f.grad, position: `kl. ${f.klokke}`,
-      bbox: f.bbox || null,
-      confidence: f.confidence,
-      rortype: seg ? seg.material : job?.rortype,
-      dimensjon: seg ? seg.dim : job?.dim,
-      source_file: seg ? seg.navn : job?.ledId,
-      group_id: actualJobId,
-      verified: true,
-    })))
-
-    await Promise.all(normalOnes.filter(f => f.frameBase64).map(f => saveToDataset({
-      image_url: `data:image/jpeg;base64,${f.frameBase64}`,
-      observation_type: 'normal', kode: 'NORMAL', label: 'Normalt rør',
-      description: 'Referansebilde — normalt rør uten avvik',
-      severity: 0, position: '', confidence: 100,
-      rortype: seg ? seg.material : job?.rortype,
-      dimensjon: seg ? seg.dim : job?.dim,
-      source_file: seg ? seg.navn : job?.ledId,
-      group_id: actualJobId,
-      verified: true,
-      negative_confirmed: true,
-    })))
-
-    sessionStorage.removeItem(findingsKey)
-    navigate(reportPath)
   }
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
+
+  if (!target && findings.length > 0) {
+    return <div style={{ padding: 40, color: T.danger }}><Header back />Åpne AI-gjennomgang fra riktig rørstrekk.</div>
+  }
 
   if (findings.length === 0) {
     return (
@@ -202,11 +211,7 @@ export default function Review() {
           <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
           <div style={{ fontSize: 16, fontWeight: 700, color: T.success, marginBottom: 8 }}>Ingen avvik funnet</div>
           <div style={{ fontSize: 13, color: T.textMuted, marginBottom: 32 }}>AI fant ingen registrerbare avvik i videoen</div>
-          <button onClick={() => {
-            if (seg && segId) saveSegment(actualJobId, { ...seg, obs: [] })
-            else saveJob({ ...job, obs: [] })
-            navigate(reportPath)
-          }}
+          <button onClick={() => navigate(reportPath)}
             style={{ padding: '16px 32px', background: 'linear-gradient(135deg,#1D4ED8,#2563EB)', color: '#fff', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
             Se rapport →
           </button>
@@ -244,6 +249,7 @@ export default function Review() {
       </div>
 
       <div style={{ position: 'fixed', bottom: 64, left: 0, right: 0, background: T.card, borderTop: `1px solid ${T.border}`, padding: '12px 16px' }}>
+        {saveError && <p role="alert" style={{ color: T.danger }}>{saveError}</p>}
         <button onClick={finishReview} disabled={finishing} style={{
           width: '100%', padding: '15px 8px', border: 'none', borderRadius: 12,
           background: pendingCount > 0 ? T.border : 'linear-gradient(135deg, #1D4ED8, #2563EB)',
