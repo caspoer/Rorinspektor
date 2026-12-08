@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { getJob, saveJob, saveToDataset } from '../lib/storage.js'
+import { getJob, saveReviewJob, saveToDataset } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
 import { readReviewFindings, reviewTarget, saveConfirmedReview } from '../lib/reviewObservations.js'
@@ -161,7 +161,7 @@ export default function Review() {
     const normalOnes = findings.filter(f => f.status === 'normal')
 
     try {
-      saveConfirmedReview({ getJob, saveJob, jobId: actualJobId, segmentId: segId, confirmed })
+      await saveConfirmedReview({ getJob, saveJob: saveReviewJob, jobId: actualJobId, segmentId: segId, confirmed })
 
       await Promise.all(confirmed.map(f => saveToDataset({
         image_url: f.frameBase64 ? `data:image/jpeg;base64,${f.frameBase64}` : '',
