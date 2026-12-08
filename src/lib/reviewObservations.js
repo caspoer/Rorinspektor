@@ -45,11 +45,11 @@ export function saveConfirmedReview({ getJob, saveJob, jobId, segmentId, confirm
   }
 
   if (target === latestJob) {
-    saveJob({ ...latestJob, obs })
+    return saveJob({ ...latestJob, obs }, { segmentId: null, confirmed })
   } else {
-    saveJob({
+    return saveJob({
       ...latestJob,
       segmenter: latestJob.segmenter.map(segment => segment.id === target.id ? { ...segment, obs } : segment),
-    })
+    }, { segmentId: target.id, confirmed })
   }
 }
