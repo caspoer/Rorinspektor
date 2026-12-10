@@ -1,0 +1,6 @@
+# Kun avledede lokale ML-002-artefakter
+runs/
+embedding_cache/
+__pycache__/
+ml002/__pycache__/
+tests/__pycache__/
