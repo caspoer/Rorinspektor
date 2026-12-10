@@ -1,0 +1,69 @@
+schema_version: 1
+experiment:
+  id: ml002_dinov2_vits14_frozen_v1
+  description: "Fryst DINOv2 ViT-S/14 med separate binære multilabel-hoder for TK og RE"
+
+source:
+  root: "../../../server/training_runs/20261129T233714Z_08171511-250c-4a5d-80db-ac167ee1edf0_singleworker"
+  split_manifest: split_manifest.csv
+  labels: ["stikkledning", "retningsendring"]
+  class_ids:
+    stikkledning: 0
+    retningsendring: 1
+
+integrity:
+  # Manifestet stemmer ikke byte-for-byte med de nåværende JPEG-ene. Avviket
+  # er en provenance-feil for full trening, men ikke for en lesbar dry-run.
+  verify_image_sha256: true
+  require_manifest_sha256_match_for_full_training: true
+  near_duplicate_hamming_threshold: 10
+  fail_on_cross_split_exact_duplicates: true
+  fail_on_cross_split_near_duplicates: true
+
+readiness:
+  require_manual_overlay_attestation: true
+  require_physical_group_attestation: true
+  require_source_hash_attestation: true
+  minimums:
+    min_total_images: 100
+    min_positive_images_train_per_class: 20
+    min_positive_images_val_per_class: 5
+    min_positive_images_test_per_class: 10
+    min_groups_train: 10
+    min_groups_val: 5
+    min_groups_test: 5
+    require_positive_multilabel_cooccurrence: true
+
+preprocessing:
+  image_size: 224
+  interpolation: bilinear
+  normalize: imagenet
+  overlay_mask:
+    enabled: true
+    # (x0, y0, x1, y1); maskerer dato, meter og tid på toppen.
+    rectangles:
+      - [0.00, 0.00, 0.34, 0.18]
+      - [0.34, 0.00, 0.66, 0.18]
+      - [0.66, 0.00, 1.00, 0.18]
+
+model:
+  kind: dinov2_vits14
+  pretrained: true
+  freeze_backbone: true
+  embedding_dim: 384
+  hub_repo: facebookresearch/dinov2
+  checkpoint_name: dinov2_vits14_pretrain.pth
+
+training:
+  seed: 8
+  batch_size: 8
+  epochs: 40
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  num_workers: 0
+  pos_weight: auto_train_only
+
+evaluation:
+  threshold_selection: per_class_max_f1_higher_threshold_tiebreak
+  inference_warmup_batches: 1
+  inference_timed_batches: 3
