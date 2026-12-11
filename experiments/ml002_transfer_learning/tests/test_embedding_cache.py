@@ -97,6 +97,19 @@ class CacheTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'cacheidentiteten'):
             load_dino_cache(self.config, self.source, changed)
 
+    def test_distinct_run_can_reuse_explicitly_named_cache(self):
+        self.make_cache()
+        asl_config = {**self.config, 'experiment': {'id': 'asl-run'},
+                      'training': {**self.config['training'], 'embedding_cache_experiment_id': 'test'}}
+        identity = dino_cache_identity(asl_config, self.source, self.identity['assets'])
+        self.assertEqual(identity, self.identity)
+        self.assertEqual(load_dino_cache(asl_config, self.source, identity)['train']['embeddings'].shape, (2, 2))
+        changed = {**asl_config, 'preprocessing': {'image_size': 112}}
+        self.assertNotEqual(dino_cache_identity(changed, self.source, self.identity['assets'])['cache_key'], identity['cache_key'])
+        invalid = {**asl_config, 'training': {**asl_config['training'], 'embedding_cache_experiment_id': '../outside'}}
+        with self.assertRaises(ValueError):
+            dino_cache_identity(invalid, self.source, self.identity['assets'])
+
     def test_cached_training_uses_separate_splits_and_heads(self):
         self.make_cache()
 
@@ -122,6 +135,8 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(image_loader.call_args.args[2], 'test')
         self.assertEqual(speed.call_args.args[1], 'full_image_loader')
         self.assertEqual(json.loads((output / 'thresholds.json').read_text())['selection_split'], 'validation_only')
+        self.assertIn('calibration_raw', json.loads((output / 'metrics_val.json').read_text()))
+        self.assertIn('calibration_raw', json.loads((output / 'metrics_test.json').read_text()))
 
     def test_writer_publishes_complete_cache_and_refuses_overwrite(self):
         # Exercise the real writer/reader with synthetic in-memory batches only.
@@ -148,6 +163,60 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(load_dino_cache(self.config, self.source, self.identity)['val']['labels'].shape, (2, 2))
             with self.assertRaises(FileExistsError):
                 cache_dino_embeddings(self.config, self.source, allow_download=False)
+
+    def test_asl_uses_cached_train_and_validation_thresholds(self):
+        self.make_cache()
+        config = {**self.config, 'experiment': {'id': 'asl-run'},
+                  'training': {**self.config['training'], 'embedding_cache_experiment_id': 'test',
+                               'pos_weight': 'none', 'loss': {'kind': 'asymmetric', 'gamma_pos': 0.0,
+                               'gamma_neg': 4.0, 'clip': 0.05, 'detach_focal_weight': True}}}
+
+        class FakeModel(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.backbone_frozen = True
+                self.heads = torch.nn.Linear(2, 2)
+
+            def forward(self, images):
+                raise AssertionError('cached training must not use image backbone')
+
+        output = self.root / 'asl-output'
+        output.mkdir()
+        with patch('ml002.runner.dinov2_local_asset_identity', return_value=self.identity['assets']), \
+             patch('ml002.runner.build_model', return_value=FakeModel()), \
+             patch('ml002.runner._loader', return_value='image_loader'), \
+             patch('ml002.runner._inference_speed', return_value={'images': 2}):
+            result = train_and_evaluate(config, self.source, output, allow_download=False)
+        self.assertEqual(result['loss']['kind'], 'asymmetric')
+        self.assertEqual(result['pos_weight_policy'], 'none')
+        self.assertEqual(result['threshold_selection'], 'validation_only')
+        self.assertTrue(result['embedding_cache_used'])
+        self.assertEqual(len(result['train_history']), 1)
+
+    def test_platt_is_fitted_once_on_validation_before_test(self):
+        from ml002.calibration import fit_platt_validation
+        self.make_cache()
+        config = {**self.config, 'evaluation': {'calibration': {'kind': 'platt', 'l2': 0.01}}}
+
+        class FakeModel(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.backbone_frozen = True
+                self.heads = torch.nn.Linear(2, 2)
+
+        output = self.root / 'calibration-output'
+        output.mkdir()
+        with patch('ml002.runner.dinov2_local_asset_identity', return_value=self.identity['assets']), \
+             patch('ml002.runner.build_model', return_value=FakeModel()), \
+             patch('ml002.runner._loader', return_value='image_loader'), \
+             patch('ml002.runner._inference_speed', return_value={'images': 2}), \
+             patch('ml002.calibration.fit_platt_validation', wraps=fit_platt_validation) as fit:
+            result = train_and_evaluate(config, self.source, output, allow_download=False)
+        self.assertEqual(fit.call_count, 1)
+        self.assertEqual(fit.call_args.kwargs['split'], 'val')
+        self.assertEqual(result['calibration'], 'platt')
+        self.assertEqual(json.loads((output / 'calibration.json').read_text())['parameters']['fit_split'], 'val')
+        self.assertIn('calibration', json.loads((output / 'metrics_test.json').read_text()))
 
 
 if __name__ == '__main__':

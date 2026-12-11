@@ -7,11 +7,13 @@ import io
 import json
 import os
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any
 
 from .core import EXPERIMENT_ROOT, SourceRead, file_sha256, write_json
+from .calibration import calibration_metrics
 from .dataset import make_dataset
 from .metrics import choose_threshold, evaluate_multilabel
 from .models import build_model, dinov2_local_asset_identity, local_backbone_status
@@ -60,18 +62,43 @@ def _pos_weight(source: SourceRead, class_count: int, device: str):
     return torch.where(positives > 0, negatives / positives.clamp(min=1), torch.ones(class_count)).to(device)
 
 
+def _criterion(training: dict[str, Any], *, pos_weight=None):
+    """Construct an explicitly configured loss; older configs retain weighted BCE."""
+    _, torch = _runtime()
+    loss = training.get("loss", {"kind": "bce"})
+    if not isinstance(loss, dict):
+        raise ValueError("training.loss må være et konfigurasjonsobjekt")
+    kind = loss.get("kind", "bce")
+    weighting = training.get("pos_weight", "auto_train_only")
+    if weighting not in {"none", "auto_train_only"}:
+        raise ValueError("pos_weight må være none eller auto_train_only")
+    if kind == "bce":
+        return torch.nn.BCEWithLogitsLoss(pos_weight=pos_weight if weighting == "auto_train_only" else None)
+    if kind == "asymmetric":
+        if weighting != "none":
+            raise ValueError("ASL krever eksplisitt pos_weight: none; kombinasjonen er ikke implementert")
+        if loss.get("reduction", "mean") != "mean":
+            raise ValueError("ML-004 krever reduction: mean")
+        from .losses import AsymmetricLoss
+        required = ("gamma_pos", "gamma_neg", "clip", "detach_focal_weight")
+        if any(key not in loss for key in required):
+            raise ValueError(f"ASL krever eksplisitte parametre: {', '.join(required)}")
+        return AsymmetricLoss(**{key: loss[key] for key in required}, reduction="mean")
+    raise ValueError(f"Ukjent tapsfunksjon: {kind}")
+
+
 def _predict(model, loader, device: str, *, cached: bool = False):
     np, torch = _runtime()
     model.eval()
-    probabilities, labels = [], []
+    logits_batches, labels = [], []
     with torch.no_grad():
         for batch in loader:
             logits = model.heads(batch["embedding"].to(device)) if cached else model(batch["image"].to(device))
-            probabilities.append(torch.sigmoid(logits).cpu().numpy())
+            logits_batches.append(logits.cpu().numpy())
             labels.append(batch["target"].numpy())
-    if not probabilities:
+    if not logits_batches:
         return np.empty((0, 0)), np.empty((0, 0), dtype=int)
-    return np.concatenate(probabilities), np.concatenate(labels).astype(int)
+    return np.concatenate(logits_batches), np.concatenate(labels).astype(int)
 
 
 def _inference_speed(model, loader, device: str, *, warmup_batches: int, timed_batches: int) -> dict[str, Any]:
@@ -117,7 +144,7 @@ def synthetic_smoke(config: dict[str, Any]) -> dict[str, Any]:
     optimizer = torch.optim.SGD(heads.parameters(), lr=0.01)
     started = time.perf_counter()
     logits = torch.cat([head(features) for head in heads], dim=1)
-    loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, targets)
+    loss = _criterion(config["training"])(logits, targets)
     loss.backward()
     optimizer.step()
     return {
@@ -125,6 +152,7 @@ def synthetic_smoke(config: dict[str, Any]) -> dict[str, Any]:
         "pretrained_backbone_loaded": False,
         "source_images_used_for_training": False,
         "optimization_steps": 1,
+        "loss_kind": config["training"].get("loss", {}).get("kind", "bce"),
         "loss": float(loss.detach()),
         "seconds": time.perf_counter() - started,
         "class_names": labels,
@@ -161,11 +189,16 @@ def train_and_evaluate(
 ) -> dict[str, Any]:
     """Full benchmark – skal bare kalles etter CLI readiness-gate."""
     np, torch = _runtime()
+    calibration = config.get("evaluation", {}).get("calibration", {"kind": "none"})
+    if not isinstance(calibration, dict) or calibration.get("kind", "none") not in {"none", "platt"}:
+        raise ValueError("Ukjent kalibreringskonfigurasjon")
     set_seed(int(config["training"]["seed"]))
     device = device_for_run()
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
     use_cache = bool(config["training"].get("use_embedding_cache", False))
+    if config["training"].get("loss", {}).get("kind") == "asymmetric" and not use_cache:
+        raise ValueError("ASL-eksperimentet krever validert fryst DINO-cache")
     if use_cache and config["model"]["kind"] != "dinov2_vits14":
         raise ValueError("Embedding-cache kan bare brukes med fryst DINOv2")
     if use_cache:
@@ -184,8 +217,8 @@ def train_and_evaluate(
         train_loader = _loader(source, config, "train", shuffle=True)
         val_loader = _loader(source, config, "val", shuffle=False)
         test_loader = _loader(source, config, "test", shuffle=False)
-    weights = _pos_weight(source, len(source.class_names), device)
-    criterion = torch.nn.BCEWithLogitsLoss(pos_weight=weights)
+    weights = _pos_weight(source, len(source.class_names), device) if config["training"].get("pos_weight", "auto_train_only") == "auto_train_only" else None
+    criterion = _criterion(config["training"], pos_weight=weights)
     optimizer = torch.optim.AdamW(
         (parameter for parameter in model.parameters() if parameter.requires_grad),
         lr=float(config["training"]["learning_rate"]),
@@ -203,10 +236,22 @@ def train_and_evaluate(
             loss.backward()
             optimizer.step()
             losses.append(float(loss.detach().cpu()))
-        history.append({"epoch": epoch + 1, "mean_train_bce": float(np.mean(losses)) if losses else None})
+        history.append({"epoch": epoch + 1, "mean_train_loss": float(np.mean(losses)) if losses else None})
     training_seconds = time.perf_counter() - train_started
 
-    val_scores, val_truth = _predict(model, val_loader, device, cached=use_cache)
+    val_logits, val_truth = _predict(model, val_loader, device, cached=use_cache)
+    val_scores = np.exp(-np.logaddexp(0.0, -val_logits))
+    val_raw_calibration = calibration_metrics(val_truth, val_scores, source.class_names)
+    calibration_params = None
+    if calibration.get("kind", "none") == "platt":
+        from .calibration import apply_platt, fit_platt_validation
+        calibration_params = fit_platt_validation(val_logits, val_truth, source.class_names,
+                                                  split="val", l2=float(calibration.get("l2", 0.01)))
+        val_scores = apply_platt(val_logits, source.class_names, calibration_params)
+        write_json(output / "calibration.json", {"parameters": calibration_params,
+                   "validation_before": val_raw_calibration,
+                   "validation_after": calibration_metrics(val_truth, val_scores, source.class_names),
+                   "warning": "Tilpasning og terskelvalg på samme valsett kan gi betydelig overtilpasning."})
     thresholds = {
         label: choose_threshold(val_truth[:, index], val_scores[:, index])["threshold"]
         for index, label in enumerate(source.class_names)
@@ -220,8 +265,16 @@ def train_and_evaluate(
         },
     }
     val_metrics = evaluate_multilabel(val_truth, val_scores, source.class_names, thresholds)
-    test_scores, test_truth = _predict(model, test_loader, device, cached=use_cache)
+    val_metrics["calibration_raw"] = val_raw_calibration
+    test_logits, test_truth = _predict(model, test_loader, device, cached=use_cache)
+    test_scores = np.exp(-np.logaddexp(0.0, -test_logits))
+    test_raw_calibration = calibration_metrics(test_truth, test_scores, source.class_names)
+    if calibration_params is not None:
+        test_scores = apply_platt(test_logits, source.class_names, calibration_params)
     test_metrics = evaluate_multilabel(test_truth, test_scores, source.class_names, thresholds)
+    test_metrics["calibration_raw"] = test_raw_calibration
+    if calibration_params is not None:
+        test_metrics["calibration"] = calibration_metrics(test_truth, test_scores, source.class_names)
     speed = _inference_speed(
         model,
         _loader(source, config, "test", shuffle=False) if use_cache else test_loader,
@@ -244,7 +297,10 @@ def train_and_evaluate(
         "inference_timing_scope": "full_model_on_preprocessed_images",
         "inference": speed,
         "threshold_selection": "validation_only",
+        "calibration": calibration.get("kind", "none"),
         "train_history": history,
+        "loss": config["training"].get("loss", {"kind": "bce"}),
+        "pos_weight_policy": config["training"].get("pos_weight", "auto_train_only"),
         "test_evaluated_after_threshold_freeze": True,
     }
     write_json(output / "run_metadata.json", result)
@@ -256,6 +312,13 @@ def _canonical_sha256(value: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _cache_experiment_id(config: dict[str, Any]) -> str:
+    namespace = config.get("training", {}).get("embedding_cache_experiment_id", config["experiment"]["id"])
+    if not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", namespace):
+        raise ValueError("Ugyldig embedding_cache_experiment_id")
+    return namespace
+
+
 def dino_cache_identity(
     config: dict[str, Any], source: SourceRead, assets: dict[str, Any]
 ) -> dict[str, Any]:
@@ -265,7 +328,7 @@ def dino_cache_identity(
     ]
     semantic_config = {
         "schema": "ml002-dino-cache-semantics-v2",
-        "experiment_id": config["experiment"]["id"],
+        "experiment_id": _cache_experiment_id(config),
         "model": config["model"],
         "ordered_class_names": list(source.class_names),
         "ordered_class_ids": ordered_class_ids,
@@ -294,7 +357,7 @@ def dino_cache_identity(
 
 
 def _cache_root(config: dict[str, Any], identity: dict[str, Any]) -> Path:
-    return EXPERIMENT_ROOT / "embedding_cache" / config["experiment"]["id"] / identity["cache_key"]
+    return EXPERIMENT_ROOT / "embedding_cache" / _cache_experiment_id(config) / identity["cache_key"]
 
 
 def load_dino_cache(config: dict[str, Any], source: SourceRead, identity: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -332,7 +395,7 @@ def load_dino_cache(config: dict[str, Any], source: SourceRead, identity: dict[s
                 "ordered_class_names": identity["ordered_class_names"],
                 "ordered_class_ids": identity["ordered_class_ids"], "model_assets": identity["assets"],
                 "backbone": "dinov2_vits14_frozen", "pretraining_on_project_data": False,
-                "purpose": "frozen_inference_cache_only", "model": config["experiment"]["id"],
+                "purpose": "frozen_inference_cache_only", "model": _cache_experiment_id(config),
             }
             if any(metadata.get(key) != value for key, value in expected_metadata.items()):
                 raise ValueError(f"ugyldige cachemetadata for {split}")
@@ -417,7 +480,7 @@ def cache_dino_embeddings(config: dict[str, Any], source: SourceRead, *, allow_d
             "split": split,
             "cache_key": identity["cache_key"],
             "source_fingerprint": identity["source_fingerprint"],
-            "model": config["experiment"]["id"],
+            "model": _cache_experiment_id(config),
             "backbone": "dinov2_vits14_frozen",
             "preprocessing_hash": identity["preprocessing_hash"],
             "preprocessing_identity": identity["preprocessing_identity"],
