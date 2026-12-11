@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import itertools
+import hashlib
+import json
 import math
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from .core import SourceRead, summarize_samples
+from .core import SourceRead, file_sha256, summarize_samples
+from .preprocessing_identity import preprocessing_identity
 
 
 def _dct_matrix(size: int):
@@ -99,6 +102,137 @@ def _near_duplicate_candidates(source: SourceRead, threshold: int) -> list[dict[
     return sorted(candidates, key=lambda item: (item["hamming_distance"], item["left"], item["right"]))
 
 
+def _union_area(rectangles: list[tuple[float, float, float, float]]) -> float:
+    """Areal av rektangelunion ved x-sveip; overlapp telles bare én gang."""
+    x_edges = sorted({x for x0, _, x1, _ in rectangles for x in (x0, x1)})
+    area = 0.0
+    for left, right in zip(x_edges, x_edges[1:]):
+        intervals = sorted((y0, y1) for x0, y0, x1, y1 in rectangles if x0 < right and x1 > left)
+        if not intervals:
+            continue
+        low, high = intervals[0]
+        y_length = 0.0
+        for y0, y1 in intervals[1:]:
+            if y0 > high:
+                y_length += high - low
+                low, high = y0, y1
+            else:
+                high = max(high, y1)
+        area += (right - left) * (y_length + high - low)
+    return area
+
+
+def _mask_rectangles(preprocessing: dict[str, Any]) -> list[tuple[float, float, float, float]]:
+    overlay = preprocessing.get("overlay_mask", {})
+    if not overlay.get("enabled"):
+        return []
+    rectangles = overlay.get("rectangles", [])
+    if not isinstance(rectangles, list):
+        raise ValueError("Maskerektangler må være en liste")
+    result = []
+    for rectangle in rectangles:
+        if not isinstance(rectangle, (list, tuple)) or len(rectangle) != 4:
+            raise ValueError("Maskerektangel må ha fire koordinater")
+        x0, y0, x1, y1 = (float(value) for value in rectangle)
+        if not all(math.isfinite(v) for v in (x0, y0, x1, y1)) or not (0 <= x0 <= x1 <= 1 and 0 <= y0 <= y1 <= 1):
+            raise ValueError("Ugyldige normaliserte maskerektangler")
+        result.append((x0, y0, x1, y1))
+    return result
+
+
+def _box_mask_fraction(box: tuple[float, float, float, float], rectangles: list[tuple[float, float, float, float]]) -> float:
+    """Brøkdel av YOLO-boksens areal innen maskenes geometriske union."""
+    cx, cy, width, height = box
+    left, top, right, bottom = cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2
+    intersections = []
+    for x0, y0, x1, y1 in rectangles:
+        a, b, c, d = max(left, x0), max(top, y0), min(right, x1), min(bottom, y1)
+        if a < c and b < d:
+            intersections.append((a, b, c, d))
+    return min(1.0, max(0.0, _union_area(intersections) / (width * height)))
+
+
+def _pixel_mask_rectangles(rectangles: list[tuple[float, float, float, float]], width: int, height: int) -> list[tuple[float, float, float, float]]:
+    """Gjenspeil ImageDraws avrunding og inkluderende sluttpiksel i dataset.py."""
+    if width <= 0 or height <= 0:
+        raise ValueError("Ugyldige bildedimensjoner")
+    output = []
+    for x0, y0, x1, y1 in rectangles:
+        left = min(width, round(x0 * width))
+        top = min(height, round(y0 * height))
+        right = min(width, round(x1 * width) + 1)
+        bottom = min(height, round(y1 * height) + 1)
+        if left < right and top < bottom:
+            output.append((left / width, top / height, right / width, bottom / height))
+    return output
+
+
+def audit_mask_box_overlap(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
+    """Audit av alle labels mot masken; leser kun kilden og endrer aldri labels."""
+    preprocessing = config.get("preprocessing", {})
+    identity = preprocessing_identity(preprocessing)
+    rectangles = _mask_rectangles(preprocessing)
+    rows: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for sample in source.samples:
+        label_path = source.source_root / "labels" / sample.split / f"{Path(sample.image_rel).stem}.txt"
+        try:
+            from PIL import Image
+            if file_sha256(Path(sample.image_path)) != sample.actual_sha256:
+                raise ValueError("bilde-hash endret etter innlesing")
+            with Image.open(sample.image_path) as image:
+                effective_rectangles = _pixel_mask_rectangles(rectangles, *image.size)
+            if file_sha256(label_path) != sample.label_sha256:
+                raise ValueError("label-hash endret etter innlesing")
+            lines = label_path.read_text(encoding="utf-8").splitlines()
+            count = 0
+            for line_number, line in enumerate(lines, 1):
+                if not line.strip():
+                    continue
+                tokens = line.split()
+                if len(tokens) != 5:
+                    raise ValueError(f"ugyldig YOLO-rad {line_number}")
+                class_id = int(tokens[0])
+                cx, cy, width, height = (float(value) for value in tokens[1:])
+                if not 0 <= class_id < len(source.class_names) or not all(math.isfinite(v) for v in (cx, cy, width, height)) or not (0 <= cx <= 1 and 0 <= cy <= 1 and 0 < width <= 1 and 0 < height <= 1):
+                    raise ValueError(f"ugyldig YOLO-klasse eller geometri på rad {line_number}")
+                count += 1
+                fraction = _box_mask_fraction((cx, cy, width, height), effective_rectangles)
+                rows.append({"image": sample.image_rel, "split": sample.split, "group": sample.group,
+                             "class_id": class_id, "class_name": source.class_names[class_id],
+                             "label_line": line_number, "box_xywh": [cx, cy, width, height],
+                             "overlap_fraction": fraction})
+            if count != sample.box_count:
+                raise ValueError(f"antall bokser {count} avviker fra manifest {sample.box_count}")
+        except (OSError, UnicodeError, ValueError, TypeError) as exc:
+            errors.append(f"{sample.image_rel}: {exc}")
+    candidates = [row for row in rows if row["overlap_fraction"] > 0]
+    summary = {}
+    for split in ("train", "val", "test"):
+        subset = [row for row in rows if row["split"] == split]
+        selected = [row for row in subset if row["overlap_fraction"] > 0]
+        summary[split] = {"boxes": len(subset), "overlapping_boxes": len(selected),
+                          "overlapping_images": len({row["image"] for row in selected}),
+                          "at_least_half_masked": sum(row["overlap_fraction"] >= 0.5 for row in selected),
+                          "fully_masked": sum(row["overlap_fraction"] >= 1 - 1e-9 for row in selected)}
+    summary_by_class = {}
+    for class_name in source.class_names:
+        subset = [row for row in rows if row["class_name"] == class_name]
+        selected = [row for row in subset if row["overlap_fraction"] > 0]
+        summary_by_class[class_name] = {"boxes": len(subset), "overlapping_boxes": len(selected),
+                                        "overlapping_images": len({row["image"] for row in selected}),
+                                        "at_least_half_masked": sum(row["overlap_fraction"] >= 0.5 for row in selected),
+                                        "fully_masked": sum(row["overlap_fraction"] >= 1 - 1e-9 for row in selected)}
+    evidence = {"schema_version": 1, "source_fingerprint": source.source_fingerprint,
+                "preprocessing_fingerprint": identity["fingerprint"], "candidates": candidates}
+    digest = hashlib.sha256(json.dumps(evidence, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    return {**evidence, "overlap_fingerprint": digest, "status": "incomplete" if errors or not source.samples or source.errors else "complete",
+            "mask_enabled": bool(preprocessing.get("overlay_mask", {}).get("enabled")),
+            "box_count": len(rows), "candidate_count": len(candidates), "summary_by_split": summary, "summary_by_class": summary_by_class,
+            "errors": errors, "interpretation": "Geometrisk boks/mask-union med ImageDraws avrundede "
+            "pikseldekning før resize; ikke visuell fasit. Alle kandidater må vurderes av fagperson."}
+
+
 def run_audit(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
     integrity = config["integrity"]
     group_collisions = _group_split_issues(source)
@@ -127,6 +261,7 @@ def run_audit(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
         )
 
     overlay = config.get("preprocessing", {}).get("overlay_mask", {})
+    mask_box_audit = audit_mask_box_overlap(config, source)
     return {
         "schema_version": 1,
         "source_root": str(source.source_root),
@@ -158,6 +293,7 @@ def run_audit(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
             "candidates": near_duplicates,
             "interpretation": "Kandidater må vurderes manuelt; de er ikke automatisk duplikater.",
         },
+        "mask_box_overlap": mask_box_audit,
         "overlay_leakage_assessment": {
             "status": "unknown_no_local_ocr_or_manual_attestation",
             "claim": "Denne auditten hevder ikke at observasjonskodeoverlegg er fraværende.",

@@ -31,6 +31,7 @@ def parser() -> argparse.ArgumentParser:
     command_parser.add_argument("--confirm-full-training", action="store_true", help="Påkrevd ekstra bekreftelse for train")
     command_parser.add_argument("--allow-insufficient-data", action="store_true", help="Overstyr bare statistiske readiness-krav")
     command_parser.add_argument("--overlay-attestation", help="Manuell JSON-attestasjon for topperlegg")
+    command_parser.add_argument("--mask-box-attestation", help="Manuell JSON-attestasjon for visuell gjennomgang av alle maskerte boks-kandidater")
     command_parser.add_argument("--group-attestation", help="Manuell JSON-attestasjon for fysisk rør/inspeksjonsgruppe")
     command_parser.add_argument("--source-hash-attestation", help="Manuell JSON-attestasjon for manifest-/filhash-semantikk")
     return command_parser
@@ -73,6 +74,7 @@ def _prepare(args: argparse.Namespace):
         config,
         audit,
         overlay_attestation=args.overlay_attestation,
+        mask_box_attestation=args.mask_box_attestation,
         group_attestation=args.group_attestation,
         source_hash_attestation=args.source_hash_attestation,
         allow_insufficient_data=args.allow_insufficient_data,

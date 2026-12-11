@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 import copy
+import hashlib
 import json
 import tempfile
 from pathlib import Path
@@ -20,7 +21,12 @@ class GateTests(unittest.TestCase):
                                 'require_physical_group_attestation': False, 'require_source_hash_attestation': True}}
         audit = {'source_fingerprint': 'a' * 64, 'integrity': {'hard_failures': []},
                  'sample_summary': {'images': 3, 'positive_multilabel_images': 0,
-                                    'splits': {s: {'groups': 1, 'positive_images': {'tk': 1}} for s in ('train', 'val', 'test')}}}
+                                    'splits': {s: {'groups': 1, 'boxes': 0, 'positive_images': {'tk': 1}} for s in ('train', 'val', 'test')}}}
+        evidence = {'schema_version': 1, 'source_fingerprint': audit['source_fingerprint'],
+                    'preprocessing_fingerprint': preprocessing_identity(config['preprocessing'])['fingerprint'], 'candidates': []}
+        digest = hashlib.sha256(json.dumps(evidence, sort_keys=True, ensure_ascii=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+        audit['mask_box_overlap'] = {**evidence, 'status': 'complete', 'mask_enabled': True, 'candidate_count': 0, 'box_count': 0,
+                                     'overlap_fingerprint': digest}
         attestation = {'kind': 'manual_overlay_audit', 'source_fingerprint': 'a' * 64,
                        'preprocessing_fingerprint': preprocessing_identity(config['preprocessing'])['fingerprint'],
                        'approved_for_full_training': True, 'reviewer': 'test', 'reviewed_at': '2026-12-10'}
