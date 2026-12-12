@@ -1,0 +1,1 @@
+register_id,inspection_group,source_ref,frame_time,kategori,wrc_kode,bbox_cx,bbox_cy,bbox_w,bbox_h,certainty,needs_temporal_context,reviewer_decision,reviewer_note
