@@ -68,3 +68,91 @@ cache, treningsinnstillinger) er identisk.
 - Datagrunnlaget er svært lite og skjevt; readiness-kravet om minst 20 positive
   TK-bilder i train vil sannsynligvis **blokkere** full ASL-trening slik datasettet
   er nå. Dette, ikke valg av tap, er den egentlige flaskehalsen.
+
+## 2026-12-12 — gjennomgang av readiness-porter, datagrunnlag og overleggstekst
+
+**Ingen kode, config, bilder, labels eller splits er endret.** Alt under er
+read-only analyse. Tabeller, kontaktark og skript ligger lokalt i
+`runs/overlay_review_20261212/` (35 filer, ca. 24 MB). Mappen er git-ignorert og
+skal ikke publiseres, fordi bildene og tabellen viser adresser fra
+overleggsteksten.
+
+### Readiness-porter (dagens kode, `dinov2_asl_v1.yaml`, kjørt i minnet)
+- Integritet er OK: ingen harde feil, de kanoniske originalene er byte-identiske
+  med manifestet, og ingen grupper eller duplikater krysser splits.
+- 8 blokkere: 4 manglende attestasjoner (overlegg, fysisk gruppe,
+  hash-semantikk, maskeboks) og 4 statistiske (val/TK 4 < 5, test/TK 6 < 10,
+  test/RE 2 < 10, ingen bilder med både TK og RE).
+- `runs/ml004_asl_smoke_20261211/readiness.json` ble skrevet før `gates.py` fikk
+  maskeboks-porten, og viser derfor bare 7 blokkere. Ikke bruk den som status.
+- **Rettelse til oppføringen 2026-12-11:** train-kravet (20 positive per klasse)
+  er oppfylt (TK 26, RE 24). Blokkeringen kommer fra val, test og manglende
+  samforekomst, ikke fra train.
+
+### Maske mot annoterte bokser
+- Dagens toppmaske (0–18 % av høyden, full bredde) overlapper 30 av 52 TK-bokser
+  (9 minst halvt, 2 helt; begge de helt skjulte er i test) og 8 av 38 RE-bokser.
+  I snitt skjules 24 % av TK-boksarealet.
+- Målt tekstplassering per kamera (andel av bildehøyden):
+  - 960×720 (86 bilder) og 1280×720 (12 bilder): én linje på 9–13 %.
+  - 844×608 (16 bilder): linje 1 på 7–13 %, linje 2 på 14–19 %, av og til
+    linje 3 på 21–25 %. Helning og trykk står nederst i hjørnene
+    (y 86–96 %, x 0–35 % og 70–100 %).
+  - 1920×1080 (20 bilder): blokk øverst til venstre på 2–20 % (x 0–23 %), og en
+    alternativ layout på 9–12 %.
+- Dagens maske dekker ikke linje 3 og bunnhjørnene på 844-kameraet, og heller
+  ikke nederste linje (18–20 %) på 1920-kameraet.
+- En felles maske som dekker all målt tekst blir større (21,8 %) og gir omtrent
+  samme TK-tap. En egen maske per kamera halverer skjult TK-areal (24 % → 12,6 %)
+  og gir ingen helt skjulte TK-bokser. Det krever en kodeendring (maske valgt
+  etter bildestørrelse i dataset, audit og preprocessing-fingeravtrykk).
+  **Ikke gjennomført.**
+
+### Lekkasjefunn
+- To TK-bilder i train (gruppe `G-SOURCE-LCA-0004`) har operatørteksten
+  «sluk 1» nederst midt i bildet (y ≈ 83–88 %, x ≈ 40–66 %), utenfor alle
+  maskeområder. Det er det eneste funnet av tekst midt i bildet blant de 134.
+- Alle 16 bildene fra 844×608-kameraet er positive (11 TK, 5 RE), og ingen er
+  negative. Kameratypen kan bli en snarvei for modellen, og maskering fjerner
+  ikke det.
+- Helningsverdiene (°n/°r/°s) nederst på 844-kameraet kan korrelere med
+  retningsendring.
+- Overleggsteksten viser adresse på 21 bilder (18 fra 1920-kameraet, 3 fra
+  844-kameraet). Bildene er dermed ikke anonyme, selv om filnavn og grupper er
+  pseudonymisert.
+
+### Grupper og uavhengige observasjoner
+- Kobling bilde → kilde: 104 bilder kommer fra 33 Zapit-videoklipp på ca. 30 s,
+  med én video per gruppe. 30 bilder kommer fra rapportbilder, med én adresse
+  eller jobb per gruppe (via `data_v6/grupper.json`). Ingen gruppe blander
+  kilder.
+- Overleggsteksten er lest manuelt for alle 134 bildene (ingen lokal OCR). Tre
+  gruppepar har samme dato eller nabodato i ulike splits, og må avklares av en
+  fagperson:
+  - test `G-5814FB013036393D` ↔ val `G-SOURCE-LCA-0027`: 2025-05-09, kl. 08:56
+    og 11:36–11:56. Begge viser rustent støpejern, mulig samme jobb.
+  - train `G-8168ABFD6E0D6D49` ↔ test `G-SOURCE-LCA-0016`: 2024-10-14, kl. 10:55
+    og 11:44. Rørene ser ulike ut.
+  - train `G-ABADB760E6994045` ↔ test `G-F48CF2D619B6F834`: 2026-03-11 og
+    2026-03-10, samme kameratype.
+- Fire bilder fra 844-kameraet er datert 2003 (feil kameraklokke). Dato er derfor
+  ikke bevis for gruppetilhørighet på det kameraet.
+- Positive bilder og antall grupper de kommer fra:
+
+  | Split og klasse | Bilder | Grupper |
+  |---|---|---|
+  | val RE | 11 | 4 (7 bilder fra én gruppe) |
+  | test RE | 2 | 2 |
+  | test TK | 6 | 5 |
+  | val TK | 4 | 3 |
+
+  Portene teller bilder, ikke grupper, og overdriver derfor styrken i dataene.
+
+### Anbefalt rekkefølge (ikke startet)
+1. En fagperson avklarer de tre gruppeparene.
+2. Hent negative bilder fra 844-kameraet og flere RE-bilder.
+   `D:\zapit_videoer` har 771 videoer, men bare 33 er brukt.
+3. Lag egen maske per kamera, inkludert bunnhjørnene på 844-kameraet og
+   «sluk 1»-området. Gjøres som kodeendring med tester.
+4. Vurder å telle grupper, ikke bare bilder, i readiness-minimumene.
+5. Skriv attestasjonene først når maske og grupper er låst.
