@@ -22,6 +22,7 @@ export default function Settings() {
   const [settings, setSettings] = useState(() => getSettings())
   const [saved, setSaved] = useState({})
   const [backupMsg, setBackupMsg] = useState('')
+  const [backupBusy, setBackupBusy] = useState(false)
   const [modelMsg, setModelMsg] = useState('')
   const importRef = useRef()
   const modelRef = useRef()
@@ -190,18 +191,28 @@ export default function Settings() {
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
           {sectionHead('SIKKERHETSKOPIERING')}
           <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            All data (oppdrag, datasett, innstillinger) lagres kun lokalt i nettleseren.
+            Oppdrag, datasett og bilder lagres lokalt i nettleseren. Backup inkluderer
+            refererte rapportbilder, men ikke API-nøkler, videofiler eller pågående,
+            uferdige vurderingskøer.
             Lokallagring bruker nå <strong>{getStorageUsageKb()} KB</strong>.
             Eksporter jevnlig for å unngå tap ved sletting av nettleserdata.
+            Import erstatter oppdrag, datasett og innstillinger som finnes i filen.
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <button
-              onClick={() => { exportAllData(); setBackupMsg('✓ Backup lastet ned') ; setTimeout(() => setBackupMsg(''), 3000) }}
+              onClick={async () => {
+                setBackupBusy(true)
+                try { await exportAllData(); setBackupMsg('✓ Backup lastet ned') }
+                catch (error) { setBackupMsg(`✕ Kunne ikke eksportere: ${error.message}`) }
+                finally { setBackupBusy(false) }
+              }}
+              disabled={backupBusy}
               style={{ padding: '12px', border: `1.5px solid ${T.accentBorder}`, borderRadius: 8, background: T.accentLight, color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
               ↓ Eksporter backup
             </button>
             <button
               onClick={() => importRef.current?.click()}
+              disabled={backupBusy}
               style={{ padding: '12px', border: `1.5px solid ${T.successBorder}`, borderRadius: 8, background: T.successLight, color: T.success, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
               ↑ Importer backup
             </button>
@@ -210,17 +221,19 @@ export default function Settings() {
             onChange={e => {
               const file = e.target.files[0]
               if (!file) return
+              setBackupBusy(true)
               const reader = new FileReader()
-              reader.onload = ev => {
+              reader.onload = async ev => {
                 try {
-                  const result = importAllData(ev.target.result)
-                  setBackupMsg(`✓ Importert: ${result.jobs} oppdrag, ${result.dataset} datasett-oppføringer`)
+                  const result = await importAllData(ev.target.result)
+                  setSettings(getSettings())
+                  setBackupMsg(`✓ Importert: ${result.jobs} oppdrag, ${result.dataset} datasett-oppføringer, ${result.images} bilder`)
                   setTimeout(() => setBackupMsg(''), 4000)
-                } catch {
-                  setBackupMsg('✕ Ugyldig backup-fil')
-                  setTimeout(() => setBackupMsg(''), 3000)
-                }
+                } catch (error) {
+                  setBackupMsg(`✕ Import feilet: ${error.message}`)
+                } finally { setBackupBusy(false) }
               }
+              reader.onerror = () => { setBackupMsg('✕ Kunne ikke lese backupfilen'); setBackupBusy(false) }
               reader.readAsText(file)
               e.target.value = ''
             }} />

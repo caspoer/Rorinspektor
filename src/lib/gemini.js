@@ -1,5 +1,6 @@
 import { OBSERVATIONS } from '../constants/observations.js'
 import { getSettings } from './storage.js'
+import { formatReportObservations } from './reportContext.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
@@ -32,23 +33,30 @@ Regler:
 - Maks 3 avvik per frame
 - confidence er 0-100`
 
-function parseObsResults(parsed, batch) {
+function parseObsResults(parsed, batch, batchNumber) {
+  if (!Array.isArray(parsed)) throw new Error(`Gemini: analysesvaret for batch ${batchNumber} må være en liste.`)
   const results = []
   for (const obs of parsed) {
-    const frameIdx = obs.frameIndex ?? 0
-    const frame = batch[frameIdx] || batch[0]
+    if (!obs || typeof obs !== 'object' || Array.isArray(obs) || !Number.isInteger(obs.frameIndex) || obs.frameIndex < 0 || obs.frameIndex >= batch.length) {
+      throw new Error(`Gemini: ugyldig frameIndex i batch ${batchNumber}; analysen ble stoppet.`)
+    }
+    const observation = OBSERVATIONS.find(item => item.kode === obs.kode && item.id === obs.type)
+    if (!observation) throw new Error(`Gemini: ukjent eller motstridende observasjonskode/type i batch ${batchNumber}; analysen ble stoppet.`)
+    const frame = batch[obs.frameIndex]
     results.push({
       id: `OBS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      kode: obs.kode,
-      type: obs.type,
-      navn: obs.navn,
-      grad: obs.grad || 3,
-      klokke: obs.klokke || '12',
+      kode: observation.kode,
+      type: observation.id,
+      navn: observation.navn,
+      grad: null,
+      gradeSource: 'not_assessed',
+      suggestedGrad: obs.grad ?? null,
+      klokke: obs.klokke ?? null,
       merknad: obs.merknad || '',
       avstand: frame.distanceMeters,
       frameTime: frame.timeSeconds,
       frameBase64: frame.base64Jpeg,
-      confidence: obs.confidence || 70,
+      confidence: obs.confidence ?? null,
       status: 'pending',
     })
   }
@@ -84,7 +92,6 @@ async function geminiRequest(key, body, retries = 4) {
       continue
     }
 
-    const errText = await res.text().catch(() => '')
     if (res.status === 429) {
       throw new Error(
         'Gemini daglig kvote brukt opp (429). ' +
@@ -125,14 +132,12 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     parts.push({ text: PROMPT_ANALYSE(batch.length, jobInfo.rortype || jobInfo.material, jobInfo.dim) })
 
     const data = await geminiRequest(key, { contents: [{ parts }] })
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]'
-    const clean = text.replace(/```json|```/g, '').trim()
-
-    try {
-      results.push(...parseObsResults(JSON.parse(clean), batch))
-    } catch {
-      // Skip unparseable batch
-    }
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`Gemini: manglende analysesvar for batch ${b + 1}.`)
+    let parsed
+    try { parsed = JSON.parse(text.replace(/```json|```/g, '').trim()) }
+    catch (error) { throw new Error(`Gemini: ugyldig JSON i batch ${b + 1}; analysen ble stoppet.`, { cause: error }) }
+    results.push(...parseObsResults(parsed, batch, b + 1))
 
     // Throttle between batches to avoid RPM limits
     if (b < batches.length - 1) await sleep(INTER_BATCH_DELAY)
@@ -150,9 +155,7 @@ export async function generateReport(job, confirmedObs) {
     ? segs.map(s => `  ${s.navn || s.fraKum || 'Segment'}: ${s.fraKum || '?'} → ${s.tilKum || '?'}, Ø${s.dim || '?'}mm ${s.material || ''}, ${s.lengde || '?'}m`).join('\n')
     : `  Lednings-ID: ${job.ledId || '?'}, Fra: ${job.fraKum || '?'} → Til: ${job.tilKum || '?'}, Ø${job.dim || '?'}mm, ${job.lengde || '?'}m`
 
-  const obsText = confirmedObs
-    .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad || ''}`)
-    .join('\n')
+  const obsText = formatReportObservations(confirmedObs)
 
   const prompt = `Skriv en profesjonell rørinspeksjonsrapport på norsk (RIN T25:2012).
 

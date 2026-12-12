@@ -9,6 +9,8 @@ const BATCH_SIZE = 10
 export async function analyzeFrames(frames, jobInfo, onProgress) {
   const url = getServerUrl()
   if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger → AI-leverandør og legg inn server-URL.')
+  if (!globalThis.crypto?.randomUUID) throw new Error('Sikker analyse-ID er ikke tilgjengelig i denne nettleseren.')
+  const analysisId = `analysis-${globalThis.crypto.randomUUID()}`
 
   const batches = []
   for (let i = 0; i < frames.length; i += BATCH_SIZE) batches.push(frames.slice(i, i + BATCH_SIZE))
@@ -21,7 +23,9 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        frames: batches[b].map(f => ({
+        analysisId,
+        frames: batches[b].map((f, index) => ({
+          frameId: `${analysisId}:${b * BATCH_SIZE + index}`,
           base64Jpeg: f.base64Jpeg,
           timeSeconds: f.timeSeconds,
           distanceMeters: f.distanceMeters,

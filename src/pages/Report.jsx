@@ -5,11 +5,11 @@ import { getJob, saveJob, getSettings } from '../lib/storage.js'
 import { SEVERITY } from '../constants/observations.js'
 import { downloadPdf } from '../lib/exportPdf.js'
 import { generateReport } from '../lib/ai.js'
+import { loadReviewImage } from '../lib/findingsStore.js'
+import { confirmedReportObservations, observationFrameTime, reportImageUrl } from '../lib/reportContext.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
-
-const BLUE = '#1565C0'
 
 function fmtDist(m) {
   if (m == null || m === '') return ''
@@ -69,7 +69,7 @@ function PipeDiagram({ observations, totalLength }) {
   )
 }
 
-function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, videoUrl, onSeek }) {
+function SegmentReport({ job, seg, onLightbox, videoUrl, onSeek }) {
   const obs = (seg.obs || []).filter(o => o.status === 'confirmed').sort((a, b) => (a.avstand || 0) - (b.avstand || 0))
   const scale = seg.lengde > 0 ? `1:${Math.round(seg.lengde * 100 / 1.5)}` : ''
 
@@ -140,7 +140,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
                 return (
                   <tr key={o.id || i} style={{ background }}>
                     <td style={{ ...cellStyle, color, fontWeight: isDefect ? 700 : 400, whiteSpace: 'nowrap' }}>
-                      {fmtDist(o.avstand)}
+                      {fmtDist(o.avstand)}{o.avstandKilde === 'estimat' && <span title="Estimert fra tid × hastighet, ikke lest av inspektør"> (est.)</span>}
                     </td>
                     <td style={{ ...cellStyle, color, fontWeight: 700 }}>{o.kode}</td>
                     <td style={{ ...cellStyle, color }}>
@@ -154,7 +154,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
                     <td style={{ ...cellStyle, padding: '4px' }}>
                       {o.frameBase64 ? (
                         <img
-                          src={`data:image/jpeg;base64,${o.frameBase64}`}
+                          src={reportImageUrl(o.frameBase64)}
                           style={{ width: 48, height: 36, objectFit: 'cover', cursor: 'pointer', borderRadius: 3 }}
                           onClick={() => onLightbox(o)}
                         />
@@ -182,7 +182,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
           {obs.filter(o => o.frameBase64).map((o, i) => (
             <div key={o.id || i} style={{ border: '1px solid #E0E0E0', borderRadius: 4, marginBottom: 12, overflow: 'hidden' }}>
               <img
-                src={`data:image/jpeg;base64,${o.frameBase64}`}
+                src={reportImageUrl(o.frameBase64)}
                 style={{ width: '100%', display: 'block', cursor: 'pointer' }}
                 onClick={() => onLightbox(o)}
               />
@@ -200,7 +200,7 @@ function SegmentReport({ job, seg, reportText, settings, onLightbox, videoRef, v
       {videoUrl && obs.length > 0 && (
         <div style={{ marginBottom: 16 }}>
           {obs.map((o, i) => (
-            <button key={o.id || i} onClick={() => onSeek(o)}
+            <button key={o.id || i} onClick={() => onSeek(o)} disabled={observationFrameTime(o) == null} title={observationFrameTime(o) == null ? 'Tidspunkt for bildet er ikke registrert' : undefined}
               style={{ marginRight: 8, marginBottom: 6, padding: '5px 12px', background: '#E3F2FD', color: '#1565C0', border: '1px solid #90CAF9', borderRadius: 6, fontSize: 12, cursor: 'pointer', fontFamily: T.fontSans }}>
               ▶ {fmtDist(o.avstand)} {o.kode}
             </button>
@@ -215,7 +215,9 @@ export default function Report() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [job, setJob] = useState(() => getJob(id))
+  const [images, setImages] = useState({})
   const [reportText, setReportText] = useState('')
+  const [reportError, setReportError] = useState('')
   const [loadingReport, setLoadingReport] = useState(false)
   const [pdfLoading, setPdfLoading] = useState(false)
   const [lightboxObs, setLightboxObs] = useState(null)
@@ -224,28 +226,43 @@ export default function Report() {
   const videoRef = useRef()
   const settings = getSettings()
 
-  const reload = () => setJob(getJob(id))
-
   useEffect(() => {
-    if (!job) return
-    const allObs = (job.segmenter || []).flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
-    if (allObs.length > 0 && !reportText) {
-      setLoadingReport(true)
-      generateReport(job, allObs)
-        .then(setReportText)
-        .catch(() => setReportText('Rapport ikke tilgjengelig – sjekk API-nøkkel.'))
-        .finally(() => setLoadingReport(false))
-    }
-  }, [job?.id])
+    let cancelled = false
+    const keys = [...new Set((job?.segmenter || []).flatMap(segment =>
+      (segment.obs || []).filter(o => o.status === 'confirmed' && !o.frameBase64 && o.frameStorageKey)
+        .map(o => o.frameStorageKey)))]
+    Promise.all(keys.map(async key => {
+      try { return [key, { data: await loadReviewImage(key) }] }
+      catch { return [key, { error: true }] }
+    })).then(entries => {
+      if (!cancelled) setImages(Object.fromEntries(entries))
+    })
+    return () => { cancelled = true }
+  }, [job])
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Oppdrag ikke funnet</div>
 
-  const segs = job.segmenter || []
-  const allObs = segs.flatMap(s => (s.obs || []).filter(o => o.status === 'confirmed'))
-
+  const segs = (job.segmenter || []).map(seg => ({ ...seg, obs: (seg.obs || []).map(o => {
+    const stored = images[o.frameStorageKey]
+    return o.frameBase64 || !o.frameStorageKey ? o : { ...o, frameBase64: stored?.data || null, imageLoadError: !!stored?.error }
+  }) }))
+  const imagesPending = (job.segmenter || []).some(seg =>
+    (seg.obs || []).some(o => o.status === 'confirmed' && !o.frameBase64 && o.frameStorageKey && !images[o.frameStorageKey]))
+  const allObs = segs.flatMap(seg => (seg.obs || []).filter(o => o.status === 'confirmed'))
+  const handleGenerateReport = async () => {
+    const observations = confirmedReportObservations(job)
+    setLoadingReport(true)
+    setReportError('')
+    try { setReportText(await generateReport(job, observations)) }
+    catch (error) { setReportError(error.message || 'Kunne ikke generere vurdering.') }
+    finally { setLoadingReport(false) }
+  }
   const handlePdf = async () => {
     setPdfLoading(true)
-    try { await downloadPdf(job, allObs, reportText) }
+    try {
+      const warnings = await downloadPdf({ ...job, segmenter: segs }, reportText)
+      if (warnings.length) alert(`PDF ble opprettet, men noen bilder mangler:\n${warnings.join('\n')}`)
+    }
     catch (e) { alert('PDF-feil: ' + e.message) }
     finally { setPdfLoading(false) }
   }
@@ -265,9 +282,9 @@ export default function Report() {
 
   const seekTo = (obs) => {
     if (!videoRef.current) return
-    const seg = segs.find(s => (s.obs || []).some(o => o.id === obs.id))
-    const hastighet = seg?.hastighet || 0.1
-    videoRef.current.currentTime = (obs.avstand || 0) / hastighet
+    const time = observationFrameTime(obs)
+    if (time == null) return
+    videoRef.current.currentTime = time
     videoRef.current.play()
   }
 
@@ -299,7 +316,7 @@ export default function Report() {
             style={{ width: 44, height: 44, borderRadius: 22, background: '#1565C0', color: '#fff', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             🎬
           </button>
-          <button onClick={handlePdf} disabled={pdfLoading}
+          <button onClick={handlePdf} disabled={pdfLoading || imagesPending}
             style={{ width: 44, height: 44, borderRadius: 22, background: '#C62828', color: '#fff', border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {pdfLoading ? '…' : 'PDF'}
           </button>
@@ -307,6 +324,11 @@ export default function Report() {
       </div>
 
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '20px 16px 100px' }}>
+
+        {imagesPending && <p role="status">Henter lagrede observasjonsbilder …</p>}
+        {Object.values(images).some(image => image.error) && (
+          <p role="alert">Ett eller flere lagrede observasjonsbilder kunne ikke hentes. Kontroller bildene før rapporten brukes.</p>
+        )}
 
         {/* ── RAPPORT HEADING ── */}
         <div style={{ background: '#fff', border: '1px solid #E0E0E0', borderRadius: 4, padding: '20px 24px', marginBottom: 20 }}>
@@ -352,6 +374,15 @@ export default function Report() {
           </div>
 
           {/* Beskrivelse */}
+          <div style={{ marginBottom: 16 }}>
+            <button onClick={handleGenerateReport} disabled={loadingReport}>
+              Generer AI-vurdering
+            </button>
+            <div style={{ fontSize: 12, color: T.textMuted, marginTop: 4 }}>
+              Kan sende oppdrags- og observasjonstekst til valgt AI-leverandør. Bilder sendes ikke av denne funksjonen.
+            </div>
+            {reportError && <p role="alert">{reportError}</p>}
+          </div>
           {(reportText || loadingReport) && (
             <div style={{ marginBottom: 16 }}>
               <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Beskrivelse</h3>
@@ -381,8 +412,8 @@ export default function Report() {
         {segs.map(seg => (
           <div key={seg.id} id={`seg-${seg.id}`} style={{ background: '#fff', border: '1px solid #E0E0E0', borderRadius: 4, padding: '20px 16px', marginBottom: 20 }}>
             <SegmentReport
-              job={job} seg={seg} reportText={reportText} settings={settings}
-              onLightbox={setLightboxObs} videoRef={videoRef} videoUrl={videoUrl} onSeek={seekTo}
+              job={job} seg={seg}
+              onLightbox={setLightboxObs} videoUrl={videoUrl} onSeek={seekTo}
             />
           </div>
         ))}
@@ -398,7 +429,7 @@ export default function Report() {
       {lightboxObs && (
         <div onClick={() => setLightboxObs(null)}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <img src={`data:image/jpeg;base64,${lightboxObs.frameBase64}`} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          <img src={reportImageUrl(lightboxObs.frameBase64)} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
           <div style={{ marginTop: 12, fontSize: 14, color: '#fff', textAlign: 'center' }}>
             {lightboxObs.kode} · {fmtDist(lightboxObs.avstand)} · {lightboxObs.navn}
             {lightboxObs.grad ? ` · Grad ${lightboxObs.grad}` : ''}
@@ -426,7 +457,7 @@ export default function Report() {
                 <p style={{ fontSize: 12, color: T.textMuted, marginBottom: 8 }}>Klikk ▶ for å hoppe til observasjon:</p>
                 <div style={{ maxHeight: 200, overflowY: 'auto' }}>
                   {allObs.map((o, i) => (
-                    <button key={o.id || i} onClick={() => seekTo(o)}
+                    <button key={o.id || i} onClick={() => seekTo(o)} disabled={observationFrameTime(o) == null} title={observationFrameTime(o) == null ? 'Tidspunkt for bildet er ikke registrert' : undefined}
                       style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: '#F5F5F5', border: 'none', borderBottom: '1px solid #E0E0E0', cursor: 'pointer', fontSize: 13, fontFamily: T.fontSans }}>
                       ▶ {fmtDist(o.avstand)} — {o.kode} {o.navn}
                     </button>

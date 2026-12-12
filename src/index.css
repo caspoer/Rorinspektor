@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Skann bare appens kildekode. Uten source() skanner Tailwind hele prosjektmappa,
+   inkludert usporede Python-miljøer, treningskjøringer og bildemapper (~8 GB),
+   og produksjonsbygget henger. Appen bruker inline-stiler, ikke Tailwind-klasser. */
+@import "tailwindcss" source("../src");
 
 * {
   box-sizing: border-box;

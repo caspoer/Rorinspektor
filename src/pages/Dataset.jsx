@@ -5,6 +5,7 @@ import { getDataset, deleteFromDataset, saveToDataset, getFrameInterval, getSett
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { startTraining, getTrainingStatus } from '../lib/yolo.js'
+import { loadReviewImage } from '../lib/findingsStore.js'
 import { T } from '../theme.js'
 
 const ACCEPTED_VIDEO = 'video/mp4,video/quicktime,video/x-msvideo,video/avi,video/3gpp,video/x-ms-wmv,video/webm,video/x-matroska,video/*'
@@ -13,7 +14,8 @@ const YOLO_CLASSES = OBSERVATIONS.map((o, i) => ({ id: i, kode: o.kode, navn: o.
 const emptyAnnotation = () => ({ type: OBSERVATIONS[0].id, kode: OBSERVATIONS[0].kode, grad: 3, klokke: '12', merknad: '' })
 
 export default function Dataset() {
-  const [entries, setEntries] = useState([])
+  const [entries, setEntries] = useState(() => getDataset())
+  const [storedImages, setStoredImages] = useState({})
   const [filter, setFilter] = useState('all')
   const [showClassModal, setShowClassModal] = useState(false)
 
@@ -34,7 +36,22 @@ export default function Dataset() {
   const [trainStatus, setTrainStatus] = useState(null)
   const [trainMsg, setTrainMsg] = useState('')
 
-  useEffect(() => { setEntries(getDataset()) }, [])
+  useEffect(() => {
+    let cancelled = false
+    const keys = [...new Set(entries.filter(e => !e.image_url && e.frameStorageKey).map(e => e.frameStorageKey))]
+    Promise.all(keys.map(async key => {
+      try {
+        const image = await loadReviewImage(key)
+        return [key, { url: image.startsWith('data:') ? image : `data:image/jpeg;base64,${image}` }]
+      } catch { return [key, { error: true }] }
+    })).then(result => { if (!cancelled) setStoredImages(Object.fromEntries(result)) })
+    return () => { cancelled = true }
+  }, [entries])
+
+  const hydratedEntries = entries.map(entry => entry.image_url || !entry.frameStorageKey ? entry : {
+    ...entry, image_url: storedImages[entry.frameStorageKey]?.url || '',
+  })
+  const missingStoredImages = entries.some(entry => !entry.image_url && entry.frameStorageKey && !storedImages[entry.frameStorageKey]?.url)
 
   useEffect(() => {
     if (!getSettings().yoloServerUrl) return
@@ -47,7 +64,8 @@ export default function Dataset() {
   const handleTrain = async () => {
     setTrainMsg('')
     try {
-      const result = await startTraining(entries, 50)
+      if (missingStoredImages) throw new Error('Vent på bildene, eller kontroller bilder som ikke kunne hentes før trening.')
+      const result = await startTraining(hydratedEntries, 50)
       setTrainMsg(`✓ Trening startet (${result.samples_received} prøver, ${result.epochs} epoker)`)
     } catch (err) {
       setTrainMsg('✕ ' + err.message)
@@ -57,9 +75,13 @@ export default function Dataset() {
   const reload = () => setEntries(getDataset())
 
   const types = ['all', ...new Set(entries.map(e => e.observation_type).filter(Boolean))]
-  const filtered = filter === 'all' ? entries : entries.filter(e => e.observation_type === filter)
+  const filtered = filter === 'all' ? hydratedEntries : hydratedEntries.filter(e => e.observation_type === filter)
 
   const exportJSON = () => {
+    if (filtered.some(entry => entry.frameStorageKey && !entry.image_url)) {
+      alert('Vent på bildene, eller kontroller bilder som ikke kunne hentes før eksport.')
+      return
+    }
     const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -378,7 +400,9 @@ export default function Dataset() {
                   {entry.image_url ? (
                     <img src={entry.image_url} alt="" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
                   ) : (
-                    <div style={{ height: 80, background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: T.textMuted }}>📷</div>
+                    <div style={{ height: 80, background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: T.textMuted }}>
+                      {entry.frameStorageKey ? (storedImages[entry.frameStorageKey]?.error ? 'Bildet kunne ikke hentes' : 'Henter bilde …') : 'Ingen bilder'}
+                    </div>
                   )}
                   <div style={{ padding: '10px 12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>

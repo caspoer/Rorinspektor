@@ -85,7 +85,12 @@ export default function NewJob() {
   const setO = (k, v) => setOppdrag(p => ({ ...p, [k]: v }))
   const setS = (k, v) => setSeg(p => ({ ...p, [k]: v }))
 
-  const hasApiKey = !!getApiKey()
+  // Samme vurdering som Analyze.jsx: YOLO trenger server-URL, ikke API-nøkkel.
+  const hasApiKey = settings.aiProvider === 'gemini'
+    ? !!settings.geminiApiKey
+    : settings.aiProvider === 'yolo'
+    ? !!settings.yoloServerUrl
+    : !!getApiKey()
 
   useEffect(() => {
     const timer = setTimeout(async () => {

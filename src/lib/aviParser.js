@@ -303,81 +303,44 @@ async function decodeFrameToCanvas(rawBytes, jpegHeaders = null) {
 
 async function pickSharpestFrame(bytes, candidates, jpegHeaders) {
   let best = null
-  for (const { offset, size } of candidates) {
-    const { canvas, fallback } = await decodeFrameToCanvas(bytes.subarray(offset, offset + size), jpegHeaders)
+  for (const { offset, size, frameIndex } of candidates) {
+    const { canvas } = await decodeFrameToCanvas(bytes.subarray(offset, offset + size), jpegHeaders)
     if (!canvas) {
-      if (!best) best = { score: -1, base64: fallback }
       continue
     }
     const score = scoreCanvas(canvas)
     if (!best || score > best.score) {
       const base64 = canvas.toDataURL('image/jpeg', 0.78).split(',')[1]
-      best = { score, base64 }
+      best = { score, base64, frameIndex }
     }
   }
-  return best || { score: 0, base64: '' }
+  if (!best) throw new Error('Kunne ikke dekode noen bilder i AVI-intervallet lokalt. Konverter lokalt til MP4 før analyse.')
+  return best
 }
 
-// ── Raw MJPEG fallback (no RIFF structure) ────────────────────────────────────
-
-async function extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress, jpegHeaders) {
-  const frames = []
-  let i = 0
-  while (i < bytes.length - 1) {
-    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8) {
-      let j = i + 2
-      while (j < bytes.length - 1) {
-        if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) {
-          frames.push({ start: i, end: j + 2 })
-          i = j + 2; break
-        }
-        j++
-      }
-      if (j >= bytes.length - 1) break
-    } else { i++ }
-  }
-  if (frames.length === 0) throw new Error('Fant ingen JPEG-frames i filen.')
-  const fps = 25
-  const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
-  const totalIntervals = Math.ceil(frames.length / intervalFrames)
-  const results = []
-  let outIdx = 0
-  for (let s = 0; s < frames.length; s += intervalFrames) {
-    const candidates = pickCandidates(frames, s, intervalFrames, CANDIDATES_PER_INTERVAL)
-      .map(({ start, end }) => ({ offset: start, size: end - start }))
-    const best = await pickSharpestFrame(bytes, candidates, jpegHeaders)
-    const timeSeconds = s / fps
-    results.push({
-      timeSeconds,
-      distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
-      base64Jpeg: best.base64,
-    })
-    outIdx++
-    if (onProgress) onProgress(outIdx, totalIntervals)
-  }
-  return results
-}
-
-function pickCandidates(arr, startIdx, intervalFrames, count) {
-  const end = Math.min(arr.length, startIdx + intervalFrames)
-  const span = end - startIdx
-  if (span <= 1) return [arr[startIdx]]
+function pickCandidates(arr, count) {
+  const span = arr.length
+  if (span <= 1) return arr
   const n = Math.min(count, span)
   const step = (span - 1) / (n - 1)
   const out = []
-  for (let i = 0; i < n; i++) out.push(arr[startIdx + Math.round(i * step)])
+  for (let i = 0; i < n; i++) {
+    out.push(arr[Math.round(i * step)])
+  }
   return out
 }
 
 // ── Main AVI extractor ────────────────────────────────────────────────────────
 
 export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onProgress) {
+  if (!Number.isFinite(intervalSeconds) || intervalSeconds <= 0) throw new Error('Bildeintervallet må være et positivt tall.')
+  if (!Number.isFinite(hastighet) || hastighet < 0) throw new Error('Hastigheten må være et ikke-negativt tall.')
   const buffer = await file.arrayBuffer()
   const view = new DataView(buffer)
   const bytes = new Uint8Array(buffer)
 
-  if (readFourCC(view, 0) !== 'RIFF') {
-    return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress, null)
+  if (buffer.byteLength < 12 || readFourCC(view, 0) !== 'RIFF') {
+    throw new Error('Filen mangler AVI-tidsinformasjon. Konverter lokalt til MP4 før analyse.')
   }
   if (readFourCC(view, 8) !== 'AVI ') throw new Error('Ikke en gyldig AVI-fil')
 
@@ -405,13 +368,15 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   const avih = findChunk(view, hdrlOffset, hdrlEnd, 'avih')
   if (!avih) throw new Error('AVI-filen mangler avih-chunk')
   const microSecPerFrame = readU32LE(view, avih.offset)
-  const fps = microSecPerFrame > 0 ? 1_000_000 / microSecPerFrame : 25
+  let fps = microSecPerFrame > 0 ? 1_000_000 / microSecPerFrame : 0
 
   // ── Find video stream: strl → strh (vids) + strf (BITMAPINFOHEADER) ──────
   let strlPos = hdrlOffset
   let codec = ''
   let vidW = 0, vidH = 0
   let strfExtra = null
+  let streamIndex = 0
+  let videoStream = null
 
   while (strlPos < hdrlEnd) {
     const cc = readFourCC(view, strlPos)
@@ -421,7 +386,13 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
       const innerEnd = strlPos + 8 + sz
       const strh = findChunk(view, inner, innerEnd, 'strh')
       if (strh && readFourCC(view, strh.offset) === 'vids') {
+        videoStream = streamIndex
         codec = readFourCC(view, strh.offset + 4).trim().toUpperCase()
+        if (strh.size >= 28) {
+          const scale = readU32LE(view, strh.offset + 20)
+          const rate = readU32LE(view, strh.offset + 24)
+          if (scale > 0 && rate > 0) fps = rate / scale
+        }
         const strf = findChunk(view, inner, innerEnd, 'strf')
         if (strf && strf.size >= 12) {
           vidW = readU32LE(view, strf.offset + 4)   // BITMAPINFOHEADER.biWidth
@@ -434,9 +405,13 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
         }
         break
       }
+      streamIndex++
     }
     strlPos += 8 + sz + (sz & 1)
   }
+
+  if (videoStream == null) throw new Error('AVI-filen mangler en identifiserbar videostrøm. Konverter lokalt til MP4 før analyse.')
+  if (!Number.isFinite(fps) || fps <= 0) throw new Error('AVI-filen mangler gyldig bildetaktrate; konverter lokalt til MP4 før analyse.')
 
   if (codec !== 'MJPG' && codec !== 'MJPEG' && codec !== '') {
     throw new Error(
@@ -448,23 +423,28 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   // ── Collect video chunks from movi (any NNdc/NNdb stream) ────────────────
   const frameOffsets = []
   let scanPos = moviOffset
+  let frameIndex = 0
   while (scanPos + 8 <= moviEnd) {
     const cc = readFourCC(view, scanPos)
     const sz = readU32LE(view, scanPos + 4)
-    const isVideo = sz > 0 && cc.length === 4 &&
-      (cc[2] === 'd' || cc[2] === 'D') && (cc[3] === 'c' || cc[3] === 'b') &&
-      ((cc[0] >= '0' && cc[0] <= '9') || (cc[0] >= 'a' && cc[0] <= 'f')) &&
-      ((cc[1] >= '0' && cc[1] <= '9') || (cc[1] >= 'a' && cc[1] <= 'f'))
+    const isVideo = cc.slice(0, 2).toLowerCase() === videoStream.toString(16).padStart(2, '0') &&
+      cc[2].toLowerCase() === 'd' && ['c', 'b'].includes(cc[3].toLowerCase())
     if (isVideo) {
-      frameOffsets.push({ offset: scanPos + 8, size: sz })
+      if (sz > 0) frameOffsets.push({ offset: scanPos + 8, size: sz, frameIndex })
+      frameIndex++
     } else if (cc === 'LIST') {
       scanPos += 12; continue
     }
     scanPos += 8 + sz + (sz & 1)
   }
 
+  const windowBounds = index => `${index * intervalSeconds}–${(index + 1) * intervalSeconds} sekunder`
+  const missingWindow = index => new Error(
+    `AVI-filen mangler bilder i tidsvinduet ${windowBounds(index)}. Analysen ble stoppet fordi videodekningen er ufullstendig.`
+  )
+  if (frameOffsets.length === 0 && frameIndex > 0) throw missingWindow(0)
   if (frameOffsets.length === 0) {
-    return extractRawMjpeg(bytes, intervalSeconds, hastighet, onProgress, null)
+    throw new Error('Fant ingen videobilder med pålitelig tidsrekkefølge i AVI-filen. Konverter lokalt til MP4 før analyse.')
   }
 
   const f0 = frameOffsets[0]
@@ -495,23 +475,42 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
     jpegHeaders.push(buildJpegHeader(w, h, 0x11))  // 4:4:4
   }
 
-  const intervalFrames = Math.max(1, Math.round(intervalSeconds * fps))
-  const startIndices = []
-  for (let i = 0; i < frameOffsets.length; i += intervalFrames) startIndices.push(i)
+  // Use actual frame time, not the position in the compacted frameOffsets
+  // array: empty chunks still consume time. Missing windows are errors rather
+  // than silently borrowing from the next interval or claiming full coverage.
+  const windows = new Map()
+  for (const frame of frameOffsets) {
+    const windowIndex = Math.floor((frame.frameIndex / fps) / intervalSeconds)
+    if (!windows.has(windowIndex)) windows.set(windowIndex, [])
+    windows.get(windowIndex).push(frame)
+  }
+
+  let expectedWindow = 0
+  for (const windowIndex of windows.keys()) {
+    if (windowIndex !== expectedWindow) throw missingWindow(expectedWindow)
+    expectedWindow++
+  }
+  const lastWindow = Math.floor(((frameIndex - 1) / fps) / intervalSeconds)
+  if (expectedWindow <= lastWindow) throw missingWindow(expectedWindow)
 
   const results = []
-  for (let s = 0; s < startIndices.length; s++) {
-    const startIdx = startIndices[s]
-    const candidates = pickCandidates(frameOffsets, startIdx, intervalFrames, CANDIDATES_PER_INTERVAL)
-    const best = await pickSharpestFrame(bytes, candidates, jpegHeaders)
-    const timeSeconds = startIdx / fps
+  let processed = 0
+  for (const [windowIndex, framesInWindow] of windows.entries()) {
+    const candidates = pickCandidates(framesInWindow, CANDIDATES_PER_INTERVAL)
+    let best
+    try { best = await pickSharpestFrame(bytes, candidates, jpegHeaders) }
+    catch (error) {
+      throw new Error(`Kunne ikke dekode bilder i AVI-tidsvinduet ${windowBounds(windowIndex)}. Analysen ble stoppet.`, { cause: error })
+    }
+    const timeSeconds = best.frameIndex / fps
     results.push({
       timeSeconds,
       distanceMeters: parseFloat((timeSeconds * hastighet).toFixed(2)),
       base64Jpeg: best.base64,
       sharpness: Math.round((best.score || 0) * 10) / 10,
     })
-    if (onProgress) onProgress(s + 1, startIndices.length)
+    processed++
+    if (onProgress) onProgress(processed, windows.size)
   }
   return results
 }

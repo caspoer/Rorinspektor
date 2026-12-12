@@ -1,5 +1,6 @@
 import { OBSERVATIONS } from '../constants/observations.js'
 import { getApiKey } from './storage.js'
+import { formatReportObservations } from './reportContext.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
@@ -86,31 +87,35 @@ Regler:
     }
 
     const data = await res.json()
-    const text = data.content?.find(b => b.type === 'text')?.text || '[]'
-    const clean = text.replace(/```json|```/g, '').trim()
-
-    try {
-      const parsed = JSON.parse(clean)
-      for (const obs of parsed) {
-        const frameIdx = obs.frameIndex ?? 0
-        const frame = batch[frameIdx] || batch[0]
-        results.push({
-          id: `OBS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          kode: obs.kode,
-          type: obs.type,
-          navn: obs.navn,
-          grad: obs.grad || 3,
-          klokke: obs.klokke || '12',
-          merknad: obs.merknad || '',
-          avstand: frame.distanceMeters,
-          frameTime: frame.timeSeconds,
-          frameBase64: frame.base64Jpeg,
-          confidence: obs.confidence || 70,
-          status: 'pending',
-        })
+    const text = data.content?.find(part => part.type === 'text')?.text
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`Anthropic: manglende analysesvar for batch ${b + 1}.`)
+    let parsed
+    try { parsed = JSON.parse(text.replace(/```json|```/g, '').trim()) }
+    catch (error) { throw new Error(`Anthropic: ugyldig JSON i batch ${b + 1}; analysen ble stoppet.`, { cause: error }) }
+    if (!Array.isArray(parsed)) throw new Error(`Anthropic: analysesvaret for batch ${b + 1} må være en liste.`)
+    for (const obs of parsed) {
+      if (!obs || typeof obs !== 'object' || Array.isArray(obs) || !Number.isInteger(obs.frameIndex) || obs.frameIndex < 0 || obs.frameIndex >= batch.length) {
+        throw new Error(`Anthropic: ugyldig frameIndex i batch ${b + 1}; analysen ble stoppet.`)
       }
-    } catch {
-      // Skip unparseable batch
+      const observation = OBSERVATIONS.find(item => item.kode === obs.kode && item.id === obs.type)
+      if (!observation) throw new Error(`Anthropic: ukjent eller motstridende observasjonskode/type i batch ${b + 1}; analysen ble stoppet.`)
+      const frame = batch[obs.frameIndex]
+      results.push({
+        id: `OBS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        kode: observation.kode,
+        type: observation.id,
+        navn: observation.navn,
+        grad: null,
+        gradeSource: 'not_assessed',
+        suggestedGrad: obs.grad ?? null,
+        klokke: obs.klokke ?? null,
+        merknad: obs.merknad || '',
+        avstand: frame.distanceMeters,
+        frameTime: frame.timeSeconds,
+        frameBase64: frame.base64Jpeg,
+        confidence: obs.confidence ?? null,
+        status: 'pending',
+      })
     }
   }
 
@@ -126,9 +131,7 @@ export async function generateReport(job, confirmedObs) {
     ? segs.map(s => `  ${s.navn || s.fraKum || 'Segment'}: ${s.fraKum || '?'} → ${s.tilKum || '?'}, Ø${s.dim || '?'}mm ${s.material || ''}, ${s.lengde || '?'}m`).join('\n')
     : `  Lednings-ID: ${job.ledId || '?'}, Fra: ${job.fraKum || '?'} → Til: ${job.tilKum || '?'}, Ø${job.dim || '?'}mm, ${job.lengde || '?'}m`
 
-  const obsText = confirmedObs
-    .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad || ''}`)
-    .join('\n')
+  const obsText = formatReportObservations(confirmedObs)
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',

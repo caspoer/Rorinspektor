@@ -2,6 +2,7 @@ import os
 import io
 import math
 import base64
+import hashlib
 import json
 import shutil
 import threading
@@ -9,7 +10,7 @@ import time
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -98,21 +99,16 @@ def estimate_klokke(x: float, y: float) -> str:
     return str(hour) if hour > 0 else "12"
 
 
-def confidence_to_grad(conf: float) -> int:
-    if conf >= 0.80: return 5
-    if conf >= 0.65: return 4
-    if conf >= 0.50: return 3
-    return 2
-
-
 class Frame(BaseModel):
     base64Jpeg: str
     timeSeconds: float
     distanceMeters: float
+    frameId: Optional[str] = None
 
 
 class AnalyzeRequest(BaseModel):
     frames: List[Frame]
+    analysisId: Optional[str] = None
     dim: Optional[str] = "150"
     material: Optional[str] = "Plast"
 
@@ -142,39 +138,52 @@ def health():
 def analyze(req: AnalyzeRequest):
     from PIL import Image
 
+    # Validate the entire request before loading/running the model. Otherwise a
+    # bad later image could silently produce a misleading partial result.
+    decoded = []
+    for index, frame in enumerate(req.frames):
+        try:
+            img_bytes = base64.b64decode(frame.base64Jpeg, validate=True)
+            with Image.open(io.BytesIO(img_bytes)) as source:
+                img = source.convert("RGB")
+            decoded.append((frame, img, hashlib.sha256(img_bytes).hexdigest()))
+        except Exception:
+            # Avoid returning or logging frame contents or decoder details.
+            raise HTTPException(status_code=422, detail=f"Bilde {index + 1} kunne ikke dekodes. Analysen ble stoppet uten delvise resultater.") from None
+
     yolo = get_model()
     findings = []
-
-    for frame in req.frames:
-        try:
-            img_bytes = base64.b64decode(frame.base64Jpeg)
-            img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-        except Exception as ex:
-            print(f"[analyze] Skipped unreadable frame at {frame.timeSeconds}s: {ex}")
-            continue
+    for frame, img, image_digest in decoded:
 
         results = yolo(img, verbose=False)
-        seen = set()
+        box_ordinal = 0
         for result in results:
             for box in result.boxes:
                 cls_id = int(box.cls[0])
                 conf = float(box.conf[0])
                 if conf < 0.35: continue
                 cls_name = yolo.names[cls_id]
-                if cls_name in seen: continue
-                seen.add(cls_name)
-
                 kode, navn = CLASS_MAP.get(cls_name, (cls_name.upper()[:6], cls_name))
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cx = ((x1 + x2) / 2) / img.width
                 cy = ((y1 + y2) / 2) / img.height
                 klokke = estimate_klokke(cx, cy)
 
+                # Analysis/frame IDs distinguish identical frames from separate
+                # videos and batches. For legacy callers, image hash and time
+                # give a deterministic fallback but cannot identify a video.
+                identity = [req.analysisId, frame.frameId, frame.timeSeconds,
+                            image_digest, cls_id, [x1, y1, x2, y2], box_ordinal]
+                finding_id = hashlib.sha256(json.dumps(identity, ensure_ascii=True,
+                                                      separators=(',', ':')).encode('utf-8')).hexdigest()
+                box_ordinal += 1
                 findings.append({
-                    "id": f"OBS-{int(frame.timeSeconds * 1000)}-{cls_id}",
+                    "id": f"OBS-{finding_id}",
                     "kode": kode, "type": cls_name, "navn": navn,
-                    "grad": confidence_to_grad(conf), "klokke": klokke, "merknad": "",
+                    # Detection confidence is not an assessment of defect severity.
+                    "grad": None, "gradeSource": "not_assessed", "klokke": klokke, "merknad": "",
                     "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
+                    "analysisId": req.analysisId, "frameId": frame.frameId,
                     "frameBase64": frame.base64Jpeg,
                     "confidence": round(conf * 100), "status": "pending",
                 })

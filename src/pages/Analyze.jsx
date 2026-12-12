@@ -165,9 +165,9 @@ export default function Analyze() {
         {videoUrl && (
           <>
             <video src={videoUrl} controls style={{ width: '100%', borderRadius: 10, marginBottom: 4, maxHeight: 160, background: '#000' }} />
-            {videoFile && /\.avi$/i.test(videoFile.name) && (
+            {videoFile && /\.avi$/i.test(videoFile.name) && !error && (
               <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 10, fontStyle: 'italic' }}>
-                AVI-forhåndsvisning vises som sort — frame-ekstraksjon fungerer likevel.
+                AVI-forhåndsvisning kan vises som sort. Bildeuttrekk virker likevel for AVI med MJPEG.
               </div>
             )}
           </>

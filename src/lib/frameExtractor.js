@@ -1,45 +1,49 @@
 import { extractFramesFromAvi } from './aviParser.js'
 import { scoreCanvas } from './sharpness.js'
-import { getSettings } from './storage.js'
 
 const MAX_W = 640
 const CANDIDATES_PER_INTERVAL = 3
 
-async function extractFramesViaServer(videoFile, intervalSeconds, hastighet, onProgress) {
-  const serverUrl = (getSettings().yoloServerUrl || '').trim().replace(/\/$/, '')
-  if (!serverUrl) return null
+const UNDECODABLE_VIDEO =
+  'Nettleseren kan ikke dekode bildene i denne videoen (bildesporet har størrelse 0×0). ' +
+  'Vanlig årsak er eldre MPEG-4 Part 2 («FMP4») eller H.265. ' +
+  'Konverter filen til MP4 (H.264) med for eksempel HandBrake eller VLC, og prøv igjen.'
 
-  if (onProgress) onProgress(0, 1)
-  const formData = new FormData()
-  formData.append('file', videoFile)
-  formData.append('interval_seconds', String(intervalSeconds))
-  formData.append('hastighet', String(hastighet))
+/** MP4/MOV (ISO-mediefil) har «ftyp» på byte 4–7, uansett filendelse. */
+export function isIsoMediaHeader(bytes) {
+  return bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70
+}
 
-  try {
-    const res = await fetch(`${serverUrl}/extract-frames`, { method: 'POST', body: formData })
-    if (!res.ok) return null
-    const data = await res.json()
-    if (data.error || !Array.isArray(data.frames) || data.frames.length === 0) return null
-    if (onProgress) onProgress(1, 1)
-    return data.frames
-  } catch {
-    return null
-  }
+async function readHeader(file, length) {
+  const buffer = typeof file.slice === 'function'
+    ? await file.slice(0, length).arrayBuffer()
+    : await file.arrayBuffer()
+  return new Uint8Array(buffer, 0, Math.min(length, buffer.byteLength))
 }
 
 export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
+  if (!Number.isFinite(intervalSeconds) || intervalSeconds <= 0) throw new Error('Bildeintervallet må være et positivt tall.')
+  if (!Number.isFinite(hastighet) || hastighet < 0) throw new Error('Hastigheten må være et ikke-negativt tall.')
   const name = videoFile.name.toLowerCase()
   const type = videoFile.type.toLowerCase()
-  const isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
+  let isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
+  let source = videoFile
+  if (isAvi && isIsoMediaHeader(await readHeader(videoFile, 12))) {
+    // Noen kameraer lagrer MP4-filer med endelsen .avi. Les dem som vanlig video, ikke som RIFF-AVI.
+    isAvi = false
+    if (typeof videoFile.slice === 'function') source = videoFile.slice(0, videoFile.size, 'video/mp4')
+  }
   if (isAvi) {
-    // Server-side extraction handles proprietary MJPEG cameras that browsers can't decode
-    const serverFrames = await extractFramesViaServer(videoFile, intervalSeconds, hastighet, onProgress)
-    if (serverFrames) return serverFrames
-    return extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+    // The original video remains local; unsupported codecs produce a clear error.
+    try {
+      return await extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
+    } catch (error) {
+      throw new Error(`Kunne ikke trekke ut AVI-bilder lokalt: ${error.message || 'ukjent feil'}`, { cause: error })
+    }
   }
 
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(videoFile)
+    const url = URL.createObjectURL(source)
     const video = document.createElement('video')
     video.muted = true
     video.preload = 'metadata'
@@ -88,7 +92,7 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
 
         candIdx++
         if (candIdx >= CANDIDATES_PER_INTERVAL) {
-          const t = targets[targetIdx]
+          const t = bestForTarget.time
           frames.push({
             timeSeconds: t,
             distanceMeters: parseFloat((t * hastighet).toFixed(2)),
@@ -111,7 +115,24 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
         })
       }
 
-      video.addEventListener('seeked', () => waitForDecodedFrame(drawAndScore))
+      // drawAndScore kjører i en timer. Et unntak der ville ellers ikke nå løftet,
+      // og analysen ville hengt på «Trekker ut frames... 0/0» uten feilmelding.
+      let failed = false
+      const drawAndScoreSafely = () => {
+        if (failed) return
+        try {
+          // Etter seeked har en dekodbar video alltid bildestørrelse. 0×0 betyr at
+          // nettleseren leste beholderen, men ikke kan dekode videosporet.
+          if (!(video.videoWidth > 0 && video.videoHeight > 0)) throw new Error(UNDECODABLE_VIDEO)
+          drawAndScore()
+        } catch (error) {
+          failed = true
+          URL.revokeObjectURL(url)
+          reject(error instanceof Error ? error : new Error(String(error)))
+        }
+      }
+
+      video.addEventListener('seeked', () => waitForDecodedFrame(drawAndScoreSafely))
 
       video.addEventListener('error', () => {
         URL.revokeObjectURL(url)

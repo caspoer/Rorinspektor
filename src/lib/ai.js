@@ -26,15 +26,9 @@ export function generateReport(job, confirmedObs) {
 }
 
 function _localSummary(job, confirmedObs) {
-  if (confirmedObs.length === 0) return 'Ingen avvik registrert.'
-  const critical = confirmedObs.filter(o => o.grad >= 4)
+  if (confirmedObs.length === 0) return 'Ingen bekreftede observasjoner er registrert. Inspektøren må vurdere om inspeksjonen er fullstendig.'
   const lines = [`Inspeksjon av ${job.addr || 'ukjent adresse'} utført ${job.dato || ''}.`]
-  lines.push(`Totalt ${confirmedObs.length} avvik registrert${critical.length ? `, hvorav ${critical.length} kritiske (grad ≥ 4)` : ''}.`)
-  if (critical.length) {
-    lines.push(`Kritiske avvik: ${critical.map(o => `${o.kode} ved ${o.avstand}m`).join(', ')}.`)
-    lines.push('Anbefalt tiltak: Utbedring av kritiske avvik prioriteres.')
-  } else {
-    lines.push('Anbefalt tiltak: Rutinemessig oppfølging.')
-  }
+  lines.push(`Totalt ${confirmedObs.length} bekreftede observasjoner er registrert.`)
+  lines.push('Tilstand og eventuelle tiltak må vurderes av rørinspektøren.')
   return lines.join(' ')
 }
