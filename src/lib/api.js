@@ -41,6 +41,10 @@ export const appApi = {
   listJobs: () => request('/api/jobs'),
   getJob: (jobId) => request(`/api/jobs/${encodeURIComponent(jobId)}`),
   syncJob: (job) => request(`/api/jobs/${encodeURIComponent(job.id)}/sync`, { method: 'POST', body: { job, replaceChildren: true } }),
+  saveReviewObservations: (jobId, segmentId, observations) => request(
+    `/api/jobs/${encodeURIComponent(jobId)}/segments/${encodeURIComponent(segmentId)}/review-observations`,
+    { method: 'POST', body: { observations } },
+  ),
   deleteJob: (jobId) => request(`/api/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' }),
   createReport: (jobId, values) => request(`/api/jobs/${encodeURIComponent(jobId)}/reports`, { method: 'POST', body: values }),
   attachReportArtifact: (reportId, fileId, kind) => request(`/api/reports/${encodeURIComponent(reportId)}/artifacts`, { method: 'POST', body: { fileId, kind } }),
