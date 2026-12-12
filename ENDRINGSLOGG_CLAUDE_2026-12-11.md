@@ -28,12 +28,33 @@ Verifisert ende-til-ende med ekte H.264-video (V-0A63D58BFD68CA32.mp4): overlegg
 
 Nytt åpent punkt: en ny analyse av samme segment legger nye funn ved siden av de gamle (fantes fra før). Gamle observasjoner uten `avstandKilde` merkes ikke «(est.)».
 
+## 2026-12-12: Dekoding på lokal server (godkjent av bruker)
+12. `src/lib/frameExtractor.js`:
+    - Når nettleseren ikke kan dekode videoen (0×0, eller AVI med en annen codec enn MJPEG), sendes den til `/extract-frames`, men **bare** når serveradressen er lokal (localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, 169.254.x, *.local, ::1).
+    - Skyadresser og tunneler (onrender, devtunnels.ms, ngrok osv.) får en melding, og video sendes ikke.
+    - Serverens svar valideres, og avstanden regnes ut i appen.
+    - Dekodbar video bruker aldri serveren.
+13. `src/lib/aviParser.js`: feilen «ukjent codec» er merket `UNDECODABLE_VIDEO`.
+14. `src/pages/Analyze.jsx`: sender serveradressen til `extractFrames`.
+15. `server/main.py`:
+    - `/extract-frames` oppgir tidspunktet for det valgte bildet, ikke intervallstart. Før var avstanden feil med opptil ett intervall.
+    - Gir feil når ingen bilder kan dekodes.
+    - `AnalyzeRequest.dim` godtar tall. Før ga det 422, men feltet brukes ikke.
+16. `src/lib/yolo.js`: viser grunnen serveren oppgir ved avvisning, i stedet for «sjekk at serveren kjører».
+17. Tester:
+    - `server/test_extract_frames_fmp4.py`: syntetisk MPEG-4 Part 2-video med .avi-navn, valgt tidspunkt, opprydding av temp-fil og dim som tall.
+    - `test_video_frame_selection.mjs`: lokal/ikke-lokal adresse, opplasting, serverfeil og ugyldig svar.
+
+Verifisert ende-til-ende med V-6071B0035AD11CDA.avi (MPEG-4 Part 2 i MP4-beholder) mot lokal server: dekodet og analysert på 14 s, 18 funn, overlegget lesbart.
+
+Merk: VS Code-portvideresending (devtunnels.ms) går via Microsofts relé og regnes derfor ikke som lokal.
+
 ## Annet
 - Ultralytics `settings.json` ble tilbakestilt av biblioteket (den gamle filen var ugyldig). `sync=False` er satt.
 
 ## Funn i videomaterialet (D:\zapit_videoer, bare lest)
 - 750 H.264 MP4: støttes.
-- 17 MPEG-4 Part 2 800x608 (15 heter .mp4, 2 heter .avi, men er MP4): Chrome kan ikke dekode dem. De må konverteres til H.264, eller dekodes på serveren (krever din godkjenning, fordi video da sendes til serveren).
+- 17 MPEG-4 Part 2 800x608 (15 heter .mp4, 2 heter .avi, men er MP4): Chrome kan ikke dekode dem. De dekodes nå av den lokale serveren (punkt 12), eller må konverteres til H.264.
 - 1 skadet fil: `V-27AF82025AAE863F.mp4` (moov atom not found).
 
 ## Åpne punkter (ikke endret)

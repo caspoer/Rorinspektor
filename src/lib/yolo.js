@@ -36,7 +36,11 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
     })
 
     if (!res.ok) {
-      throw new Error(`YOLO-server svarte ${res.status}. Sjekk at serveren kjører og URL er riktig.`)
+      // Serveren svarte, så den kjører. Vis grunnen den oppgir (f.eks. «Bilde 3 kunne ikke dekodes»).
+      const detail = await res.json().then(d => (typeof d?.detail === 'string' ? d.detail : '')).catch(() => '')
+      throw new Error(detail
+        ? `YOLO-serveren avviste analysen (${res.status}): ${detail}`
+        : `YOLO-server svarte ${res.status}. Sjekk at serveren kjører og URL er riktig.`)
     }
 
     const data = await res.json()

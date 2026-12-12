@@ -7,7 +7,7 @@ import json
 import shutil
 import threading
 import time
-from typing import List, Optional
+from typing import List, Optional, Union
 from pathlib import Path
 
 from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form, HTTPException
@@ -109,7 +109,9 @@ class Frame(BaseModel):
 class AnalyzeRequest(BaseModel):
     frames: List[Frame]
     analysisId: Optional[str] = None
-    dim: Optional[str] = "150"
+    # Brukes ikke i analysen. Tall godtas, så en jobb med dim som tall (f.eks. fra
+    # sikkerhetskopi) ikke avvises med 422 før modellen i det hele tatt kjører.
+    dim: Optional[Union[str, int, float]] = "150"
     material: Optional[str] = "Plast"
 
 
@@ -378,10 +380,12 @@ async def extract_frames_endpoint(
     interval_seconds: float = Form(3.0),
     hastighet: float = Form(0.1),
 ):
-    """Extract frames from a video file (AVI/MJPEG) using OpenCV.
+    """Extract frames from a video file using OpenCV.
 
     Returns base64 JPEG frames at the requested interval with sharpness scoring.
-    Handles proprietary MJPEG variants that browsers cannot decode.
+    Handles formats browsers cannot decode (proprietary MJPEG, MPEG-4 Part 2/FMP4).
+    The app only calls this for a server on the local network, so inspection
+    video is not uploaded to cloud services. The temp file is deleted afterwards.
     """
     import cv2
     import numpy as np
@@ -419,6 +423,7 @@ async def extract_frames_endpoint(
 
             best_frame = None
             best_score = -1.0
+            best_index = target
 
             for fi in cand_indices:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, float(fi))
@@ -430,6 +435,7 @@ async def extract_frames_endpoint(
                 if score > best_score:
                     best_score = score
                     best_frame = frame
+                    best_index = fi
 
             if best_frame is not None:
                 h, w = best_frame.shape[:2]
@@ -438,7 +444,9 @@ async def extract_frames_endpoint(
                     best_frame = cv2.resize(best_frame, (640, int(h * scale)))
                 _, buf = cv2.imencode(".jpg", best_frame, [cv2.IMWRITE_JPEG_QUALITY, 78])
                 b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
-                time_s = target / fps
+                # Tidspunktet til bildet som faktisk ble valgt, ikke starten av intervallet;
+                # ellers blir avstandsestimatet (tid × hastighet) feil.
+                time_s = best_index / fps
                 results.append({
                     "timeSeconds": round(time_s, 3),
                     "distanceMeters": round(time_s * hastighet, 2),
@@ -449,6 +457,8 @@ async def extract_frames_endpoint(
             target += interval_frames
 
         cap.release()
+        if not results:
+            return {"error": "Serveren kunne ikke dekode noen bilder i videofilen."}
         return {"frames": results, "fps": round(fps, 2), "total_frames": total_frames}
     finally:
         try:

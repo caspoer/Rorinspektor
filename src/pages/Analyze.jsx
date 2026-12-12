@@ -57,9 +57,10 @@ export default function Analyze() {
       const interval = getFrameInterval()
       const segOrJob = seg || job
       const hastighet = segOrJob.hastighet || 0.1
+      // Serveren brukes bare som reserve for video nettleseren ikke kan dekode, og bare om den er lokal.
       const frames = await extractFrames(videoFile, interval, hastighet, (cur, total) => {
         setFrameProgress({ cur, total })
-      })
+      }, { serverUrl: settings.yoloServerUrl })
       if (frames.length === 0) {
         setError('Ingen frames funnet. Prøv et annet videoformat (MP4, MOV).')
         setPhase('idle')

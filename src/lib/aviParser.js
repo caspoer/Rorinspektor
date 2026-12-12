@@ -414,10 +414,10 @@ export async function extractFramesFromAvi(file, intervalSeconds, hastighet, onP
   if (!Number.isFinite(fps) || fps <= 0) throw new Error('AVI-filen mangler gyldig bildetaktrate; konverter lokalt til MP4 før analyse.')
 
   if (codec !== 'MJPG' && codec !== 'MJPEG' && codec !== '') {
-    throw new Error(
+    throw Object.assign(new Error(
       `AVI-filen bruker codec "${codec}" som ikke støttes. ` +
       'Konverter til MP4 (H.264) med VLC eller Handbrake.'
-    )
+    ), { code: 'UNDECODABLE_VIDEO' })
   }
 
   // ── Collect video chunks from movi (any NNdc/NNdb stream) ────────────────

@@ -21,9 +21,76 @@ async function readHeader(file, length) {
   return new Uint8Array(buffer, 0, Math.min(length, buffer.byteLength))
 }
 
-export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress) {
+/**
+ * Bare servere på eget maskin/lokalnett regnes som lokale. Inspeksjonsvideo skal
+ * ikke lastes opp til skytjenester (heller ikke via tunneler som devtunnels/ngrok).
+ */
+export function isLocalServerUrl(raw) {
+  let url
+  try { url = new URL(String(raw ?? '').trim()) } catch { return false }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host === '::1') return true
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!m) return false
+  const [a, b, c, d] = m.slice(1).map(Number)
+  if ([a, b, c, d].some(n => n > 255)) return false
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254)
+}
+
+/**
+ * Trekker ut bilder lokalt i nettleseren. Bare hvis nettleseren ikke kan dekode
+ * videoen, og serveradressen er lokal, dekodes den av den lokale serveren (OpenCV).
+ */
+export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 0.1, onProgress, { serverUrl } = {}) {
   if (!Number.isFinite(intervalSeconds) || intervalSeconds <= 0) throw new Error('Bildeintervallet må være et positivt tall.')
   if (!Number.isFinite(hastighet) || hastighet < 0) throw new Error('Hastigheten må være et ikke-negativt tall.')
+  try {
+    return await extractFramesInBrowser(videoFile, intervalSeconds, hastighet, onProgress)
+  } catch (error) {
+    if (error?.code !== 'UNDECODABLE_VIDEO') throw error
+    const url = String(serverUrl ?? '').trim()
+    if (!url) {
+      throw new Error(`${error.message} Alternativt: start den lokale serveren på PC-en og legg inn adressen i Innstillinger.`, { cause: error })
+    }
+    if (!isLocalServerUrl(url)) {
+      throw new Error(`${error.message} Videoen ble ikke sendt til serveren, fordi adressen ikke er på ditt eget nettverk. Inspeksjonsvideo lastes ikke opp til skytjenester.`, { cause: error })
+    }
+    return extractFramesViaLocalServer(videoFile, intervalSeconds, hastighet, onProgress, url)
+  }
+}
+
+async function extractFramesViaLocalServer(videoFile, intervalSeconds, hastighet, onProgress, serverUrl) {
+  const base = serverUrl.replace(/\/+$/, '')
+  if (onProgress) onProgress(0, 1)
+  const form = new FormData()
+  form.append('file', videoFile, videoFile.name || 'video')
+  form.append('interval_seconds', String(intervalSeconds))
+  form.append('hastighet', String(hastighet))
+  let res
+  try {
+    res = await fetch(`${base}/extract-frames`, { method: 'POST', body: form })
+  } catch (error) {
+    throw new Error(`Nettleseren kan ikke dekode videoen, og fikk ikke kontakt med den lokale serveren (${base}). Er serveren startet, og er enheten på samme nett?`, { cause: error })
+  }
+  if (!res.ok) throw new Error(`Lokal server kunne ikke dekode videoen (HTTP ${res.status}).`)
+  const data = await res.json().catch(() => null)
+  if (!data || data.error) throw new Error(`Lokal server kunne ikke dekode videoen: ${data?.error || 'ugyldig svar'}`)
+  if (!Array.isArray(data.frames) || data.frames.length === 0) throw new Error('Lokal server fant ingen bilder i videoen.')
+  const frames = data.frames.map((f, i) => {
+    const t = Number(f?.timeSeconds)
+    const b64 = typeof f?.base64Jpeg === 'string' ? f.base64Jpeg : ''
+    if (!Number.isFinite(t) || t < 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
+      throw new Error(`Lokal server ga et ugyldig bilde (nr. ${i + 1}). Analysen ble stoppet.`)
+    }
+    // Avstanden regnes ut her, med samme formel som i nettleseren.
+    return { timeSeconds: t, distanceMeters: parseFloat((t * hastighet).toFixed(2)), base64Jpeg: b64, sharpness: Number(f.sharpness) || 0, decodedBy: 'local-server' }
+  })
+  if (onProgress) onProgress(1, 1)
+  return frames
+}
+
+async function extractFramesInBrowser(videoFile, intervalSeconds, hastighet, onProgress) {
   const name = videoFile.name.toLowerCase()
   const type = videoFile.type.toLowerCase()
   let isAvi = name.endsWith('.avi') || type === 'video/x-msvideo' || type === 'video/avi'
@@ -38,7 +105,7 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
     try {
       return await extractFramesFromAvi(videoFile, intervalSeconds, hastighet, onProgress)
     } catch (error) {
-      throw new Error(`Kunne ikke trekke ut AVI-bilder lokalt: ${error.message || 'ukjent feil'}`, { cause: error })
+      throw Object.assign(new Error(`Kunne ikke trekke ut AVI-bilder lokalt: ${error.message || 'ukjent feil'}`, { cause: error }), error?.code ? { code: error.code } : {})
     }
   }
 
@@ -123,7 +190,7 @@ export async function extractFrames(videoFile, intervalSeconds = 3, hastighet = 
         try {
           // Etter seeked har en dekodbar video alltid bildestørrelse. 0×0 betyr at
           // nettleseren leste beholderen, men ikke kan dekode videosporet.
-          if (!(video.videoWidth > 0 && video.videoHeight > 0)) throw new Error(UNDECODABLE_VIDEO)
+          if (!(video.videoWidth > 0 && video.videoHeight > 0)) throw Object.assign(new Error(UNDECODABLE_VIDEO), { code: 'UNDECODABLE_VIDEO' })
           drawAndScore()
         } catch (error) {
           failed = true
