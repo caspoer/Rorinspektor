@@ -98,3 +98,8 @@ ds-bundle/
 .design-sync/learnings/
 .design-sync/node_modules
 esp32_camera_controller/**/secrets.h
+
+# Inspeksjonsbilder holdes utenfor git (samlingsplan fase 2)
+/data/cleaned_pool_v1_20260819/images/
+/.codex_review/tk_full_review_20260903/renders/
+/.codex_review/re_full_review_20260904/renders/
