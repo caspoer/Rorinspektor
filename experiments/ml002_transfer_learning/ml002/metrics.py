@@ -61,8 +61,30 @@ def pr_auc(y_true, scores) -> float | None:
     return float(np.sum(group_positives * precision) / positives)
 
 
+THRESHOLD_SELECTION_RULE = "max_f1_then_recall_precision_higher_threshold"
+# Navnet configene skal bruke i `evaluation.threshold_selection` (per klasse).
+CONFIG_THRESHOLD_SELECTION = f"per_class_{THRESHOLD_SELECTION_RULE}"
+
+
+def validate_threshold_selection(config: dict[str, Any]) -> None:
+    """Stopp hvis configen beskriver en annen terskelregel enn koden bruker."""
+    declared = config.get("evaluation", {}).get("threshold_selection")
+    if declared is not None and declared != CONFIG_THRESHOLD_SELECTION:
+        raise ValueError(
+            f"evaluation.threshold_selection er {declared!r}, men koden velger terskel med "
+            f"{CONFIG_THRESHOLD_SELECTION!r}. Rett configen eller koden før kjøring."
+        )
+
+
 def choose_threshold(y_true, scores) -> dict[str, Any]:
-    """Maksimer F1 på valideringsdata; likhet løses med høyeste terskel."""
+    """Velg terskel på valideringsdata.
+
+    Rangering, i denne rekkefølgen: høyest F1, så høyest recall, så høyest
+    precision, og til slutt høyest terskel. Recall går foran terskel med vilje:
+    i rørinspeksjon er et oversett funn (TK/RE) verre enn en falsk alarm.
+    Samme prioritering brukes i YOLO-sporet (`macro_f1_then_recall_precision_
+    higher_threshold`).
+    """
     import numpy as np
 
     truth, probabilities = _arrays(y_true, scores)
@@ -79,7 +101,7 @@ def choose_threshold(y_true, scores) -> dict[str, Any]:
     return {
         "threshold": threshold,
         "selection_split": "validation",
-        "selection_rule": "max_f1_then_recall_precision_higher_threshold",
+        "selection_rule": THRESHOLD_SELECTION_RULE,
         "f1": f1,
         "precision": precision,
         "recall": recall,

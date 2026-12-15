@@ -156,3 +156,84 @@ overleggsteksten.
    «sluk 1»-området. Gjøres som kodeendring med tester.
 4. Vurder å telle grupper, ikke bare bilder, i readiness-minimumene.
 5. Skriv attestasjonene først når maske og grupper er låst.
+
+## 2026-12-12 — rettinger etter Copilot-review av PR #8
+
+Fem kommentarer fra Copilot (2026-12-11) er rettet. Alle gjaldt ML-002-kode som
+fulgte med PR-en. Ingen bilder, labels eller splits er endret.
+
+### Endrede filer
+- `ml002/metrics.py` — **Terskelvalg: oppførselen er uendret, med vilje.**
+  Rangeringen er fortsatt F1, så recall, så precision, og til slutt høyere
+  terskel. Recall går foran terskel fordi et oversett funn er verre enn en
+  falsk alarm, og YOLO-sporet gjør det samme. Det som var feil, var
+  dokumentasjonen: docstringen og config-navnet sa at likhet ble løst med
+  høyeste terskel. Nytt:
+  - Konstantene `THRESHOLD_SELECTION_RULE` og `CONFIG_THRESHOLD_SELECTION`.
+  - `validate_threshold_selection(config)` stopper kjøringen hvis configen
+    beskriver en annen regel enn koden.
+- `configs/*.yaml` (alle 5) — `evaluation.threshold_selection` er endret fra
+  `per_class_max_f1_higher_threshold_tiebreak` til
+  `per_class_max_f1_then_recall_precision_higher_threshold`.
+- `scripts/run_ml002.py` og `ml002/runner.py` — kaller
+  `validate_threshold_selection` før audit og før trening.
+- `ml002/dataset.py` — `MultiLabelImageDataset` er flyttet ut av `make_dataset`
+  til modulnivå, slik at DataLoader kan pickle den med `num_workers > 0` på
+  Windows. Bildebehandlingen (`image_tensor`) er uendret.
+- `ml002/runner.py`:
+  - `EmbeddingDataset` er flyttet til modulnivå av samme grunn.
+  - `_inference_speed` leser nå bare de batchene målingen bruker
+    (`max(warmup, timed)`), i stedet for hele testsplitten.
+- `ml002/audit.py` — et bilde som ikke kan dekodes stopper ikke lenger auditen.
+  Det registreres i `integrity.image_decode_errors`, gir den harde feilen
+  `image_decode_failure` (som blokkerer full trening), og resten av auditen
+  kjøres.
+- `tests/test_review_fixes.py` (ny) — 10 tester:
+  - tie-eksempelet fra reviewen og full likhet
+  - at alle configene stemmer med koden
+  - pickling, og ekte DataLoader med `num_workers=1` for begge datasettene
+  - ødelagt bilde i auditen
+  - at hastighetsmålingen bare leser nødvendige batcher
+
+### Konsekvens: nytt preprocessing-fingeravtrykk
+Fingeravtrykket for preprosessering inkluderer SHA-256 av `dataset.py`, så
+flyttingen av klassen endrer det:
+`7cde003d8cb3…` → `51e5e4f7f336…` (med `dinov2_asl_v1.yaml` og samme
+Python/torch/Pillow). Det har ingen praktisk effekt nå, fordi ingen
+attestasjoner eller DINO-cache er laget ennå. Overlegg- og maskeboks-
+attestasjoner må uansett skrives mot det nye fingeravtrykket.
+
+### Verifisert
+- 59 tester er grønne (49 tidligere og 10 nye).
+- Audit og readiness med den nye koden mot de ekte 134 bildene gir samme resultat
+  som før: 0 integritetsfeil, 0 dekodingsfeil, 5 nesten-duplikater,
+  38 maskekandidater og de samme 8 blokkerne. Source-fingeravtrykket er
+  uendret.
+
+## 2026-12-12 — funn i `server/main.py` (bare lest, ingenting er endret)
+
+Filen ligger i hovedmappen på grenen `claude/feltklar-gjennomgang-avstand`, som
+Codex jobber på. Den er derfor ikke rørt. Funn, med de alvorligste først:
+1. Serveren har ingen innlogging, og CORS er åpen (`*`) på `0.0.0.0:8000`.
+   - `POST /model` erstatter `best.pt` med hvilken som helst `.pt`-fil.
+   - ultralytics 8.4.60 laster `.pt` med `torch.load(weights_only=False)`
+     (`utils/patches.py`), altså pickle. En opplastet fil kan dermed kjøre
+     vilkårlig kode på serveren.
+   - Alle på samme nett kan også starte `/train`.
+2. `/train` (som appen kaller fra `src/lib/yolo.js`) gir dårligere modell:
+   - Hver etikett blir en helbildeboks `0.5 0.5 0.9 0.9`, ikke en ekte boks.
+   - Splitten er tilfeldig: ingen seed og ingen grupper, så bilder fra samme
+     video kan havne i både train og val.
+   - `best.pt` overskrives og lastes inn *før* valideringen, uten
+     sammenligning mot forrige modell. En dårligere modell blir aktiv
+     automatisk.
+3. Uten `best.pt` kjører `/analyze` COCO-modellen `yolov8n.pt` og returnerer
+   COCO-klasser (f.eks. "person") som funn med en oppdiktet kode. `/health`
+   sier "placeholder", men analysen stopper ikke.
+4. Avstanden i `/extract-frames` er `tid × hastighet` (standard 0,1 m/s), ikke
+   meteravlesningen i overleggsteksten.
+5. Mindre funn:
+   - Hele videoen leses inn i minnet (`await file.read()`).
+   - Modell-opplasting har ingen størrelsesgrense.
+   - `_training_state` og modellen har ingen låser.
+   - `frameBase64` gjentas for hver boks i samme bilde.

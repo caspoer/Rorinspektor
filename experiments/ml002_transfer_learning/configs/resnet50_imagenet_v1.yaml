@@ -63,6 +63,7 @@ training:
   pos_weight: auto_train_only
 
 evaluation:
-  threshold_selection: per_class_max_f1_higher_threshold_tiebreak
+  # Recall går foran høyere terskel ved F1-likhet (oversett funn er verst).
+  threshold_selection: per_class_max_f1_then_recall_precision_higher_threshold
   inference_warmup_batches: 1
   inference_timed_batches: 3

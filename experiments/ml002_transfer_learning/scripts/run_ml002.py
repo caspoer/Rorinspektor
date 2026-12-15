@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
 from ml002.audit import run_audit
 from ml002.core import EXPERIMENT_ROOT, copy_config_snapshot, load_config, read_source, safe_output_path, write_json, write_manifest
 from ml002.gates import ReadinessBlocked, assess_readiness, require_full_readiness
+from ml002.metrics import validate_threshold_selection
 from ml002.models import OfflineWeightsUnavailable
 from ml002.runner import cache_dino_embeddings, dry_run_backbone, synthetic_smoke, train_and_evaluate
 
@@ -68,6 +69,8 @@ def _environment() -> dict:
 
 def _prepare(args: argparse.Namespace):
     config = load_config(args.config)
+    # Stopp tidlig (før audit/output) hvis config og kode beskriver ulik terskelregel.
+    validate_threshold_selection(config)
     source = read_source(config)
     audit = run_audit(config, source)
     readiness = assess_readiness(

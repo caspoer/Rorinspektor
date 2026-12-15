@@ -44,23 +44,34 @@ def image_tensor(image_path: str, preprocessing: dict[str, Any]):
     return tensor
 
 
-def make_dataset(samples: list[Sample], preprocessing: dict[str, Any], split: str):
-    _, torch, _, _ = _runtime_imports()
+class MultiLabelImageDataset:
+    """Map-style datasett for torch DataLoader.
 
-    class MultiLabelImageDataset(torch.utils.data.Dataset):
-        def __init__(self) -> None:
-            self.rows = [row for row in samples if row.split == split]
+    Definert på modulnivå (ikke inne i en funksjon) slik at det kan pickles når
+    DataLoader starter worker-prosesser med `num_workers > 0` på Windows (spawn).
+    DataLoader krever bare `__len__` og `__getitem__`; torch importeres først når
+    et element faktisk leses.
+    """
 
-        def __len__(self) -> int:
-            return len(self.rows)
+    def __init__(self, samples: list[Sample], preprocessing: dict[str, Any], split: str) -> None:
+        self.rows = [row for row in samples if row.split == split]
+        self.preprocessing = preprocessing
+        self.split = split
 
-        def __getitem__(self, index: int):
-            row = self.rows[index]
-            return {
-                "image": image_tensor(row.image_path, preprocessing),
-                "target": torch.tensor(row.labels, dtype=torch.float32),
-                "image_rel": row.image_rel,
-                "group": row.group,
-            }
+    def __len__(self) -> int:
+        return len(self.rows)
 
-    return MultiLabelImageDataset()
+    def __getitem__(self, index: int):
+        _, torch, _, _ = _runtime_imports()
+        row = self.rows[index]
+        return {
+            "image": image_tensor(row.image_path, self.preprocessing),
+            "target": torch.tensor(row.labels, dtype=torch.float32),
+            "image_rel": row.image_rel,
+            "group": row.group,
+        }
+
+
+def make_dataset(samples: list[Sample], preprocessing: dict[str, Any], split: str) -> MultiLabelImageDataset:
+    _runtime_imports()  # feil tidlig og tydelig hvis torch/NumPy/Pillow mangler
+    return MultiLabelImageDataset(samples, preprocessing, split)

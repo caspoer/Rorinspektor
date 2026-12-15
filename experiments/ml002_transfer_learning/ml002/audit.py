@@ -79,10 +79,27 @@ def _exact_duplicate_sets(source: SourceRead) -> list[dict[str, Any]]:
     return duplicates
 
 
-def _near_duplicate_candidates(source: SourceRead, threshold: int) -> list[dict[str, Any]]:
-    hashes = {sample.image_rel: perceptual_hash(sample.image_path) for sample in source.samples}
+def _near_duplicate_candidates(
+    source: SourceRead, threshold: int, decode_errors: list[dict[str, str]] | None = None
+) -> list[dict[str, Any]]:
+    """pHash-kandidater. Bilder som ikke kan dekodes stopper ikke auditen.
+
+    Et ødelagt/avkortet bilde kan ha riktig filhash og likevel feile ved
+    dekoding. Feilen legges i `decode_errors` (hvis gitt), bildet hoppes over i
+    sammenligningen, og resten av auditen fortsetter slik at audit/readiness
+    fortsatt skrives og feilen blir synlig som integritetsfeil.
+    """
+    hashes: dict[str, tuple[int, ...]] = {}
+    for sample in source.samples:
+        try:
+            hashes[sample.image_rel] = perceptual_hash(sample.image_path)
+        except (OSError, ValueError, SyntaxError) as exc:
+            if decode_errors is not None:
+                decode_errors.append({"image": sample.image_rel, "split": sample.split,
+                                      "error": f"{type(exc).__name__}: {exc}"})
+    readable = [sample for sample in source.samples if sample.image_rel in hashes]
     candidates: list[dict[str, Any]] = []
-    for left, right in itertools.combinations(source.samples, 2):
+    for left, right in itertools.combinations(readable, 2):
         distance = hamming_distance(hashes[left.image_rel], hashes[right.image_rel])
         if distance <= threshold:
             candidates.append(
@@ -238,13 +255,17 @@ def run_audit(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
     group_collisions = _group_split_issues(source)
     exact_duplicates = _exact_duplicate_sets(source)
     threshold = int(integrity["near_duplicate_hamming_threshold"])
-    near_duplicates = _near_duplicate_candidates(source, threshold)
+    decode_errors: list[dict[str, str]] = []
+    near_duplicates = _near_duplicate_candidates(source, threshold, decode_errors)
 
     cross_split_exact = [item for item in exact_duplicates if item["cross_split"]]
     cross_split_near = [item for item in near_duplicates if item["cross_split"]]
     hard_failures: list[dict[str, Any]] = []
     if source.errors:
         hard_failures.append({"kind": "source_structure_or_label", "count": len(source.errors)})
+    if decode_errors:
+        hard_failures.append({"kind": "image_decode_failure", "count": len(decode_errors),
+                              "note": "Bildet har lest filhash, men kan ikke dekodes; nesten-duplikatkontrollen er ufullstendig."})
     if group_collisions:
         hard_failures.append({"kind": "group_cross_split", "count": len(group_collisions)})
     if integrity.get("fail_on_cross_split_exact_duplicates", True) and cross_split_exact:
@@ -282,6 +303,7 @@ def run_audit(config: dict[str, Any], source: SourceRead) -> dict[str, Any]:
             "passed_without_human_attestations": not hard_failures,
             "hard_failures": hard_failures,
             "source_errors": source.errors,
+            "image_decode_errors": decode_errors,
             "group_cross_split": group_collisions,
             "actual_file_sha256_duplicate_sets": exact_duplicates,
             "manifest_sha256_mismatches": source.hash_mismatches,

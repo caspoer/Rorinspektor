@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import itertools
 import json
 import os
 import random
@@ -15,7 +16,7 @@ from typing import Any
 from .core import EXPERIMENT_ROOT, SourceRead, file_sha256, write_json
 from .calibration import calibration_metrics
 from .dataset import make_dataset
-from .metrics import choose_threshold, evaluate_multilabel
+from .metrics import choose_threshold, evaluate_multilabel, validate_threshold_selection
 from .models import build_model, dinov2_local_asset_identity, local_backbone_status
 from .preprocessing_identity import preprocessing_identity
 
@@ -104,7 +105,10 @@ def _predict(model, loader, device: str, *, cached: bool = False):
 def _inference_speed(model, loader, device: str, *, warmup_batches: int, timed_batches: int) -> dict[str, Any]:
     _, torch = _runtime()
     model.eval()
-    batches = list(loader)
+    # Les bare de batchene målingen faktisk bruker (warmup og timing gjenbruker
+    # de samme første batchene), i stedet for å dekode hele testsplitten i minnet.
+    needed = max(int(warmup_batches), int(timed_batches), 1)
+    batches = list(itertools.islice(loader, needed))
     if not batches:
         return {"images": 0, "ms_per_image": None, "images_per_second": None}
     with torch.no_grad():
@@ -189,6 +193,7 @@ def train_and_evaluate(
 ) -> dict[str, Any]:
     """Full benchmark – skal bare kalles etter CLI readiness-gate."""
     np, torch = _runtime()
+    validate_threshold_selection(config)
     calibration = config.get("evaluation", {}).get("calibration", {"kind": "none"})
     if not isinstance(calibration, dict) or calibration.get("kind", "none") not in {"none", "platt"}:
         raise ValueError("Ukjent kalibreringskonfigurasjon")
@@ -419,18 +424,32 @@ def load_dino_cache(config: dict[str, Any], source: SourceRead, identity: dict[s
         raise ValueError(f"DINO-cache mangler, er ufullstendig eller ugyldig ({base}): {exc}") from exc
 
 
+class EmbeddingDataset:
+    """Map-style datasett over cachede embeddings.
+
+    På modulnivå slik at det kan pickles av DataLoader-workere (`num_workers > 0`
+    på Windows). Holder bare NumPy-arrayene; torch importeres per element.
+    """
+
+    def __init__(self, embeddings, labels) -> None:
+        if len(embeddings) != len(labels):
+            raise ValueError("embeddings og labels må ha like mange rader")
+        self.embeddings = embeddings
+        self.labels = labels
+
+    def __len__(self) -> int:
+        return len(self.labels)
+
+    def __getitem__(self, index: int):
+        _, torch = _runtime()
+        return {"embedding": torch.as_tensor(self.embeddings[index], dtype=torch.float32),
+                "target": torch.as_tensor(self.labels[index], dtype=torch.float32)}
+
+
 def _embedding_loader(arrays: dict[str, Any], config: dict[str, Any], *, shuffle: bool):
     _, torch = _runtime()
-
-    class EmbeddingDataset(torch.utils.data.Dataset):
-        def __len__(self):
-            return len(arrays["labels"])
-
-        def __getitem__(self, index):
-            return {"embedding": torch.as_tensor(arrays["embeddings"][index], dtype=torch.float32),
-                    "target": torch.as_tensor(arrays["labels"][index], dtype=torch.float32)}
-
-    return torch.utils.data.DataLoader(EmbeddingDataset(), batch_size=int(config["training"]["batch_size"]),
+    return torch.utils.data.DataLoader(EmbeddingDataset(arrays["embeddings"], arrays["labels"]),
+                                       batch_size=int(config["training"]["batch_size"]),
                                        shuffle=shuffle, num_workers=int(config["training"].get("num_workers", 0)))
 
 
