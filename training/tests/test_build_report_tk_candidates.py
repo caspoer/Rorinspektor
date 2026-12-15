@@ -1,0 +1,178 @@
+"""Tester for build_report_tk_candidates.py.
+
+Kjør fra repo-roten:  python -m pytest training/tests/test_build_report_tk_candidates.py -q
+Krever cv2 og numpy. Alle bilder og funn er syntetiske.
+"""
+import csv
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "training"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from build_report_tk_candidates import (  # noqa: E402
+    CandidateBuildError, build, is_tk_code, main,
+)
+from build_review_queue_manifest import build_manifest  # noqa: E402
+
+ADDRESS_A = "Bjørnveien 12, Bærum"
+ADDRESS_B = "Kongens gate 3"
+
+
+def _pattern(seed, w=320, h=240):
+    rng = np.random.default_rng(seed)
+    base = rng.integers(0, 255, size=(h // 8, w // 8, 3), dtype=np.uint8)
+    return cv2.resize(base, (w, h), interpolation=cv2.INTER_NEAREST)
+
+
+def _write(path, image):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ok, buf = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+    assert ok
+    path.write_bytes(buf.tobytes())
+
+
+def _finding(address, kode, pos, frame=None, score=None, photo=True, idx=0):
+    return {
+        "address": address, "page": 3, "posisjon_m": pos, "kode": kode,
+        "observasjon": "Tilkopling, Type: Prefabrikert grenrør, Kl 2-3" if kode.startswith("TK") else "Deformasjon",
+        "gradering": None, "klokke_fra": 2, "klokke_til": 3,
+        "image": f"images/rapport/{idx:04d}.jpg" if photo else None,
+        "video_frame": frame, "match_score": score,
+        "video_frame_time_s": 12.5 if frame else None, "video_frame_est_time_s": 11.0 if frame else None,
+    }
+
+
+@pytest.fixture
+def parsed(tmp_path):
+    parsed = tmp_path / "parsed"
+    findings = []
+    specs = [
+        # (adresse, kode, posisjon, seed, score)
+        (ADDRESS_A, "TK-PG", 6.3, 1, 0.81),
+        (ADDRESS_A, "TK", 9.1, 2, 0.74),
+        (ADDRESS_A + " (2)", "TK2-AB", 14.0, 3, 0.66),   # samme adresse, duplikatnedlasting
+        (ADDRESS_B, "TK-PG", 2.0, 4, 0.92),
+        (ADDRESS_B, "DF", 4.0, 5, 0.90),                  # ikke TK
+        (ADDRESS_B, "TKA", 5.0, 6, 0.90),                 # ikke en TK-kode
+        (ADDRESS_B, "TK-PG", 7.0, 7, 0.20),               # lav score (filtreres bare med --min-score)
+    ]
+    for idx, (addr, kode, pos, seed, score) in enumerate(specs):
+        frame_rel = f"video_frames/f{idx}.jpg"
+        _write(parsed / frame_rel, _pattern(seed))
+        _write(parsed / f"images/rapport/{idx:04d}.jpg", cv2.resize(_pattern(seed), (160, 120)))
+        findings.append(_finding(addr, kode, pos, frame_rel, score, idx=idx))
+    findings.append(_finding(ADDRESS_B, "TK-PG", 8.0, frame=None, idx=99))           # ingen videoframe
+    _write(parsed / "video_frames/lin.jpg", _pattern(42))
+    findings.append(_finding(ADDRESS_B, "TK-PG", 9.0, "video_frames/lin.jpg", None, photo=False, idx=98))
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
+    return parsed
+
+
+def _rows(out):
+    with (out / "report_tk_review_queue.csv").open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_tk_kodefilter():
+    assert is_tk_code("TK") and is_tk_code("TK-PG") and is_tk_code("tk2-ab")
+    assert not is_tk_code("TKA") and not is_tk_code("DF") and not is_tk_code("ME-PLA-BET") and not is_tk_code("")
+
+
+def test_bare_forankrede_tk_funn_kommer_med(parsed, tmp_path):
+    out = tmp_path / "out"
+    summary = build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(out)
+    assert [r["report_code"] for r in rows] == ["TK-PG", "TK", "TK2-AB", "TK-PG", "TK-PG"]
+    c = summary["counts"]
+    assert c["tk_funn"] == 7
+    assert c["hoppet_over_ingen_videoframe"] == 1
+    assert c["hoppet_over_uten_fotoforankring"] == 1
+    assert c["i_koen"] == 5
+    for r in rows:
+        assert r["final_decision"] == "TKx1" and r["final_boxes_yolo"] == "" and r["box_action"] == ""
+        assert "NEGATIVE" not in r["allowed_final_decisions"]
+        assert (out / "images" / r["source_image"]).is_file()
+        assert (out / r["reference_photo"]).is_file()
+    assert summary["contact_sheets"] == 1 and (out / "contact_sheets/sheet_001.jpg").is_file()
+
+
+def test_min_score_filtrerer(parsed, tmp_path):
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], 0.5, 6)
+    assert summary["counts"]["hoppet_over_under_min_score"] == 1
+    assert summary["counts"]["i_koen"] == 4
+
+
+def test_ingen_adresse_lekker_og_grupper_er_stabile(parsed, tmp_path):
+    mapping = tmp_path / "map.local.json"
+    out1 = tmp_path / "out1"
+    build(parsed, out1, mapping, [], None, 6)
+    rows = _rows(out1)
+    groups = [r["inspection_group"] for r in rows]
+    assert groups == ["RPT-0001"] * 3 + ["RPT-0002"] * 2  # A og "A (2)" er samme rør
+    assert len(set(groups)) == 2
+    for path in out1.rglob("*"):
+        assert "Bj" not in path.name and "Kongens" not in path.name
+        if path.suffix in {".csv", ".json", ".md"}:
+            text = path.read_text(encoding="utf-8-sig")
+            assert "Bjørnveien" not in text and "Kongens" not in text and "bjrnveien" not in text
+    out2 = tmp_path / "out2"
+    build(parsed, out2, mapping, [], None, 6)
+    assert [r["inspection_group"] for r in _rows(out2)] == groups
+    assert "warning" in json.loads(mapping.read_text(encoding="utf-8"))
+
+
+def test_duplikater_mot_kjente_bilder(parsed, tmp_path):
+    known = tmp_path / "known"
+    known.mkdir()
+    (known / "eksakt.jpg").write_bytes((parsed / "video_frames/f0.jpg").read_bytes())
+    near = _pattern(2).copy()
+    near[:4, :4] = 0  # nesten identisk med f1
+    _write(known / "naer.jpg", near)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [known], None, 6)
+    assert summary["counts"]["hoppet_over_eksakt_duplikat_kjent"] == 1
+    rows = _rows(tmp_path / "out")
+    flagged = [r for r in rows if r["near_duplicate_of"]]
+    assert [r["report_position_m"] for r in flagged] == ["9.10"]
+    assert flagged[0]["near_duplicate_of"] == "known/naer.jpg"
+
+
+def test_eksakt_duplikat_i_koen_hoppes_over(parsed, tmp_path):
+    findings = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    findings.append(dict(findings[0], posisjon_m=6.4))
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings), encoding="utf-8")
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert summary["counts"]["hoppet_over_eksakt_duplikat_i_koen"] == 1
+
+
+def test_sikkerhetssperrer(parsed, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "noe.txt").write_text("x")
+    with pytest.raises(CandidateBuildError, match="ikke-tom"):
+        build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    with pytest.raises(CandidateBuildError, match=".local.json"):
+        build(parsed, tmp_path / "ny", tmp_path / "map.json", [], None, 6)
+    with pytest.raises(CandidateBuildError, match="målmappen"):
+        build(parsed, tmp_path / "ny2", tmp_path / "ny2" / "map.local.json", [], None, 6)
+    with pytest.raises(CandidateBuildError, match="match_videos"):
+        build(tmp_path / "finnes_ikke", tmp_path / "ny3", tmp_path / "map.local.json", [], None, 6)
+    assert main(["--parsed-dir", str(parsed), "--out", str(out), "--pseudonym-map", str(tmp_path / "m.local.json")]) == 2
+
+
+def test_koen_godtas_av_manifestbyggeren(parsed, tmp_path):
+    out = tmp_path / "out"
+    build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    manifest = build_manifest(out / "report_tk_review_queue.csv", out / "images", "report_tk_test")
+    assert len(manifest["items"]) == 5
+    for item in manifest["items"]:
+        assert item["decision"] == "PENDING"
+        assert item["suggestedDecision"] == "TKx1"
+        assert item["annotations"] == []
+        assert item["allowedDecisions"] == ["TKx1", "TKx2", "REx1", "EXCLUDE"]

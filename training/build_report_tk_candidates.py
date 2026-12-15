@@ -1,0 +1,388 @@
+"""Lag en TK-vurderingskø fra inspeksjonsrapporter som er koblet til video.
+
+Hvorfor: fp-tk-re-v1 har for få treningsklare TK-eksempler (3 mot 48 RE per
+statusrunden 2026-11-13). Rapportene inneholder hundrevis av TK-registreringer
+med meterstand og operatørens eget foto, og training/match_videos.py finner
+allerede den videoframen som likner mest på fotoet. Dette skriptet tar de
+forankrede TK-funnene videre til en vurderingskø i samme format som
+scripts/build_review_queue_manifest.py leser.
+
+Rekkefølge:
+    1. parse_reports.py            -> findings.json + rapportfoto
+    2. training/match_videos.py    -> findings_with_video.json + video_frames/
+    3. dette skriptet              -> report_tk_review_queue.csv + images/
+    4. scripts/build_review_queue_manifest.py --csv ... --image-root <out>/images
+
+Datareglene som håndheves her:
+    - Rapportkoden er en svak etikett. Ingen rad får fasitbokser. Alle rader har
+      final_decision=TKx1 uten bokser, som manifestbyggeren gjør om til
+      decision=PENDING med suggestedDecision=TKx1.
+    - NEGATIVE er ikke en tillatt beslutning: et bilde rapporten peker på som
+      tilkobling blir aldri automatisk negativt. Uklart bilde = EXCLUDE.
+    - Funn uten fotoforankring (bare lineært tidsestimat) tas ikke med, fordi
+      bildet da kan vise et helt annet sted i røret.
+    - Eksakte duplikater (SHA-256) mot eksisterende bilder hoppes over.
+      Nærduplikater (pHash) flagges for manuell vurdering, aldri automatisk.
+    - Adresser skrives aldri i kø-CSV, filnavn eller kontaktark. De erstattes
+      med stabile pseudonymer (RPT-0001 ...). Koblingen ligger bare i
+      pseudonymfilen, som skal ha endelsen .local og ikke deles.
+
+Skriptet endrer aldri kilder. Det nekter å skrive til en ikke-tom målmappe.
+
+Bruk (Windows):
+    python training\\build_report_tk_candidates.py ^
+        --parsed-dir C:\\rorinspektor-training\\reports_parsed ^
+        --pseudonym-map C:\\rorinspektor-training\\report_pseudonyms.local.json ^
+        --known-images "D:\\Ny mappe\\images" ^
+        --out C:\\rorinspektor-training\\report_tk_queue_20261215
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import shutil
+import sys
+from collections import Counter
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from extract_review_video_frames import phash, sha256  # noqa: E402
+from frame_align import imread_unicode, imwrite_unicode  # noqa: E402
+from match_videos import normalize  # noqa: E402
+
+TK_CODE_RE = re.compile(r"^TK\d?(?:-|$)")
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
+PSEUDONYM_RE = re.compile(r"^RPT-\d{4,}$")
+DEFAULT_NEAR_DUPLICATE_BITS = 6
+
+ALLOWED_DECISIONS = "TKx1 | TKx2 | REx1 | EXCLUDE"
+BOX_RULE = (
+    "Rapporten sier tilkobling her, men det er en svak etikett. Tell selvstendige sidegrener: "
+    "1 gren = TKx1, 2 reelle sidegrener = TKx2, hovedløp som endrer retning = REx1. "
+    "Tegn én tett boks rundt selve tilkoblingspunktet. Synes ikke tilkoblingen, eller er bildet uklart: EXCLUDE."
+)
+
+QUEUE_FIELDS = [
+    "review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
+    "report_code", "report_position_m", "report_text", "report_clock",
+    "video_time_s", "video_est_time_s", "match_score", "reference_photo",
+    "near_duplicate_of", "near_duplicate_bits",
+    "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
+    "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
+]
+
+
+class CandidateBuildError(ValueError):
+    """Inndata kan ikke brukes uten å gjette."""
+
+
+def is_tk_code(code: str) -> bool:
+    return bool(TK_CODE_RE.match((code or "").strip().upper()))
+
+
+def hamming_hex(a: str, b: str) -> int:
+    return bin(int(a, 16) ^ int(b, 16)).count("1")
+
+
+def image_phash(path: Path) -> str | None:
+    image = imread_unicode(path)
+    if image is None:
+        return None
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    return phash(gray)
+
+
+def load_pseudonyms(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    mapping = data.get("address_key_to_pseudonym") if isinstance(data, dict) else None
+    if not isinstance(mapping, dict):
+        raise CandidateBuildError(f"Pseudonymfilen har ukjent format: {path}")
+    seen: set[str] = set()
+    for key, value in mapping.items():
+        if not PSEUDONYM_RE.match(str(value)) or value in seen:
+            raise CandidateBuildError(f"Ugyldig eller dobbelt pseudonym for {key!r} i {path}")
+        seen.add(value)
+    return dict(mapping)
+
+
+def assign_pseudonym(mapping: dict[str, str], address: str) -> str:
+    key = normalize(address)
+    if not key:
+        raise CandidateBuildError("Et funn har tom eller uleselig adresse; kan ikke gruppere det trygt")
+    if key not in mapping:
+        used = [int(value.split("-")[1]) for value in mapping.values()]
+        mapping[key] = f"RPT-{(max(used) + 1) if used else 1:04d}"
+    return mapping[key]
+
+
+def save_pseudonyms(path: Path, mapping: dict[str, str]) -> None:
+    payload = {
+        "warning": "Lokal kobling mellom adresse og pseudonym. Ikke del, ikke commit.",
+        "address_key_to_pseudonym": dict(sorted(mapping.items(), key=lambda item: item[1])),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def index_known_images(dirs: list[Path]) -> tuple[set[str], list[tuple[str, str]]]:
+    """SHA-256-sett og (pHash, relativ id) for eksisterende bilder."""
+    shas: set[str] = set()
+    hashes: list[tuple[str, str]] = []
+    for root in dirs:
+        if not root.is_dir():
+            raise CandidateBuildError(f"--known-images finnes ikke: {root}")
+        for index, path in enumerate(sorted(p for p in root.rglob("*") if p.suffix.lower() in IMAGE_EXTS)):
+            shas.add(sha256(path))
+            value = image_phash(path)
+            if value is not None:
+                hashes.append((value, f"{root.name}/{path.relative_to(root).as_posix()}"))
+            if index and index % 2000 == 0:
+                print(f"  indeksert {index} kjente bilder i {root}")
+    return shas, hashes
+
+
+def nearest(value: str, hashes: list[tuple[str, str]]) -> tuple[int, str] | None:
+    best: tuple[int, str] | None = None
+    for other, name in hashes:
+        bits = hamming_hex(value, other)
+        if best is None or bits < best[0]:
+            best = (bits, name)
+    return best
+
+
+def format_clock(finding: dict) -> str:
+    start, end = finding.get("klokke_fra"), finding.get("klokke_til")
+    if start is None:
+        return ""
+    return f"{start}-{end}" if end is not None else str(start)
+
+
+def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: int = 12) -> int:
+    """Rapportfoto til venstre, videoframe til høyre, review-ID over. Ingen adresse."""
+    sheet_dir = out_dir / "contact_sheets"
+    sheet_dir.mkdir()
+    cell_w, cell_h, label_h = 320, 240, 28
+    written = 0
+    for start in range(0, len(rows), per_sheet):
+        chunk = rows[start:start + per_sheet]
+        tiles = []
+        for row in chunk:
+            pair = []
+            for rel in (row["reference_photo"], f"images/{row['source_image']}"):
+                image = imread_unicode(out_dir / rel) if rel else None
+                if image is None:
+                    image = np.zeros((cell_h, cell_w, 3), dtype=np.uint8)
+                pair.append(cv2.resize(image, (cell_w, cell_h), interpolation=cv2.INTER_AREA))
+            label = np.full((label_h, cell_w * 2, 3), 255, dtype=np.uint8)
+            text = f"{row['review_id']}  {row['report_code']}  {row['report_position_m']} m  score {row['match_score']}"
+            if row["near_duplicate_of"]:
+                text += "  NÆR-DUPLIKAT?"
+            cv2.putText(label, text.encode("ascii", "replace").decode(), (6, 20),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+            tiles.append(np.vstack([label, np.hstack(pair)]))
+        columns = 2
+        while len(tiles) % columns:
+            tiles.append(np.full_like(tiles[0], 255))
+        grid = np.vstack([np.hstack(tiles[i:i + columns]) for i in range(0, len(tiles), columns)])
+        written += 1
+        if not imwrite_unicode(sheet_dir / f"sheet_{written:03d}.jpg", grid, quality=88):
+            raise CandidateBuildError(f"Klarte ikke skrive kontaktark {written}")
+    return written
+
+
+def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list[Path],
+          min_score: float | None, near_bits: int, contact_sheets: bool = True) -> dict:
+    parsed_dir, out_dir = parsed_dir.resolve(), out_dir.resolve()
+    findings_path = parsed_dir / "findings_with_video.json"
+    if not findings_path.is_file():
+        raise CandidateBuildError(f"Finner ikke {findings_path}. Kjør training/match_videos.py først.")
+    if not pseudonym_map.name.endswith(".local.json"):
+        raise CandidateBuildError("--pseudonym-map må slutte på .local.json slik at den er gitignorert")
+    if out_dir.exists() and any(out_dir.iterdir()):
+        raise CandidateBuildError(f"Nekter å overskrive ikke-tom målmappe: {out_dir}")
+    if pseudonym_map.resolve().is_relative_to(out_dir):
+        raise CandidateBuildError("Pseudonymfilen kan ikke ligge i målmappen; målmappen kan bli delt")
+
+    findings = json.loads(findings_path.read_text(encoding="utf-8"))
+    if not isinstance(findings, list):
+        raise CandidateBuildError("findings_with_video.json skal være en liste")
+
+    mapping = load_pseudonyms(pseudonym_map)
+    known_shas, known_hashes = index_known_images(known_dirs)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "images").mkdir()
+    (out_dir / "reference").mkdir()
+
+    stats: Counter = Counter()
+    rows: list[dict[str, str]] = []
+    queue_shas: set[str] = set()
+    queue_hashes: list[tuple[str, str]] = []
+    per_group: Counter = Counter()
+
+    tk_findings = [f for f in findings if is_tk_code(str(f.get("kode", "")))]
+    stats["funn_totalt"] = len(findings)
+    stats["tk_funn"] = len(tk_findings)
+    tk_findings.sort(key=lambda f: (normalize(str(f.get("address", ""))), float(f.get("posisjon_m") or 0)))
+
+    for finding in tk_findings:
+        frame_rel = finding.get("video_frame")
+        score = finding.get("match_score")
+        if not frame_rel:
+            stats["hoppet_over_ingen_videoframe"] += 1
+            continue
+        if score is None:
+            stats["hoppet_over_uten_fotoforankring"] += 1
+            continue
+        if min_score is not None and float(score) < min_score:
+            stats["hoppet_over_under_min_score"] += 1
+            continue
+        frame_path = parsed_dir / frame_rel
+        if not frame_path.is_file():
+            stats["hoppet_over_videoframe_mangler_paa_disk"] += 1
+            continue
+
+        frame_sha = sha256(frame_path)
+        if frame_sha in known_shas:
+            stats["hoppet_over_eksakt_duplikat_kjent"] += 1
+            continue
+        if frame_sha in queue_shas:
+            stats["hoppet_over_eksakt_duplikat_i_koen"] += 1
+            continue
+        frame_hash = image_phash(frame_path)
+        if frame_hash is None:
+            stats["hoppet_over_uleselig_bilde"] += 1
+            continue
+
+        group = assign_pseudonym(mapping, str(finding.get("address", "")))
+        per_group[group] += 1
+        review_id = f"RTK-{len(rows) + 1:04d}"
+        image_name = f"{group}__{review_id}{frame_path.suffix.lower() or '.jpg'}"
+        shutil.copy2(frame_path, out_dir / "images" / image_name)
+
+        reference_rel = ""
+        photo_rel = finding.get("image")
+        if photo_rel and (parsed_dir / photo_rel).is_file():
+            reference_rel = f"reference/{group}__{review_id}_rapportfoto{Path(photo_rel).suffix.lower() or '.jpg'}"
+            shutil.copy2(parsed_dir / photo_rel, out_dir / reference_rel)
+
+        near = nearest(frame_hash, known_hashes + queue_hashes)
+        near_name, near_value = "", ""
+        if near is not None and near[0] <= near_bits:
+            near_name, near_value = near[1], str(near[0])
+            stats["flagget_naer_duplikat"] += 1
+
+        queue_shas.add(frame_sha)
+        queue_hashes.append((frame_hash, f"queue/{review_id}"))
+        position = float(finding.get("posisjon_m") or 0)
+        rows.append({
+            "review_id": review_id,
+            "inspection_group": group,
+            "observation_bundle": f"{group}::{position:.2f}m",
+            "source_image": image_name,
+            "source_path": str(out_dir / "images" / image_name),
+            "report_code": str(finding.get("kode", "")),
+            "report_position_m": f"{position:.2f}",
+            "report_text": str(finding.get("observasjon", "")),
+            "report_clock": format_clock(finding),
+            "video_time_s": str(finding.get("video_frame_time_s") or ""),
+            "video_est_time_s": str(finding.get("video_frame_est_time_s") or ""),
+            "match_score": f"{float(score):.4f}",
+            "reference_photo": reference_rel,
+            "near_duplicate_of": near_name,
+            "near_duplicate_bits": near_value,
+            "source_boxes": "",
+            "review_task": "REVIEW_REPORT_TK",
+            "allowed_final_decisions": ALLOWED_DECISIONS,
+            "box_rule": BOX_RULE,
+            "final_decision": "TKx1",
+            "final_boxes_yolo": "",
+            "box_action": "",
+            "review_confidence": "",
+            "reviewer_note": "",
+        })
+        stats["i_koen"] += 1
+
+    with (out_dir / "report_tk_review_queue.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=QUEUE_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    sheets = render_contact_sheets(rows, out_dir) if (contact_sheets and rows) else 0
+    save_pseudonyms(pseudonym_map, mapping)
+
+    summary = {
+        "taxonomy": "fp-tk-re-v1",
+        "queue_type": "report_tk_candidates",
+        "counts": dict(sorted(stats.items())),
+        "inspection_groups": len(per_group),
+        "max_candidates_per_group": max(per_group.values()) if per_group else 0,
+        "known_images_indexed": len(known_shas),
+        "min_score": min_score,
+        "near_duplicate_max_bits": near_bits,
+        "contact_sheets": sheets,
+        "important_note": (
+            "Dette er en vurderingskø, ikke treningsdata. Alle rader er forslag (TKx1) uten bokser. "
+            "Ingen rad er positiv før en person har bekreftet den og tegnet boksen."
+        ),
+    }
+    (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "README.md").write_text(
+        "# TK-kandidater fra inspeksjonsrapporter\n\n"
+        "Hver rad er en videoframe som training/match_videos.py har forankret mot operatørens rapportfoto "
+        "for en TK-registrering. Rapportkoden er en svak etikett.\n\n"
+        "- Synlig én selvstendig sidegren: TKx1, tett boks rundt tilkoblingspunktet.\n"
+        "- To reelle sidegrener: TKx2.\n"
+        "- Hovedløpet endrer retning (to åpninger av samme løp): REx1.\n"
+        "- Tilkoblingen synes ikke, eller bildet er uklart: EXCLUDE. Aldri NEGATIVE fra denne køen.\n"
+        "- Rader med near_duplicate_of må sjekkes mot det nevnte bildet før de brukes.\n\n"
+        "Kontaktarkene viser rapportfoto til venstre og videoframe til høyre.\n\n"
+        "Neste steg: scripts/build_review_queue_manifest.py --csv report_tk_review_queue.csv "
+        "--image-root images --queue-version <navn> --output <manifest.json>\n",
+        encoding="utf-8",
+    )
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--parsed-dir", type=Path, required=True,
+                        help="Mappen med findings_with_video.json fra training/match_videos.py")
+    parser.add_argument("--out", type=Path, required=True, help="Ny, tom målmappe")
+    parser.add_argument("--pseudonym-map", type=Path, required=True,
+                        help="Lokal fil *.local.json med adresse -> RPT-nummer. Opprettes om den mangler, gjenbrukes ellers.")
+    parser.add_argument("--known-images", type=Path, action="append", default=[],
+                        help="Mappe med eksisterende datasettbilder for duplikatkontroll. Kan gjentas.")
+    parser.add_argument("--min-score", type=float, default=None,
+                        help="Ekstra nedre grense for match_score. Standard: bruk terskelen fra match_videos.py.")
+    parser.add_argument("--near-duplicate-bits", type=int, default=DEFAULT_NEAR_DUPLICATE_BITS,
+                        help="pHash-avstand (bits av 63) som flagges som mulig nærduplikat.")
+    parser.add_argument("--no-contact-sheets", action="store_true")
+    args = parser.parse_args(argv)
+    if not 0 <= args.near_duplicate_bits <= 63:
+        parser.error("--near-duplicate-bits må være 0-63")
+    if args.min_score is not None and not -1.0 <= args.min_score <= 1.0:
+        parser.error("--min-score må være mellom -1 og 1")
+    try:
+        summary = build(args.parsed_dir, args.out, args.pseudonym_map, args.known_images,
+                        args.min_score, args.near_duplicate_bits, not args.no_contact_sheets)
+    except CandidateBuildError as exc:
+        print(f"FEIL: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
