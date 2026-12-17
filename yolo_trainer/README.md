@@ -105,10 +105,10 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
 
    ```csv
    video_id,inspeksjonsgruppe,video_key
-   <video_id>,AM0001,<SHA-256 eller V-<16 heks>>
+   <video_id>,ZZ9001,<SHA-256 eller V-<16 heks>>
    ```
 
-   `inspeksjonsgruppe` er f.eks. AM-koden. `video_key` er valgfri, men gjør at
+   `inspeksjonsgruppe` er f.eks. AM-koden (`ZZ9001` over er oppdiktet). `video_key` er valgfri, men gjør at
    kopier av samme video under ulike navn havner i samme gruppe. Grupper som
    deler en video (samme `video_id` eller `video_key`), slås sammen. Samme
    `video_id` med to ulike `video_key` avvises.

@@ -335,14 +335,14 @@ class InspectionSplitTests(WorkspaceTestCase):
         return {video: {assignment[group]} for video, group in video_groups.items()}
 
     def test_videos_from_same_inspection_share_split(self) -> None:
-        self.make_project(videos=4, groups={"vid0": "AM0001", "vid1": "AM0001", "vid2": "AM0002", "vid3": "AM0003"})
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
         result = build_dataset("proj", dataset_id="ds-insp", seed=42)
 
         self.assertTrue(result["gate"]["passed"], result["gate"]["failures"])
         manifest = result["manifest"]
-        self.assertEqual(manifest["videoGroups"]["vid0"], "AM0001")
-        self.assertEqual(manifest["videoGroups"]["vid1"], "AM0001")
-        self.assertEqual(sorted(manifest["groups"]), ["AM0001", "AM0002", "AM0003"])
+        self.assertEqual(manifest["videoGroups"]["vid0"], "ZZ9001")
+        self.assertEqual(manifest["videoGroups"]["vid1"], "ZZ9001")
+        self.assertEqual(sorted(manifest["groups"]), ["ZZ9001", "ZZ9002", "ZZ9003"])
         splits = self._files_by_video(result)
         self.assertEqual(splits["vid0"], splits["vid1"])
         grouping = result["gate"]["splitGrouping"]
@@ -360,7 +360,7 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.assertFalse((config.datasets_root() / "ds-nomap" / "images").exists())
 
     def test_partial_mapping_is_rejected(self) -> None:
-        self.make_project(groups={"vid0": "AM0001", "vid1": "AM0002"})
+        self.make_project(groups={"vid0": "ZZ9001", "vid1": "ZZ9002"})
         with self.assertRaises(TrainerError) as raised:
             build_dataset("proj", dataset_id="ds-partial", seed=42)
         self.assertIn("1 av 3 videoer", raised.exception.detail)
@@ -386,17 +386,17 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.write_groups(
             "proj",
             [
-                ("vid0", "AM0001", SHA_A),
-                ("vid1", "AM0009", SHA_A.upper()),
-                ("vid2", "AM0002", ""),
-                ("vid3", "AM0003", "V-0000000000000001"),
+                ("vid0", "ZZ9001", SHA_A),
+                ("vid1", "ZZ9009", SHA_A.upper()),
+                ("vid2", "ZZ9002", ""),
+                ("vid3", "ZZ9003", "V-0000000000000001"),
             ],
         )
         result = build_dataset("proj", dataset_id="ds-key", seed=42)
 
         manifest = result["manifest"]
-        self.assertEqual(manifest["videoGroups"]["vid1"], "AM0001")
-        self.assertEqual(manifest["groupAliases"]["AM0009"], "AM0001")
+        self.assertEqual(manifest["videoGroups"]["vid1"], "ZZ9001")
+        self.assertEqual(manifest["groupAliases"]["ZZ9009"], "ZZ9001")
         self.assertEqual(result["gate"]["splitGrouping"]["mergedGroups"], 1)
         splits = self._files_by_video(result)
         self.assertEqual(splits["vid0"], splits["vid1"])
@@ -406,18 +406,18 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.write_groups(
             "proj",
             [
-                ("vid0", "AM0005", ""),
-                ("vid0", "AM0001", ""),
-                ("vid1", "AM0005", ""),
-                ("vid2", "AM0002", ""),
-                ("vid3", "AM0003", ""),
+                ("vid0", "ZZ9005", ""),
+                ("vid0", "ZZ9001", ""),
+                ("vid1", "ZZ9005", ""),
+                ("vid2", "ZZ9002", ""),
+                ("vid3", "ZZ9003", ""),
             ],
         )
         result = build_dataset("proj", dataset_id="ds-two", seed=42)
 
         grouping = result["gate"]["splitGrouping"]
         self.assertEqual(grouping["videosInSeveralGroups"], 1)
-        self.assertEqual(result["manifest"]["videoGroups"]["vid1"], "AM0001")
+        self.assertEqual(result["manifest"]["videoGroups"]["vid1"], "ZZ9001")
         splits = self._files_by_video(result)
         self.assertEqual(splits["vid0"], splits["vid1"])
 
@@ -426,10 +426,10 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.write_groups(
             "proj",
             [
-                ("vid0", "AM0001", SHA_A),
-                ("vid0", "AM0001", SHA_B),
-                ("vid1", "AM0002", ""),
-                ("vid2", "AM0003", ""),
+                ("vid0", "ZZ9001", SHA_A),
+                ("vid0", "ZZ9001", SHA_B),
+                ("vid1", "ZZ9002", ""),
+                ("vid2", "ZZ9003", ""),
             ],
         )
         with self.assertRaises(TrainerError) as raised:
@@ -442,9 +442,9 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.write_groups(
             "proj",
             [
-                ("vid0", "AM0001", "ikke-en-nokkel"),
-                ("vid1", "Gate 12", ""),
-                ("vid2", "AM0003", ""),
+                ("vid0", "ZZ9001", "ikke-en-nokkel"),
+                ("vid1", "ugyldig gruppe", ""),
+                ("vid2", "ZZ9003", ""),
             ],
         )
         with self.assertRaises(TrainerError) as raised:
@@ -452,10 +452,10 @@ class InspectionSplitTests(WorkspaceTestCase):
         detail = raised.exception.detail
         self.assertIn("linje 2", detail)
         self.assertIn("linje 3", detail)
-        self.assertNotIn("Gate 12", detail)
+        self.assertNotIn("ugyldig gruppe", detail)
 
     def test_identical_images_within_one_inspection_are_allowed(self) -> None:
-        self.make_project(videos=4, groups={"vid0": "AM0001", "vid1": "AM0001", "vid2": "AM0002", "vid3": "AM0003"})
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
         rows = project_manifest("proj")
         first = next(row for row in rows if row["video_id"] == "vid0")
         other = next(row for row in rows if row["video_id"] == "vid1")
@@ -466,11 +466,11 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.assertTrue(result["gate"]["passed"], result["gate"]["failures"])
 
     def test_mapping_change_changes_fingerprint(self) -> None:
-        self.make_project(videos=4, groups={"vid0": "AM0001", "vid1": "AM0001", "vid2": "AM0002", "vid3": "AM0003"})
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
         first = build_dataset("proj", dataset_id="ds-fp-1", seed=42)
         self.write_groups(
             "proj",
-            [("vid0", "AM0001", ""), ("vid1", "AM0004", ""), ("vid2", "AM0002", ""), ("vid3", "AM0003", "")],
+            [("vid0", "ZZ9001", ""), ("vid1", "ZZ9004", ""), ("vid2", "ZZ9002", ""), ("vid3", "ZZ9003", "")],
         )
         second = build_dataset("proj", dataset_id="ds-fp-2", seed=42)
         self.assertNotEqual(first["fingerprint"], second["fingerprint"])

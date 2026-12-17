@@ -20,7 +20,7 @@ Etter det kommer modellregister og aktivering i appen.
 | Operatørkø | Ingen operatørbeslutninger er registrert siden 06.09: 0 av 20 TK-forslag fra 13.09, 0 av 30 kandidatnegative og 0 av 180 i `USER_REVIEW`. Av de 20 TK-ene foreslo Claude 14 som TK og 6 som `EXCLUDE`. Selv om alle 14 godkjennes, blir TK 3 + 14 = 17, under kravet på 20. | PR #13-dokumentet |
 | ML-009.2-kjøringen 17.12 | 8 TK og 4 RE venter (PENDING). 5 TK og 1 RE trenger manuell OCR. 18 av 33 rapporter har ingen video. Bare 24 av 768 videoer er koblet til en rapport. | `valideringsrapport.json` |
 | Funn 5A, splitt i `yolo_trainer` | `yolo_trainer` splitter per videofil, ikke per inspeksjon. | `yolo_trainer/dataset.py:300` (`group = row["video_id"]`) og `yolo_trainer/video_ingest.py:37` (hasher den relative stien) |
-| Funn 5B, negative i `yolo_trainer` | En tom label-fil regnes som bekreftet negativ. Det strider mot docstringen på linje 10 og mot CLAUDE.md. | `yolo_trainer/dataset.py:295-297` |
+| Funn 5B, negative i `yolo_trainer` | En tom label-fil regnes som bekreftet negativ. Det er en dokumentert konvensjon i `yolo_trainer` (docstring, prosjekt-README og `README.md`), *ikke* en avvikende kode. Den gir likevel risiko for automatisk negative og strider mot prinsippet i CLAUDE.md og mot offline-simulatoren, som krever et eget flagg (`simulate_freeze_gate.py --empty-label-as-negative`). *Rettet 17.12: utkastet sa feilaktig at koden strider mot docstringen.* | `yolo_trainer/dataset.py:295-297` |
 | Personvern: Wi-Fi-passord | `esp32_camera_controller/KABEL_LES_MEG.md` linje 61 inneholder et Wi-Fi-passord i klartekst. Det er ulikt eksempelverdien og ligger i git-historikken fra `beac805`. Om passordet er i bruk, er ikke kontrollert. | Filen |
 | Personvern: adresser | 40 sporede datafiler inneholder adresser. | `.codex_review/PERSONVERN_ADRESSER_GJENSTAAR_20261217.md` |
 | Grener: ML-009-stabelen | PR #12, #15 og #16 er stablet oppå hverandre. `kind-allen` ligger 15 commits foran main og 1 bak. PR #20 og #18 bygger på #16. | `git rev-list`, GitHub-API |
@@ -69,6 +69,8 @@ Eier: Casper kjører, Claude analyserer.
 
 Filer: `yolo_trainer/dataset.py` og `yolo_trainer/tests/test_dataset.py`.
 
+**Status 17.12:** gjort i `claude/fase1-fundament` (commit e5a65dc). Telleren heter `emptyLabelUnconfirmed`, og gruppefilen er `annotations/inspection_groups.csv`. Prosjekter som er laget før endringen, må få negative ført inn i `confirmed_negatives.txt`. Byggingen lister dem i `empty_label_unconfirmed.txt`.
+
 - **5B.** En tom label-fil skal ikke lenger regnes som negativ. Bildet telles som `tom_label_uavklart` og holdes utenfor. Bare stammer i `annotations/confirmed_negatives.txt` er negative. Det følger reglene i CLAUDE.md om umerkede og uklare bilder.
 - **5A.** Splittgruppen skal være inspeksjonsgruppen, ikke videofilen.
   - Gruppen leses fra en mappingfil `video_id → inspeksjonsgruppe` som er påkrevd.
@@ -82,6 +84,12 @@ Filer: `yolo_trainer/dataset.py` og `yolo_trainer/tests/test_dataset.py`.
 
 ### 1b. Utvid kontrollen av kildelekkasje [Claude]
 
+**Status 17.12:** gjort i commit 8a9f53c.
+
+- **Kildene var allerede støttet.** Koden håndterte allerede `split_manifest.csv`, videobatcher (`media_id`/`group_id`) og en split-kolonne. Kjøringen 17.12 fikk bare 3 kilder.
+- **Feil funnet og rettet.** Zapit-køen bruker `#AB1234` som gruppe, men mønsteret godtok bare `AB1234`. Zapit-gruppene ble derfor ikke koblet til andre kilder. Det er rettet.
+- **Nytt: krevde kilder.** `--krev-kilde` gjør at lekkasjekontrollen bare består når de krevde kildene faktisk er med.
+
 Fil: `training/kildelekkasje.py`.
 
 - Legg til tre nye kilder:
@@ -92,6 +100,8 @@ Fil: `training/kildelekkasje.py`.
 - Lekkasjeporten må dekke **alle** kildene som skal inn i v3, ellers feiler den. Kontrollen 17.12 dekket bare 3 kilder.
 
 ### 1c. Personvern og hemmeligheter [Claude + Casper]
+
+**Status 17.12:** passordet er fjernet fra `KABEL_LES_MEG.md` *og* `esp32_camera_controller/README.md` (commit 962e67b). Ingen sporet fil inneholder verdien nå. Passordet ligger fortsatt i historikken, så det må byttes på enheten.
 
 - **[Claude]** Bytt passordet i `KABEL_LES_MEG.md` med en henvisning til `secrets.h` / `secrets.h.example`.
   - **[Casper]** Bytt passordet på enheten, siden det allerede ligger i historikken.
@@ -110,7 +120,11 @@ Rekkefølgen under er en anbefaling. Ingen merge skjer uten at Casper ber om det
 1. Når fase 0 er vurdert, gjennomgås stabelen #12 → #15 → #16 som én enhet og merges til main i den rekkefølgen. Deretter flyttes base for #20 og #18 til main.
 2. #20 (Codex) merges etter Codex' egen fulle npm-regresjon. Den er ikke kjørt ennå, ifølge PR-teksten.
 3. De sju andre PR-ene med utdatert base (#2, #3, #4, #5, #6, #13, #22) får main som ny base. Hver av dem blir enten merget eller lukket. #2 og #3 kontrolleres først mot det #17 allerede har gjort.
-4. #19 har `main` som head. **[Claude]** kontrollerer at den ikke har innhold som mangler i main, og foreslår deretter at den lukkes.
+4. #19 har `main` som head. **Kontrollert 17.12:**
+   - head er 9c53f16, som er lik `origin/main`;
+   - base er `e7f7bf2`, som allerede finnes i main.
+
+   PR-en har altså ingen endringer som mangler i main, og en merge flytter bare `dazzling-faraday` frem. Anbefaling: lukk den, og flytt de sju andre over til main som base.
 5. Eksperimentene #8, #14 og #18 blir stående som utkast til det finnes data (fase 6).
 6. Stabelen #10 → #11 og #21 vurderes for seg.
 
