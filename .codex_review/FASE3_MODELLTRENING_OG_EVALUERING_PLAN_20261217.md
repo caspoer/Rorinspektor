@@ -205,7 +205,10 @@ Avgjort av Casper 17.12.2026:
 | 3 | Største tillatte fall i recall per klasse | **0,05** |
 | 5 | VLM-ens andre vurdering | **Vent.** YOLO måles først på frosset sett. |
 | 6 | Første oppgave for Claude | **Sammenligningsverktøyet** (gjort, se avsnitt 5) |
-| 15 | Navn på planen | **Uten fasenummer:** «Modelltrening og evaluering (ML)». Sammenligningen med de andre planene skrives inn (avsnitt 7). |
+| 15 | Navn på planen | **Uten fasenummer:** «Modelltrening og evaluering (ML)». Planen viser til `PLAN_RESTEN` fase 3–5, og sammenligningen med de andre planene står i avsnitt 7. |
+| 16 | `PLAN_RESTEN_AV_PROSJEKTET_20261217.md` fase 3–5 | **Oppdateres til `fp-tk-v1`-kravene** på `claude/kind-allen-mhgaw9`, i en egen økt som har lov til å pushe dit. Til da gjelder denne planen for første modell, og avviket står i avsnitt 7.3. |
+| 17 | VLM i produktet | **Beholdes som eksperiment** til den er målt på testsettet etter reglene i denne planen. |
+| 18 | Review-arkene `zapit_tk_re_review_queue` i Drive | **Brukes ikke som datakilde.** Køen i git gjelder. Casper fjerner arkene fra Deep Research-chatten. Claude endrer ingenting i Drive. |
 
 ### Tillegg 17.12.2026: første modell er bare TK
 
@@ -233,15 +236,6 @@ Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever om
 2. **Bilder uten adresse** (for eksempel Zapit-video med bare inspeksjonskode). Anbefaling: slå
    opp adressen i den lokale koblingstabellen på Caspers PC, og hold bilder uten treff utenfor
    (`uten_adressegruppe`).
-3. **`PLAN_RESTEN_AV_PROSJEKTET_20261217.md` fase 3–5** bygger på `fp-tk-re-v1` og lavere TK-krav
-   (avsnitt 7.3). Anbefaling: rett den på `claude/kind-allen-mhgaw9` i en økt som kan pushe dit.
-   Til da gjelder denne planen for første modell.
-4. **VLM i produktet** (avsnitt 7.2). Programplanen flytter VLM-serveren til eksperimenter og
-   tar VLM ut av produktet hvis den ikke brukes. Denne planen har VLM som én av tre komponenter.
-   Anbefaling: behold VLM som eksperiment til den er målt på testsettet etter reglene her. Det
-   passer med begge planene.
-5. **Review-arkene `zapit_tk_re_review_queue` i Drive** (avsnitt 7.4). Anbefaling: bruk køen i git
-   som kilde, ikke arkene. Det gjelder også i andre chatter og i Deep Research.
 
 ### Forklaring: toleranse for OCR-rotasjon
 
@@ -258,7 +252,8 @@ Det er punkt 3 i avsnitt 5.
 
 ## 7. Forhold til andre planer og kilder (17.12.2026)
 
-Sammenlignet etter Caspers ønske. Ingen av de andre dokumentene er endret.
+Sammenlignet etter Caspers ønske. Ingen av de andre dokumentene er endret. Casper avgjorde
+anbefalingene samme dag (beslutning 15–18).
 
 ### 7.1 «Fase 3» betyr tre forskjellige ting
 
@@ -287,7 +282,7 @@ Avvik:
 | Tema | Programplanen | Denne planen | Konsekvens |
 |---|---|---|---|
 | Klasser | «Modellarbeidet (TK/RE, frysegater)» | Første modell er bare TK (`fp-tk-v1`, beslutning 7–14) | Programplanen er eldre enn beslutningen. Beslutning 7–14 gjelder. |
-| VLM | `vlm_server/` flyttes til `ml/experiments/vlm/`. Beslutning 6: Gemini og VLM ut av produktet hvis de ikke brukes. Oppgir «makro-F1 0,049 på kode». | VLM er én av tre komponenter etter Caspers føring, men venter til YOLO er målt (beslutning 5) | Må avklares før VLM måles (åpent punkt 4). Tallet 0,049 finnes ikke i git. `training/eval_taskA_v3.py` skriver resultatet til en lokal fil utenfor repoet. |
+| VLM | `vlm_server/` flyttes til `ml/experiments/vlm/`. Beslutning 6: Gemini og VLM ut av produktet hvis de ikke brukes. Oppgir «makro-F1 0,049 på kode». | VLM er én av tre komponenter etter Caspers føring, men venter til YOLO er målt (beslutning 5) | Avgjort (beslutning 17): VLM beholdes som eksperiment til den er målt på testsettet etter reglene her. Det passer med begge planene. Tallet 0,049 finnes ikke i git. `training/eval_taskA_v3.py` skriver resultatet til en lokal fil utenfor repoet. |
 | Stier | Fase 2 flytter `training/` til `ml/training/`, `server/` til `services/inference/`, `yolo_trainer/` og treningsdelen av `server/` til `ml/trainer/`, og `vlm_server/` til `ml/experiments/vlm/` | Bruker dagens stier | Status 17.12.: taggen `pre-samling-2026-12` og grenen `main` finnes. Default-grenen er fortsatt `claude/dazzling-faraday-NQNew`, og de nye mappene finnes ikke på `main`. Stiene her og i Codex-forslagene stemmer i dag, men må oppdateres hvis flyttingen gjennomføres. |
 | Lås for Claude | Beslutning 2 foreslår å oppheve låsen under sammenslåing og flytting | Endringer i låste filer går via `.codex_review/` | CLAUDE.md har fortsatt låsen. Ingenting endres her før CLAUDE.md endres. |
 
@@ -303,8 +298,14 @@ Den er skrevet før beslutningen om at første modell bare er TK:
 - Fase 4 fryser mot `fp-tk-re-v1`, og fase 5 evaluerer «per klasse og for FP».
 
 For første modell gjelder denne planen og beslutning 7–14. Filen ligger bare på
-`claude/kind-allen-mhgaw9`, som Claude ikke kan pushe til fra denne økten. Rettingen er derfor et
-åpent punkt (åpent punkt 3).
+`claude/kind-allen-mhgaw9`, som Claude ikke kan pushe til fra denne økten. Den oppdateres i en egen
+økt som har lov til å pushe dit (beslutning 16). Der må også disse stedene rettes:
+
+- A1 sier at omfanget er den første FP-modellen (`fp-tk-re-v1`).
+- Utgangsporten for fase 3 krever «TK er minst 20, RE/TK er høyst 3».
+- Fase 5 krever akseptansekrav «per klasse og for FP».
+- Fase 6 heter «Senere (etter første FP-modell)».
+- Kandidatnegative (fase 2) må følge `negative_scope`-reglene i beslutning 9 og 14.
 
 ### 7.4 Review-arkene `zapit_tk_re_review_queue` i Drive
 
@@ -320,7 +321,7 @@ For første modell gjelder denne planen og beslutning 7–14. Filen ligger bare 
 - I arket er ZAP-0015 `TKx1`. Casper gjorde den om til `EXCLUDE` 21.08.2026. ZAP-0019 står som
   `PENDING` i arket og er `TKx1` i git. ZAP-0012, -0013, -0018 og -0020 står også som `PENDING` i
   arket og er avgjort i git.
-- Arkene er derfor ikke en kilde for tellinger. Køen i git har 3 TK, samme antall som i avsnitt 0.
+- Arkene er derfor ikke en kilde for tellinger (beslutning 18). Køen i git har 3 TK, samme antall som i avsnitt 0.
   Om det er de samme tre bildene, er ikke kontrollert.
 - Arkene har adresser i filnavn og lokale stier. Ingenting fra dem er kopiert hit.
 
