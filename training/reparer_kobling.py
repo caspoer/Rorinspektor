@@ -52,7 +52,14 @@ from overlegg import les_overlegg, sjekk_tesseract  # noqa: E402
 # 0,35 m er valgt fordi DVR-telleren oppdateres i steg på 0,1 m og
 # operatøren markerer funnet mens kameraet er i bevegelse — et avvik på
 # et par desimeter er normal registreringsunøyaktighet, ikke feil bilde.
-TOLERANSE_M = 0.35
+#
+# Godkjenningskrav ML-009 (Casper 17.12.2026): maksimalt avvik ±0,5 m. Satt
+# likt med build_report_tk_candidates.py (var 0,35 m).
+TOLERANSE_M = 0.5
+
+
+def gruppenokkel(f: dict) -> tuple[str, str | None]:
+    return f["address"], f.get("strekk_overskrift")
 
 
 def les_alle_bilder(rot: Path, stier: set[str]) -> dict[str, float | None]:
@@ -72,6 +79,8 @@ def main() -> int:
     ap.add_argument("--ut", required=True, type=Path)
     ap.add_argument("--toleranse", type=float, default=TOLERANSE_M)
     args = ap.parse_args()
+    if args.ut.exists():
+        ap.error(f"{args.ut} finnes allerede. Velg et nytt filnavn; eksisterende filer skrives ikke over.")
 
     print(f"tesseract {sjekk_tesseract()} funnet.")
     rot = args.findings.parent
@@ -86,14 +95,17 @@ def main() -> int:
     print(f"  meterstand lest i {lesbare}/{len(kandidater)} bilder "
           f"({100 * lesbare / max(1, len(kandidater)):.0f} %)")
 
-    # Grupper kandidater per adresse — et funn kan bare pares med et bilde
-    # fra samme jobb. Uten den begrensningen ville 1,90 m på én adresse
-    # kunne pares med 1,90 m på en helt annen.
+    # Grupper kandidater per adresse OG rørstrekk — et funn kan bare pares
+    # med et bilde fra samme jobb og samme strekk. Uten den begrensningen
+    # ville 1,90 m på én adresse kunne pares med 1,90 m på en helt annen, og
+    # i en rapport med flere strekk starter meterstanden på 0 i hvert
+    # (rettet 17.12.2026). Mangler strekk_overskrift (eldre parse), er
+    # strekket None og grupperingen blir per adresse som før.
     per_adresse = defaultdict(set)
     for f in funn:
         for k in ("image", "video_frame"):
             if f.get(k):
-                per_adresse[f["address"]].add(f[k])
+                per_adresse[gruppenokkel(f)].add(f[k])
 
     # EN-TIL-EN. Forste versjon lot hvert funn velge sitt naermeste bilde
     # uavhengig av de andre. To funn 20 cm fra hverandre ville da faatt
@@ -105,7 +117,7 @@ def main() -> int:
         mål = f.get("posisjon_m")
         if mål is None:
             continue
-        for rel in per_adresse[f["address"]]:
+        for rel in per_adresse[gruppenokkel(f)]:
             v = ocr.get(rel)
             if v is None:
                 continue

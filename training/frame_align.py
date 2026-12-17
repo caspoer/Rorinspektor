@@ -76,11 +76,45 @@ def similarity(sig_a, sig_b):
     return float(np.dot(sig_a, sig_b) / sig_a.size)
 
 
-def align_findings_in_video(video_path, targets, window_s, stride_frames, progress=None):
+def _keep_top_candidates(cands, cand, top_k, min_separation_s):
+    """Behold de `top_k` beste kandidatene som ligger minst `min_separation_s`
+    fra hverandre i tid.
+
+    Hvorfor flere enn én: i en rapport med flere rørstrekk starter
+    meterstanden på 0 i hvert strekk, og rørvegger likner på hverandre. Den
+    framen som likner mest på rapportfotoet kan da ligge i feil strekk. Med
+    noen få adskilte kandidater kan OCR-kontrollen av meterstanden velge den
+    som faktisk viser riktig posisjon, i stedet for å forkaste funnet.
+
+    En ny kandidat innenfor `min_separation_s` av en eksisterende erstatter
+    dem bare hvis den scorer høyere, slik at hver topp i likhetskurven gir én
+    kandidat og ikke mange nesten like naboframes.
+    """
+    # Sammenlikn på indeks, ikke med list.remove(): dictene inneholder
+    # numpy-arrays, og == på dem er ikke en sannhetsverdi.
+    close = [i for i, c in enumerate(cands) if abs(c["time_s"] - cand["time_s"]) < min_separation_s]
+    if close:
+        if cand["score"] > max(cands[i]["score"] for i in close):
+            cands[:] = [c for i, c in enumerate(cands) if i not in close]
+            cands.append(cand)
+    elif len(cands) < top_k:
+        cands.append(cand)
+    else:
+        worst = min(range(len(cands)), key=lambda i: cands[i]["score"])
+        if cand["score"] > cands[worst]["score"]:
+            del cands[worst]
+            cands.append(cand)
+    cands.sort(key=lambda c: -c["score"])
+
+
+def align_findings_in_video(video_path, targets, window_s, stride_frames, progress=None,
+                            top_k=1, min_separation_s=10.0):
     """Ett sekvensielt gjennomløp av videoen som finner beste frame for hvert funn.
 
     `targets`: liste av dicts med
-        - "est_time_s": lineært estimat (sentrum av søkevinduet)
+        - "est_time_s": lineært estimat (sentrum av søkevinduet), eller None
+                        når det ikke finnes et gyldig estimat. Da søkes hele
+                        videoen, og funn uten fasitfoto får ingen frame.
         - "signature":  signatur av rapportfotoet, eller None hvis det mangler
 
     Ett gjennomløp for alle funn i samme video, ikke ett søk per funn: seek i
@@ -89,8 +123,13 @@ def align_findings_in_video(video_path, targets, window_s, stride_frames, progre
     dekoder mindre enn read().
 
     Returnerer liste (samme rekkefølge som targets) av dicts med "frame",
-    "time_s" og "score" — eller None for funn uten treff i vinduet.
+    "time_s" og "score" — eller None for funn uten treff i vinduet. For funn
+    med fasitfoto har dicten også "candidates": opptil `top_k` kandidater
+    ({"frame", "time_s", "score"}) minst `min_separation_s` fra hverandre,
+    beste først. Beste kandidat er den samme som "frame"/"time_s"/"score".
     """
+    if top_k < 1:
+        raise ValueError("top_k må være minst 1")
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         return [None] * len(targets)
@@ -99,6 +138,7 @@ def align_findings_in_video(video_path, targets, window_s, stride_frames, progre
         fps = 25
 
     best = [None] * len(targets)
+    candidates = {}
 
     # Funn med fasitfoto: søk gjennom hele vinduet, med decimering.
     # Funn uten fasitfoto: ingenting å matche mot, så vi tar nøyaktig den ene
@@ -107,13 +147,16 @@ def align_findings_in_video(video_path, targets, window_s, stride_frames, progre
     searched = [(i, tg) for i, tg in enumerate(targets) if tg["signature"] is not None]
     exact_at = {}
     for i, tg in enumerate(targets):
-        if tg["signature"] is None:
+        # Uten fasitfoto OG uten gyldig estimat finnes det ingenting å gå
+        # etter. Da gir vi heller ingen frame enn en tilfeldig.
+        if tg["signature"] is None and tg["est_time_s"] is not None:
             exact_at.setdefault(max(0, round(tg["est_time_s"] * fps)), []).append(i)
 
     # Siste tidspunkt noe av interesse kan ligge på — etter dette er det ingen
     # grunn til å dekode resten av videoen. Uten dette leses en 20-minutters
     # video helt til slutt selv om alle funnene ligger på de første minuttene.
-    ends = [tg["est_time_s"] + window_s for _i, tg in searched] + [i / fps for i in exact_at]
+    ends = [float("inf") if tg["est_time_s"] is None else tg["est_time_s"] + window_s
+            for _i, tg in searched] + [i / fps for i in exact_at]
     if not ends:
         cap.release()
         return best
@@ -129,7 +172,8 @@ def align_findings_in_video(video_path, targets, window_s, stride_frames, progre
             break
 
         due = [i for i, tg in searched
-               if frame_idx % stride_frames == 0 and abs(t - tg["est_time_s"]) <= window_s]
+               if frame_idx % stride_frames == 0
+               and (tg["est_time_s"] is None or abs(t - tg["est_time_s"]) <= window_s)]
         exact = exact_at.get(frame_idx, [])
         if not due and not exact:
             continue
@@ -145,11 +189,19 @@ def align_findings_in_video(video_path, targets, window_s, stride_frames, progre
             frame_sig = signature(frame)
             for i in due:
                 s = similarity(targets[i]["signature"], frame_sig)
-                if best[i] is None or s > best[i]["score"]:
-                    best[i] = {"frame": frame.copy(), "time_s": t, "score": s}
+                cands = candidates.setdefault(i, [])
+                # Kopier framen bare når den faktisk kan komme med.
+                if (len(cands) < top_k or s > cands[-1]["score"]
+                        or any(abs(c["time_s"] - t) < min_separation_s and s > c["score"] for c in cands)):
+                    _keep_top_candidates(cands, {"frame": frame.copy(), "time_s": t, "score": s},
+                                         top_k, min_separation_s)
 
         if progress and frame_idx % 5000 == 0:
             progress(t)
 
     cap.release()
+    for i, cands in candidates.items():
+        top = cands[0]
+        best[i] = {"frame": top["frame"], "time_s": top["time_s"], "score": top["score"],
+                   "candidates": cands}
     return best

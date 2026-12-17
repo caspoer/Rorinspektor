@@ -9,6 +9,13 @@ src/constants/observations.js / server/main.py) when no IF marker was
 captured for that address (e.g. aborted inspections, multi-segment videos).
 This is a best-effort approximation, not exact — spot-check the output.
 
+ERSTATTET: bruk training/match_videos.py, som forankrer mot rapportfotoet.
+Rettet 17.12.2026: en adresse med flere IF-markører har flere rørstrekk, og
+da gir én fart for hele videoen feil tidspunkt. Tidligere ble bare siste
+IF-markør brukt. Nå hentes bare frames for adresser med nøyaktig én
+IF-markør; de andre får video_frame = null i stedet for et feil bilde.
+Standardfarten brukes ikke lenger som gjetning for adresser uten IF-markør.
+
 Usage:
     python match_videos.py --videos-dir "C:\\Users\\caspe\\Downloads" \
         --parsed-dir C:\\rorinspektor-training\\reports_parsed \
@@ -22,7 +29,6 @@ from pathlib import Path
 
 import cv2
 
-DEFAULT_HASTIGHET = 0.1  # m/s, matches app default (src/pages/NewJob.jsx)
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
@@ -96,7 +102,10 @@ def main():
     parsed_dir = Path(args.parsed_dir)
     findings = json.loads((parsed_dir / "findings.json").read_text(encoding="utf-8"))
     markers = json.loads((parsed_dir / "markers.json").read_text(encoding="utf-8"))
-    marker_by_addr = {m["address"]: m["posisjon_m"] for m in markers if m["kode"] == "IF"}
+    if_per_addr = {}
+    for m in markers:
+        if m["kode"] == "IF":
+            if_per_addr.setdefault(m["address"], []).append(m["posisjon_m"])
 
     out_dir = Path(args.out)
     frames_dir = out_dir / "video_frames"
@@ -112,24 +121,28 @@ def main():
             print(f"ADVARSEL: fant ingen video for '{addr}'")
             continue
         duration = get_video_duration(video)
-        if duration and addr in marker_by_addr and marker_by_addr[addr] > 0:
-            hastighet = marker_by_addr[addr] / duration
-            print(f"{addr}: video={video.name} ({duration:.1f}s), IF@{marker_by_addr[addr]}m -> hastighet={hastighet:.4f} m/s")
+        if_pos = if_per_addr.get(addr, [])
+        if duration and len(if_pos) == 1 and if_pos[0] > 0:
+            hastighet = if_pos[0] / duration
+            print(f"{addr}: video={video.name} ({duration:.1f}s), IF@{if_pos[0]}m -> hastighet={hastighet:.4f} m/s")
         else:
-            hastighet = DEFAULT_HASTIGHET
-            print(f"{addr}: video={video.name if video else '(ingen)'}, ingen IF-markør -> bruker standard hastighet={hastighet} m/s")
+            hastighet = None
+            print(f"{addr}: video={video.name}, {len(if_pos)} IF-markører -> intet gyldig tidsestimat, "
+                  f"ingen frames (bruk training/match_videos.py)")
         hastighet_for[addr] = hastighet
 
     updated = 0
-    for f in findings:
+    for indeks, f in enumerate(findings):
         addr = f["address"]
         video = video_for.get(addr)
-        if video is None:
+        hastighet = hastighet_for.get(addr)
+        if video is None or hastighet is None:
             f["video_frame"] = None
             continue
-        hastighet = hastighet_for[addr]
         time_s = f["posisjon_m"] / hastighet
-        out_name = f"{addr.replace(' ', '_')}_{f['posisjon_m']}m.jpg".replace(",", "_")
+        # Indeksen gjør navnet unikt: to funn på samme meter i ulike strekk
+        # overskrev tidligere hverandre.
+        out_name = f"{addr.replace(' ', '_')}_{indeks:04d}_{f['posisjon_m']}m.jpg".replace(",", "_")
         out_path = frames_dir / out_name
         if extract_frame_at(video, time_s, out_path):
             f["video_frame"] = f"video_frames/{out_name}"
