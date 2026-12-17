@@ -24,8 +24,12 @@ TK, RE = 0, 1
 # Syntetisk frosset datasett
 # ---------------------------------------------------------------------------
 
-def lag_datasett(rot: Path, test: dict[int, int], val: dict[int, int] | None = None) -> Path:
-    """Lag split_manifest.csv, bilder og labels. test/val: klasse -> antall bilder."""
+def lag_datasett(rot: Path, test: dict[int, int], val: dict[int, int] | None = None,
+                 bilder_per_gruppe: int = 1) -> Path:
+    """Lag split_manifest.csv, bilder og labels. test/val: klasse -> antall bilder.
+
+    Bildene fordeles på inspeksjonsgrupper med bilder_per_gruppe bilder i hver.
+    """
     val = val or {TK: 10, RE: 10}
     rader = []
     for split, antall in (("val", val), ("test", test)):
@@ -38,7 +42,7 @@ def lag_datasett(rot: Path, test: dict[int, int], val: dict[int, int] | None = N
                 (rot / bilde).write_bytes(f"bilde {stamme}".encode())
                 (rot / "labels" / split / f"{stamme}.txt").write_text(
                     f"{klasse} {' '.join(str(v) for v in BOKS)}\n", encoding="utf-8")
-                rader.append({"image": bilde, "split": split, "group": f"G-{split}-{klasse}-{i:03d}"})
+                rader.append({"image": bilde, "split": split, "group": f"G-{split}-{klasse}-{i // bilder_per_gruppe:03d}"})
     with (rot / "split_manifest.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["image", "split", "group"])
         w.writeheader()
@@ -197,6 +201,34 @@ def test_for_faa_positive_gir_ikke_konkluderbar(tmp_path: Path) -> None:
     assert r["datagrunnlag"]["mangler"] == ["TK: 24 positive i test, krav 25"]
 
 
+def test_nok_positive_fra_for_faa_inspeksjoner_gir_ikke_konkluderbar(tmp_path: Path) -> None:
+    # 30 positive per klasse, men fra 6 inspeksjoner (5 bilder i hver). Standardkravet er 10.
+    ds = lag_datasett(tmp_path / "ds", {TK: 30, RE: 30}, bilder_per_gruppe=5)
+    a = prediker(ds, tmp_path / "a.json", "grunnlinje", treffer(lambda s, k, i: i % 2 == 0))
+    b = prediker(ds, tmp_path / "b.json", "kandidat", treffer(lambda s, k, i: True))
+
+    r = sm.sammenlign(ds, a, b, bootstrap=1000)
+
+    assert r["datagrunnlag"]["positivePerKlasse"] == {"TK": 30, "RE": 30}
+    assert r["datagrunnlag"]["inspeksjonerMedPositivePerKlasse"] == {"TK": 6, "RE": 6}
+    assert r["konklusjon"] == sm.IKKE_KONKLUDERBAR
+    assert r["datagrunnlag"]["mangler"] == [
+        "TK: 6 inspeksjoner med positive, krav 10",
+        "RE: 6 inspeksjoner med positive, krav 10",
+    ]
+
+
+def test_ti_inspeksjoner_er_nok(tmp_path: Path) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 30, RE: 30}, bilder_per_gruppe=3)
+    a = prediker(ds, tmp_path / "a.json", "grunnlinje", treffer(lambda s, k, i: i % 2 == 0))
+    b = prediker(ds, tmp_path / "b.json", "kandidat", treffer(lambda s, k, i: True))
+
+    r = sm.sammenlign(ds, a, b, bootstrap=1000)
+
+    assert r["datagrunnlag"]["inspeksjonerMedPositivePerKlasse"] == {"TK": 10, "RE": 10}
+    assert r["datagrunnlag"]["tilstrekkelig"] is True
+
+
 def test_min_inspeksjoner_kan_kreves(tmp_path: Path) -> None:
     ds = lag_datasett(tmp_path / "ds", {TK: 30, RE: 30})
     a = prediker(ds, tmp_path / "a.json", "grunnlinje", treffer(lambda s, k, i: i % 2 == 0))
@@ -305,6 +337,7 @@ def test_main_skriver_rapport_og_gir_riktig_avslutningskode(tmp_path: Path, caps
     rapport = json.loads(ut.read_text(encoding="utf-8"))
     assert rapport["konklusjon"] == sm.ERSTATT
     assert rapport["kriterier"]["minPositivePerKlasse"] == 25
+    assert rapport["kriterier"]["minInspeksjonerPerKlasse"] == 10
     assert rapport["kriterier"]["maksRecallfall"] == 0.05
     utskrift = capsys.readouterr().out
     assert "Konklusjon: erstatt" in utskrift

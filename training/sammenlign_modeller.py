@@ -17,7 +17,8 @@ To kommandoer:
                                    over 0, og ingen klasse har mistet mer recall enn
                                    marginen
                 ikke_erstatt       ett av kravene over er ikke oppfylt
-                ikke_konkluderbar  testsettet har for få positive eller inspeksjoner
+                ikke_konkluderbar  testsettet har færre enn 25 positive, eller positive fra
+                                   færre enn 10 inspeksjoner, i en klasse
 
               Verktøyet aktiverer ingen modell. Aktivering krever fortsatt de fire
               godkjenningene i appen.
@@ -63,8 +64,9 @@ TAKSONOMIFIL = REPO_ROOT / "server" / "dataset_taxonomies.json"
 STANDARD_TAKSONOMI = "fp-tk-re-v1"
 EVALUERINGSSPLITTER = ("val", "test")
 
-# Vedtatt av Casper 17.12.2026 (Fase 3-planen, beslutning 1 og 3).
+# Vedtatt av Casper 17.12.2026 (Fase 3-planen, avsnitt 6).
 STANDARD_MIN_POSITIVE = 25
+STANDARD_MIN_INSPEKSJONER = 10
 STANDARD_MAKS_RECALLFALL = 0.05
 STANDARD_BOOTSTRAP = 10_000
 STANDARD_FRO = 20261217
@@ -332,7 +334,7 @@ def sammenlign(
     kandidat_fil: Path,
     taksonomi: str = STANDARD_TAKSONOMI,
     min_positive: int = STANDARD_MIN_POSITIVE,
-    min_inspeksjoner: int = 0,
+    min_inspeksjoner: int = STANDARD_MIN_INSPEKSJONER,
     maks_recallfall: float = STANDARD_MAKS_RECALLFALL,
     bootstrap: int = STANDARD_BOOTSTRAP,
     fro: int = STANDARD_FRO,
@@ -539,8 +541,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--taksonomi", default=STANDARD_TAKSONOMI)
     s.add_argument("--min-positive", type=int, default=STANDARD_MIN_POSITIVE,
                    help=f"minste antall positive per klasse i test (standard {STANDARD_MIN_POSITIVE})")
-    s.add_argument("--min-inspeksjoner", type=int, default=0,
-                   help="minste antall inspeksjoner med positive per klasse (standard 0: ikke avgjort)")
+    s.add_argument("--min-inspeksjoner", type=int, default=STANDARD_MIN_INSPEKSJONER,
+                   help="minste antall inspeksjoner med positive per klasse i test "
+                        f"(standard {STANDARD_MIN_INSPEKSJONER})")
     s.add_argument("--maks-recallfall", type=float, default=STANDARD_MAKS_RECALLFALL,
                    help=f"største tillatte fall i recall per klasse (standard {STANDARD_MAKS_RECALLFALL})")
     s.add_argument("--bootstrap", type=int, default=STANDARD_BOOTSTRAP)

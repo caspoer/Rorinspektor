@@ -54,7 +54,7 @@ målingene viser hva som virker.
 - Regel: bare `CONFIRMED_NEGATIVE` teller som negativ. Uklart bilde blir `EXCLUDE`. Umerket bilde er
   aldri negativt (CLAUDE.md).
 - Mål: frysepolicyen over er et minimum for å fryse, ikke nok for et testtall man kan stole på (se
-  steg 5). Vedtatt mål: minst 25 positive per klasse i testsettet (beslutning 1).
+  steg 5). Vedtatt mål: minst 25 positive per klasse i testsettet, fra minst 10 ulike inspeksjoner.
 - Hvem: Casper vurderer. Claude lager køer, kontaktark og forslag.
 
 ### Steg 2 – kontroll av etiketter, klassebalanse og duplikater
@@ -128,8 +128,8 @@ En kandidat erstatter dagens modell bare når alt dette er oppfylt:
    (parvis, over inspeksjoner) er over 0.
 3. Ingen klasse har lavere recall enn grunnlinjen med mer enn 0,05 (beslutning 3). Et fall på
    nøyaktig 0,05 er lov.
-4. Testsettet har minst 25 positive per klasse (beslutning 1). Ellers er resultatet
-   `ikke_konkluderbar`, uansett tall.
+4. Testsettet har minst 25 positive per klasse, fra minst 10 ulike inspeksjoner. Ellers er
+   resultatet `ikke_konkluderbar`, uansett tall.
 5. De fire godkjenningene i appen er gitt.
 
 Punkt 2, 3 og 4 kontrolleres av `training/sammenlign_modeller.py`. Punkt 1 kontrolleres for det frosne
@@ -163,7 +163,7 @@ forventet kjøretid og hva som evalueres. **Trening starter bare etter Caspers s
 
 ## 5. Neste skritt for Claude (krever ikke data eller GPU)
 
-1. **Gjort 17.12.2026:** `training/sammenlign_modeller.py` med 16 tester på syntetiske data
+1. **Gjort 17.12.2026:** `training/sammenlign_modeller.py` med 18 tester på syntetiske data
    (`training/tests/test_sammenlign_modeller.py`). Ikke kjørt mot ekte modeller eller data.
 2. Inndeling av falske alarmer (bakgrunn, feil klasse, dobbeltdeteksjon, lokaliseringsfeil) som eget
    skript i `training/`, så `server/candidate_evaluation.py` ikke endres uten avtale.
@@ -177,6 +177,7 @@ Avgjort av Casper 17.12.2026:
 | # | Spørsmål | Beslutning |
 |---|---|---|
 | 1 | Minstemål for testsettet | **25 positive per klasse.** For 22 av 25 riktige er 95 % Wilson-intervallet 0,70–0,96. |
+| 1b | Minste antall inspeksjoner med positive per klasse i test | **10** |
 | 2 | Grunnlinje | **Modellen som er aktiv i appen nå**, evaluert på nytt på det frosne testsettet |
 | 3 | Største tillatte fall i recall per klasse | **0,05** |
 | 5 | VLM-ens andre vurdering | **Vent.** YOLO måles først på frosset sett. |
@@ -184,12 +185,7 @@ Avgjort av Casper 17.12.2026:
 
 Åpne:
 
-1. **Minste antall inspeksjoner med positive per klasse i test.** Den første anbefalingen var 10.
-   Beslutning 1 gjaldt antall positive. Verktøyet har `--min-inspeksjoner`, som står på 0 til dette
-   er avgjort.
-   Anbefaling: 10. Bilder fra samme inspeksjon ligner hverandre, så 25 positive fra 3 inspeksjoner
-   sier mye mindre enn 25 fra 10.
-2. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
+1. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
    Anbefaling: mål først, bestem etterpå. ±15° er et foreløpig tall.
 
 ### Forklaring: toleranse for OCR-rotasjon
