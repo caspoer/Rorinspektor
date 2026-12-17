@@ -176,3 +176,33 @@ def test_koen_godtas_av_manifestbyggeren(parsed, tmp_path):
         assert item["suggestedDecision"] == "TKx1"
         assert item["annotations"] == []
         assert item["allowedDecisions"] == ["TKx1", "TKx2", "REx1", "EXCLUDE"]
+
+
+def _skipped(out):
+    with (out / "skipped_tk_findings.csv").open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_avstemming_alle_tk_funn_er_gjort_rede_for(parsed, tmp_path):
+    findings = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    # Forkastet av match_videos.py: ingen videoframe, men match_score er satt.
+    findings.append(_finding(ADDRESS_A, "TK-PG", 20.0, frame=None, score=0.31, idx=0))
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings), encoding="utf-8")
+    out = tmp_path / "out"
+    summary = build(parsed, out, tmp_path / "map.local.json", [], 0.5, 6)
+    rec = summary["reconciliation"]
+    assert rec == {"tk_findings": 8, "in_queue": 4, "skipped": 4, "ok": True}
+    reasons = sorted(r["reason"] for r in _skipped(out))
+    assert reasons == [
+        "hoppet_over_ingen_videoframe",
+        "hoppet_over_lav_score_i_match_videos",
+        "hoppet_over_under_min_score",
+        "hoppet_over_uten_fotoforankring",
+    ]
+    for row in _skipped(out):
+        assert row["inspection_group"].startswith("RPT-")
+    text = (out / "skipped_tk_findings.csv").read_text(encoding="utf-8-sig")
+    assert "Bjørnveien" not in text and "Kongens" not in text
+    codes = summary["report_code_counts"]
+    assert codes["TK-PG"] == 6 and codes["DF"] == 1 and codes["TKA"] == 1
+    assert sum(codes.values()) == len(findings)

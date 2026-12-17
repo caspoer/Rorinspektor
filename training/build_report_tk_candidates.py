@@ -78,6 +78,10 @@ QUEUE_FIELDS = [
     "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
 ]
 
+SKIPPED_FIELDS = [
+    "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
+]
+
 
 class CandidateBuildError(ValueError):
     """Inndata kan ikke brukes uten å gjette."""
@@ -236,33 +240,49 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     stats["tk_funn"] = len(tk_findings)
     tk_findings.sort(key=lambda f: (normalize(str(f.get("address", ""))), float(f.get("posisjon_m") or 0)))
 
+    skipped: list[dict[str, str]] = []
+
+    def skip(finding: dict, reason: str) -> None:
+        stats[reason] += 1
+        score_value = finding.get("match_score")
+        skipped.append({
+            "inspection_group": assign_pseudonym(mapping, str(finding.get("address", ""))),
+            "report_code": str(finding.get("kode", "")),
+            "report_position_m": f"{float(finding.get('posisjon_m') or 0):.2f}",
+            "reason": reason,
+            "match_score": "" if score_value is None else f"{float(score_value):.4f}",
+            "has_report_photo": "ja" if finding.get("image") else "nei",
+        })
+
     for finding in tk_findings:
         frame_rel = finding.get("video_frame")
         score = finding.get("match_score")
         if not frame_rel:
-            stats["hoppet_over_ingen_videoframe"] += 1
+            # match_videos.py setter match_score også når den forkaster et svakt treff.
+            skip(finding, "hoppet_over_lav_score_i_match_videos" if score is not None
+                 else "hoppet_over_ingen_videoframe")
             continue
         if score is None:
-            stats["hoppet_over_uten_fotoforankring"] += 1
+            skip(finding, "hoppet_over_uten_fotoforankring")
             continue
         if min_score is not None and float(score) < min_score:
-            stats["hoppet_over_under_min_score"] += 1
+            skip(finding, "hoppet_over_under_min_score")
             continue
         frame_path = parsed_dir / frame_rel
         if not frame_path.is_file():
-            stats["hoppet_over_videoframe_mangler_paa_disk"] += 1
+            skip(finding, "hoppet_over_videoframe_mangler_paa_disk")
             continue
 
         frame_sha = sha256(frame_path)
         if frame_sha in known_shas:
-            stats["hoppet_over_eksakt_duplikat_kjent"] += 1
+            skip(finding, "hoppet_over_eksakt_duplikat_kjent")
             continue
         if frame_sha in queue_shas:
-            stats["hoppet_over_eksakt_duplikat_i_koen"] += 1
+            skip(finding, "hoppet_over_eksakt_duplikat_i_koen")
             continue
         frame_hash = image_phash(frame_path)
         if frame_hash is None:
-            stats["hoppet_over_uleselig_bilde"] += 1
+            skip(finding, "hoppet_over_uleselig_bilde")
             continue
 
         group = assign_pseudonym(mapping, str(finding.get("address", "")))
@@ -319,6 +339,14 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         writer.writeheader()
         writer.writerows(rows)
 
+    with (out_dir / "skipped_tk_findings.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=SKIPPED_FIELDS)
+        writer.writeheader()
+        writer.writerows(skipped)
+    if len(rows) + len(skipped) != len(tk_findings):
+        raise CandidateBuildError(
+            f"Avstemming feilet: {len(rows)} i køen + {len(skipped)} utelatt != {len(tk_findings)} TK-funn")
+
     sheets = render_contact_sheets(rows, out_dir) if (contact_sheets and rows) else 0
     save_pseudonyms(pseudonym_map, mapping)
 
@@ -326,6 +354,16 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "taxonomy": "fp-tk-re-v1",
         "queue_type": "report_tk_candidates",
         "counts": dict(sorted(stats.items())),
+        "reconciliation": {
+            "tk_findings": len(tk_findings), "in_queue": len(rows), "skipped": len(skipped),
+            "ok": len(rows) + len(skipped) == len(tk_findings),
+        },
+        "report_code_counts": dict(sorted(Counter(str(f.get("kode", "")) for f in findings).items(),
+                                          key=lambda item: (-item[1], item[0]))),
+        "report_code_counts_note": (
+            "Alle rapportkoder i findings_with_video.json. Bare TK-koder tas med i køen; "
+            "de andre vises her for å finne kandidater til RE og senere klasser."
+        ),
         "inspection_groups": len(per_group),
         "max_candidates_per_group": max(per_group.values()) if per_group else 0,
         "known_images_indexed": len(known_shas),
@@ -348,6 +386,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "- Tilkoblingen synes ikke, eller bildet er uklart: EXCLUDE. Aldri NEGATIVE fra denne køen.\n"
         "- Rader med near_duplicate_of må sjekkes mot det nevnte bildet før de brukes.\n\n"
         "Kontaktarkene viser rapportfoto til venstre og videoframe til høyre.\n\n"
+        "skipped_tk_findings.csv viser hvert TK-funn som ikke kom med, med årsak. "
+        "summary.json avstemmer at kø + utelatte = alle TK-funn, og teller alle rapportkoder.\n\n"
         "Neste steg: scripts/build_review_queue_manifest.py --csv report_tk_review_queue.csv "
         "--image-root images --queue-version <navn> --output <manifest.json>\n",
         encoding="utf-8",
