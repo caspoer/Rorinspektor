@@ -13,7 +13,7 @@
 
 ## Aktiv arbeidsdeling
 
-Codex kan arbeide med:
+Claude kan arbeide med:
 
 - datasettanalyse, duplikatkontroll og mistenkelige bokser;
 - vurderingskøer, kontaktark og forslag til TK/RE/RB/FS-kandidater;
