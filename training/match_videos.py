@@ -97,9 +97,9 @@ def velg_video(kandidater, strekk_overskrift):
 
     Har adressen flere videoer, og nøyaktig én av dem har rørstrekkets navn
     (fra "Foto fra <strekk>" i rapporten) i filnavnet, brukes den. Ellers
-    brukes den største filen, som før, og valget merkes som usikkert slik at
-    det synes i dataene. Om filnavnene faktisk inneholder strekknavnet er
-    ikke kontrollert mot ekte data.
+    brukes den største filen, og valget merkes som usikkert. main() søker da
+    i alle videoene (se videoer_for_funn). Om filnavnene faktisk inneholder
+    strekknavnet er ikke kontrollert mot ekte data.
     """
     if not kandidater:
         return None, "ingen_video"
@@ -111,6 +111,21 @@ def velg_video(kandidater, strekk_overskrift):
         if len(treff) == 1:
             return treff[0], "strekknavn_i_filnavn"
     return max(kandidater, key=lambda f: f.stat().st_size), "storste_av_flere_usikker"
+
+
+def videoer_for_funn(kandidater, strekk_overskrift):
+    """Videoene et funn skal søkes i, og begrunnelsen.
+
+    Er valget entydig (én video, eller strekknavnet i filnavnet), søkes bare
+    den. Ellers søkes alle adressens videoer, og kandidatframes fra alle tas
+    vare på. Stikkprøven ML-009 (17.12.2026) viste at den største filen ofte
+    var feil kjøring, retning eller dag; OCR-kontrollen i
+    build_report_tk_candidates.py velger da blant kandidatene fra alle.
+    """
+    video, valg = velg_video(kandidater, strekk_overskrift)
+    if valg == "storste_av_flere_usikker":
+        return sorted(kandidater, key=lambda v: v.name), "alle_videoer_sokt"
+    return ([video] if video is not None else []), valg
 
 
 def get_video_duration(video_path):
@@ -259,17 +274,21 @@ def main():
             f["strekk_lengde_m"] is not None and f["posisjon_m"] > f["strekk_lengde_m"] + 0.5)
         if f["posisjon_utenfor_strekk"]:
             stats["posisjon_utenfor_strekk"] += 1
-        video, valg = velg_video(videos_for_addr.get(f["address"], []), f.get("strekk_overskrift"))
-        f["video_fil"] = video.name if video else None
+        videoer, valg = videoer_for_funn(videos_for_addr.get(f["address"], []), f.get("strekk_overskrift"))
+        f["video_fil"] = videoer[0].name if len(videoer) == 1 else None
         f["video_valg"] = valg
         stats[f"video_{valg}"] += 1
-        if video is not None:
+        for video in videoer:
             by_video[(f["address"], video)].append((indeks, f))
 
     # Lineært estimat bare når adressen har én IF-markør OG alle funnene
     # bruker samme video. Ellers søkes hele videoen.
     videos_per_addr = Counter(addr for addr, _video in by_video)
     all_scores = []
+    # Kandidater per funn, samlet over alle videoer funnet er søkt i.
+    samlet: dict[int, list[dict]] = defaultdict(list)
+    lav_score: dict[int, float] = {}
+    estimert_tid: dict[int, float] = {}
 
     for (addr, video), addr_findings in by_video.items():
         duration = get_video_duration(video)
@@ -307,48 +326,62 @@ def main():
 
         for (indeks, f), res in zip(addr_findings, results):
             if res is None:
-                stats["ingen_frame" if hastighet else "ingen_frame_uten_estimat"] += 1
                 continue
             score = res["score"]
             all_scores.append(score)
             if score is not None and score < args.min_score:
-                # Dårlig treff: heller ingen videoframe enn feil videoframe.
-                # prepare_dataset.py faller da tilbake til rapportfotoet.
-                stats["forkastet_lav_score"] += 1
-                f["match_score"] = round(score, 4)
+                # Dårlig treff i denne videoen: heller ingen videoframe enn feil.
+                lav_score[indeks] = max(lav_score.get(indeks, -2.0), round(score, 4))
                 continue
 
             # Filnavnet inneholder adressen, som ofte har æ/ø/å. Skrives med
             # imwrite_unicode — cv2.imwrite feiler stille på slike stier på
             # Windows og returnerer False, noe den gamle koden ikke sjekket.
             kandidater = res.get("candidates") or [res]
-            lagret = []
-            for nr, kand in enumerate(kandidater, 1):
+            for kand in kandidater:
                 if kand["score"] is not None and kand["score"] < args.min_score:
                     continue
+                nr = len(samlet[indeks]) + 1          # unikt også over flere videoer
                 out_name = frame_filnavn(addr, indeks, f["posisjon_m"], nr)
                 out_path = frames_dir / out_name
                 if not imwrite_unicode(out_path, kand["frame"]):
                     print(f"  ADVARSEL: klarte ikke skrive {out_path}")
                     stats["skrivefeil"] += 1
                     continue
-                lagret.append({
+                samlet[indeks].append({
                     "video_frame": f"video_frames/{out_name}",
                     "time_s": round(kand["time_s"], 2),
                     "score": round(kand["score"], 4) if kand["score"] is not None else None,
+                    "video_fil": video.name,
                 })
-            if not lagret:
-                continue
-
-            beste = lagret[0]
-            f["video_frame"] = beste["video_frame"]
-            f["video_frame_time_s"] = beste["time_s"]
-            f["match_score"] = beste["score"]
-            f["video_frame_kandidater"] = lagret
             if hastighet:
-                f["video_frame_est_time_s"] = round(f["posisjon_m"] / hastighet, 2)
-            stats["forankret" if score is not None else "lineaert_estimat"] += 1
-            stats[f"metode_{f['tidsestimat_metode']}"] += 1
+                estimert_tid[indeks] = round(f["posisjon_m"] / hastighet, 2)
+
+    # Ferdigstill hvert funn: beste kandidat over alle videoer først.
+    for indeks, f in enumerate(findings):
+        if not f["video_valg"] or f["video_valg"] == "ingen_video":
+            continue
+        lagret = sorted(samlet.get(indeks, []),
+                        key=lambda k: -(k["score"] if k["score"] is not None else -2.0))
+        if not lagret:
+            if indeks in lav_score:
+                stats["forkastet_lav_score"] += 1
+                f["match_score"] = lav_score[indeks]
+            else:
+                stats["ingen_frame"] += 1
+            continue
+        beste = lagret[0]
+        f["video_frame"] = beste["video_frame"]
+        f["video_frame_time_s"] = beste["time_s"]
+        f["match_score"] = beste["score"]
+        f["video_fil"] = beste["video_fil"]
+        f["video_frame_kandidater"] = lagret
+        if indeks in estimert_tid:
+            f["video_frame_est_time_s"] = estimert_tid[indeks]
+        stats["forankret" if beste["score"] is not None else "lineaert_estimat"] += 1
+        stats[f"metode_{f['tidsestimat_metode']}"] += 1
+        if len({k["video_fil"] for k in lagret}) > 1:
+            stats["kandidater_fra_flere_videoer"] += 1
 
     with_frame = sum(1 for f in findings if f["video_frame"])
     with_thumb = sum(1 for f in findings if not f["video_frame"] and f.get("image"))

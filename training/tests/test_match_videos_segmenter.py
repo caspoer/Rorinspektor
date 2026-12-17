@@ -205,3 +205,51 @@ def test_posisjon_utenfor_strekk_og_overskrivingsvern(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         match_videos.main()
     assert (parsed / "findings_with_video.json").read_bytes() == before, "eksisterende fil skal ikke røres"
+
+
+def test_uklart_videovalg_soker_alle_videoene(tmp_path):
+    from match_videos import videoer_for_funn
+    a = tmp_path / "#AM0001_Testveien 1.mp4"
+    b = tmp_path / "#AM0001_Testveien 1 (2).mp4"
+    a.write_bytes(b"x" * 10)
+    b.write_bytes(b"x" * 20)
+    assert videoer_for_funn([], None) == ([], "ingen_video")
+    assert videoer_for_funn([a], None) == ([a], "eneste_video")
+    videoer, valg = videoer_for_funn([b, a], None)
+    assert valg == "alle_videoer_sokt" and set(videoer) == {a, b}
+
+
+def test_funn_hentes_fra_riktig_av_flere_videoer(tmp_path, monkeypatch):
+    """Regresjon ML-009: den største videoen var feil kjøring. Alle søkes nå."""
+    import json
+
+    import cv2
+    import numpy as np
+
+    import match_videos
+
+    videos, parsed = _make_case(tmp_path)
+    # Større lokkevideo for samme adresse med helt annet innhold.
+    writer = cv2.VideoWriter(str(videos / "#AM0001_Sørliveien 70 (2).mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+                             25, (320, 240))
+    assert writer.isOpened()
+    for i in range(900):
+        rng = np.random.default_rng(50000 + i // 5)
+        writer.write(cv2.resize(rng.integers(0, 255, size=(30, 40, 3), dtype=np.uint8), (320, 240),
+                                interpolation=cv2.INTER_NEAREST))
+    writer.release()
+    findings = json.loads((parsed / "findings.json").read_text(encoding="utf-8"))
+    for f in findings:
+        f["strekk_overskrift"] = None
+    (parsed / "findings.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
+
+    argv = ["match_videos.py", "--videos-dir", str(videos), "--parsed-dir", str(parsed),
+            "--out", str(parsed), "--stride", "1", "--min-score", "0.5"]
+    monkeypatch.setattr(sys, "argv", argv)
+    match_videos.main()
+    result = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    assert all(f["video_valg"] == "alle_videoer_sokt" for f in result)
+    assert [f["video_fil"] for f in result] == ["#AM0001_Sørliveien 70.mp4"] * 3
+    for f, sant in zip(result, (120, 480, 300)):
+        assert abs(f["video_frame_time_s"] - sant / 25) < 0.3
+        assert all(k["video_fil"] for k in f["video_frame_kandidater"])
