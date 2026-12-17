@@ -221,6 +221,7 @@ def post_dataset(request: BuildRequest) -> dict[str, Any]:
             train_fraction=request.train_fraction,
             val_fraction=request.val_fraction,
             test_fraction=request.test_fraction,
+            allow_video_split=request.allow_video_split,
         )
     result["manifest"] = {
         key: result["manifest"][key]
