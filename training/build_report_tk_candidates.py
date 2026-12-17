@@ -24,6 +24,14 @@ Datareglene som håndheves her:
       tilkobling blir aldri automatisk negativt. Uklart bilde = EXCLUDE.
     - Funn uten fotoforankring (bare lineært tidsestimat) tas ikke med, fordi
       bildet da kan vise et helt annet sted i røret.
+    - OCR-kontroll av meterstanden er obligatorisk (lagt til 17.12.2026).
+      Videoframen kommer bare med hvis DVR-overlegget viser rapportens
+      posisjon innenfor --ocr-toleranse. Blant kandidatene fra
+      match_videos.py velges den beste som består. Viser rapportfotoet selv
+      en annen meterstand, er fotoet feilparet med funnet, og funnet tas ikke
+      med. Uleselig overlegg gir heller ingen rad. Bakgrunn: 17.08 viste bare
+      4 av 24 lesbare frames meterstanden rapporten oppga, og
+      parse_reports.py kan pare funn med feil foto.
     - Eksakte duplikater (SHA-256) mot eksisterende bilder hoppes over.
       Nærduplikater (pHash) flagges for manuell vurdering, aldri automatisk.
     - Adresser skrives aldri i kø-CSV, filnavn eller kontaktark. De erstattes
@@ -49,6 +57,7 @@ import re
 import shutil
 import sys
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -68,6 +77,9 @@ DEFAULT_CLASSES = ("TK", "RE")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
 PSEUDONYM_RE = re.compile(r"^RPT-\d{4,}$")
 DEFAULT_NEAR_DUPLICATE_BITS = 6
+# Samme toleranse som training/reparer_kobling.py: DVR-telleren går i steg på
+# 0,1 m, og operatøren markerer mens kameraet beveger seg.
+OCR_TOLERANSE_M = 0.35
 
 ALLOWED_DECISIONS = "TKx1 | TKx2 | REx1 | EXCLUDE"
 CLASS_RULES = {
@@ -98,7 +110,8 @@ CLASS_RULES = {
 QUEUE_FIELDS = [
     "review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
     "report_class", "report_code", "report_position_m", "report_text", "report_clock",
-    "video_time_s", "video_est_time_s", "match_score", "reference_photo",
+    "video_time_s", "video_est_time_s", "match_score", "video_candidate_rank",
+    "ocr_video_position_m", "ocr_report_photo_position_m", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
     "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
     "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
@@ -106,6 +119,7 @@ QUEUE_FIELDS = [
 
 SKIPPED_FIELDS = [
     "report_class", "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
+    "ocr_video_positions_m", "ocr_report_photo_position_m",
 ]
 
 
@@ -240,9 +254,42 @@ def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: 
     return written
 
 
+def _fmt_m(value: float | None) -> str:
+    return "" if value is None else f"{value:.2f}"
+
+
+def _video_candidates(finding: dict) -> list[dict]:
+    """Kandidatframes fra match_videos.py, beste score først.
+
+    Eldre findings-filer har bare `video_frame`; da er den eneste kandidat.
+    """
+    candidates = finding.get("video_frame_kandidater") or []
+    if not candidates and finding.get("video_frame"):
+        candidates = [{"video_frame": finding["video_frame"], "score": finding.get("match_score"),
+                       "time_s": finding.get("video_frame_time_s")}]
+    return sorted(candidates, key=lambda c: -(c.get("score") if c.get("score") is not None else -2.0))
+
+
 def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list[Path],
           min_score: float | None, near_bits: int, contact_sheets: bool = True,
-          classes: tuple[str, ...] = DEFAULT_CLASSES) -> dict:
+          classes: tuple[str, ...] = DEFAULT_CLASSES, *,
+          ocr_reader: Callable[[Path], float | None] | None = None,
+          ocr_tolerance_m: float = OCR_TOLERANSE_M) -> dict:
+    """Bygg køen. `ocr_reader(sti) -> meterstand | None` er påkrevd: den leser
+    DVR-overlegget, og uten den finnes ingen kontroll av at bildet viser
+    riktig sted i røret."""
+    if ocr_reader is None:
+        raise CandidateBuildError("OCR-kontroll av meterstanden er påkrevd; ocr_reader mangler")
+    if not 0 < ocr_tolerance_m <= 2.0:
+        raise CandidateBuildError("ocr_tolerance_m må være mellom 0 og 2 meter")
+    ocr_cache: dict[Path, float | None] = {}
+
+    def read_meter(path: Path) -> float | None:
+        if path not in ocr_cache:
+            value = ocr_reader(path)
+            ocr_cache[path] = None if value is None else float(value)
+        return ocr_cache[path]
+
     unknown = set(classes) - set(CLASS_RULES)
     if not classes or unknown:
         raise CandidateBuildError(f"Ukjente klasser: {sorted(unknown)}; tillatt er {sorted(CLASS_RULES)}")
@@ -284,10 +331,13 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
 
     skipped: list[dict[str, str]] = []
 
-    def skip(finding: dict, reason: str) -> None:
+    def skip(finding: dict, reason: str, ocr_video: list[float | None] | None = None,
+             ocr_photo: float | None = None) -> None:
         stats[reason] += 1
         score_value = finding.get("match_score")
         skipped.append({
+            "ocr_video_positions_m": ";".join("uleselig" if v is None else f"{v:.2f}" for v in (ocr_video or [])),
+            "ocr_report_photo_position_m": _fmt_m(ocr_photo),
             "report_class": report_class(str(finding.get("kode", ""))) or "",
             "inspection_group": assign_pseudonym(mapping, str(finding.get("address", ""))),
             "report_code": str(finding.get("kode", "")),
@@ -308,13 +358,48 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         if score is None:
             skip(finding, "hoppet_over_uten_fotoforankring")
             continue
+
+        position = float(finding.get("posisjon_m") or 0)
+        photo_rel = finding.get("image")
+        photo_ocr = None
+        if photo_rel and (parsed_dir / photo_rel).is_file():
+            photo_ocr = read_meter(parsed_dir / photo_rel)
+            if photo_ocr is not None and abs(photo_ocr - position) > ocr_tolerance_m:
+                # Fotoet hører til et annet funn. Da var forankringen rettet mot
+                # feil sted, uansett hva videoframen viser.
+                skip(finding, "hoppet_over_rapportfoto_viser_annen_meterstand", ocr_photo=photo_ocr)
+                continue
+
+        chosen, chosen_rank, ocr_values, missing_on_disk = None, 0, [], 0
+        for rank, candidate in enumerate(_video_candidates(finding), 1):
+            candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
+            if not candidate.get("video_frame") or not candidate_path.is_file():
+                missing_on_disk += 1
+                continue
+            value = read_meter(candidate_path)
+            ocr_values.append(value)
+            if value is not None and abs(value - position) <= ocr_tolerance_m:
+                chosen, chosen_rank = candidate, rank
+                break
+        if chosen is None:
+            if not ocr_values and missing_on_disk:
+                reason = "hoppet_over_videoframe_mangler_paa_disk"
+            elif any(v is not None for v in ocr_values):
+                reason = "hoppet_over_ocr_meterstand_avviker"
+            else:
+                reason = "hoppet_over_ocr_uleselig"
+            skip(finding, reason, ocr_values, photo_ocr)
+            continue
+        score = chosen.get("score")
+        if score is None:
+            skip(finding, "hoppet_over_uten_fotoforankring", ocr_values, photo_ocr)
+            continue
         if min_score is not None and float(score) < min_score:
-            skip(finding, "hoppet_over_under_min_score")
+            skip(finding, "hoppet_over_under_min_score", ocr_values, photo_ocr)
             continue
-        frame_path = parsed_dir / frame_rel
-        if not frame_path.is_file():
-            skip(finding, "hoppet_over_videoframe_mangler_paa_disk")
-            continue
+        frame_path = parsed_dir / str(chosen["video_frame"])
+        if chosen_rank > 1:
+            stats["ocr_valgte_annen_kandidat_enn_beste_score"] += 1
 
         frame_sha = sha256(frame_path)
         if frame_sha in known_shas:
@@ -338,7 +423,6 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         shutil.copy2(frame_path, out_dir / "images" / image_name)
 
         reference_rel = ""
-        photo_rel = finding.get("image")
         if photo_rel and (parsed_dir / photo_rel).is_file():
             reference_rel = f"reference/{group}__{review_id}_rapportfoto{Path(photo_rel).suffix.lower() or '.jpg'}"
             shutil.copy2(parsed_dir / photo_rel, out_dir / reference_rel)
@@ -351,7 +435,6 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
 
         queue_shas.add(frame_sha)
         queue_hashes.append((frame_hash, f"queue/{review_id}"))
-        position = float(finding.get("posisjon_m") or 0)
         rows.append({
             "review_id": review_id,
             "inspection_group": group,
@@ -363,9 +446,12 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "report_position_m": f"{position:.2f}",
             "report_text": str(finding.get("observasjon", "")),
             "report_clock": format_clock(finding),
-            "video_time_s": str(finding.get("video_frame_time_s") or ""),
+            "video_time_s": "" if chosen.get("time_s") is None else str(chosen["time_s"]),
             "video_est_time_s": str(finding.get("video_frame_est_time_s") or ""),
             "match_score": f"{float(score):.4f}",
+            "video_candidate_rank": str(chosen_rank),
+            "ocr_video_position_m": _fmt_m(ocr_values[-1]),
+            "ocr_report_photo_position_m": _fmt_m(photo_ocr),
             "reference_photo": reference_rel,
             "near_duplicate_of": near_name,
             "near_duplicate_bits": near_value,
@@ -424,6 +510,12 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "max_candidates_per_group": max(per_group.values()) if per_group else 0,
         "known_images_indexed": len(known_shas),
         "min_score": min_score,
+        "ocr_gate": {
+            "required": True,
+            "tolerance_m": ocr_tolerance_m,
+            "note": ("En rad kommer bare med når DVR-overlegget i videoframen viser rapportens posisjon "
+                     "innenfor toleransen, og rapportfotoet ikke viser en annen meterstand."),
+        },
         "near_duplicate_max_bits": near_bits,
         "contact_sheets": sheets,
         "important_note": (
@@ -437,6 +529,9 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "Hver rad er en videoframe som training/match_videos.py har forankret mot operatørens rapportfoto "
         "for en TK- eller RE-registrering (report_class). Rapportkoden er en svak etikett, og forslaget "
         "kan endres til en annen klasse.\n\n"
+        "Meterstanden i videoframen er lest med OCR og stemmer med rapportens posisjon "
+        "(ocr_video_position_m mot report_position_m). Kontroller likevel overlegget i bildet: OCR kan "
+        "lese feil, og samme meterstand kan finnes i flere rørstrekk i samme rapport.\n\n"
         "- Synlig én selvstendig sidegren: TKx1, tett boks rundt tilkoblingspunktet.\n"
         "- To reelle sidegrener: TKx2.\n"
         "- Hovedløpet endrer retning (to åpninger av samme løp): REx1.\n"
@@ -450,6 +545,28 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         encoding="utf-8",
     )
     return summary
+
+
+def _tesseract_reader() -> Callable[[Path], float | None]:
+    """Ekte OCR-leser for DVR-overlegget (overlegg.les_overlegg).
+
+    Tesseract sjekkes ved første bilde, etter at argumentene og målmappen er
+    validert. Mangler tesseract, stopper kjøringen med en tydelig melding i
+    stedet for at alle bilder ser uleselige ut og køen blir tom uten forklaring.
+    """
+    state: dict[str, Callable[[Path], object]] = {}
+
+    def read(path: Path) -> float | None:
+        if "les" not in state:
+            try:
+                from overlegg import les_overlegg, sjekk_tesseract
+            except ImportError as exc:
+                raise SystemExit(f"FEIL: OCR er påkrevd, men {exc.name} mangler. Kjør: pip install pytesseract") from exc
+            print(f"tesseract {sjekk_tesseract()} funnet.", file=sys.stderr)
+            state["les"] = les_overlegg
+        return state["les"](path).posisjon_m
+
+    return read
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -467,6 +584,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="pHash-avstand (bits av 63) som flagges som mulig nærduplikat.")
     parser.add_argument("--classes", default=",".join(DEFAULT_CLASSES),
                         help="Kommaseparerte klasser fra rapportkodene: TK, RE eller TK,RE (standard).")
+    parser.add_argument("--ocr-toleranse", type=float, default=OCR_TOLERANSE_M,
+                        help="Største avvik i meter mellom OCR-lest meterstand og rapportens posisjon.")
     parser.add_argument("--no-contact-sheets", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.near_duplicate_bits <= 63:
@@ -476,7 +595,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         summary = build(args.parsed_dir, args.out, args.pseudonym_map, args.known_images,
                         args.min_score, args.near_duplicate_bits, not args.no_contact_sheets,
-                        tuple(part.strip().upper() for part in args.classes.split(",") if part.strip()))
+                        tuple(part.strip().upper() for part in args.classes.split(",") if part.strip()),
+                        ocr_reader=_tesseract_reader(),
+                        ocr_tolerance_m=args.ocr_toleranse)
     except CandidateBuildError as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2

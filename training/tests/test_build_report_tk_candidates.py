@@ -17,8 +17,30 @@ sys.path.insert(0, str(ROOT / "training"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_report_tk_candidates import (  # noqa: E402
-    CandidateBuildError, build, is_tk_code, main, report_class,
+    CandidateBuildError, is_tk_code, main, report_class,
 )
+from build_report_tk_candidates import build as _build  # noqa: E402
+
+# Falsk OCR: filnavn -> meterstand i overlegget. Fylles av fixturene slik at
+# hvert bilde «viser» posisjonen til funnet det hører til, med mindre en test
+# overstyrer det. Den ekte leseren (overlegg.les_overlegg) krever tesseract.
+FAKE_OCR: dict[str, float | None] = {}
+
+
+def fake_ocr(path):
+    return FAKE_OCR.get(Path(path).name)
+
+
+def build(*args, **kwargs):
+    kwargs.setdefault("ocr_reader", fake_ocr)
+    return _build(*args, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def _reset_fake_ocr():
+    FAKE_OCR.clear()
+    yield
+    FAKE_OCR.clear()
 from build_review_queue_manifest import build_manifest  # noqa: E402
 
 ADDRESS_A = "Bjørnveien 12, Bærum"
@@ -68,9 +90,12 @@ def parsed(tmp_path):
         _write(parsed / frame_rel, _pattern(seed))
         _write(parsed / f"images/rapport/{idx:04d}.jpg", cv2.resize(_pattern(seed), (160, 120)))
         findings.append(_finding(addr, kode, pos, frame_rel, score, idx=idx))
+        FAKE_OCR[f"f{idx}.jpg"] = pos
+        FAKE_OCR[f"{idx:04d}.jpg"] = pos
     findings.append(_finding(ADDRESS_B, "TK-PG", 8.0, frame=None, idx=99))           # ingen videoframe
     _write(parsed / "video_frames/lin.jpg", _pattern(42))
     findings.append(_finding(ADDRESS_B, "TK-PG", 9.0, "video_frames/lin.jpg", None, photo=False, idx=98))
+    FAKE_OCR["lin.jpg"] = 9.0
     (parsed / "findings_with_video.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
     return parsed
 
@@ -216,6 +241,8 @@ def _add_re(parsed):
     _write(parsed / "images/rapport/0077.jpg", cv2.resize(_pattern(77), (160, 120)))
     re_finding = _finding(ADDRESS_B, "RE", 11.0, "video_frames/re1.jpg", 0.88, idx=77)
     re_finding["observasjon"] = "Retningsendring, Kl 2"
+    FAKE_OCR["re1.jpg"] = 11.0
+    FAKE_OCR["0077.jpg"] = 11.0
     findings.append(re_finding)
     findings.append(_finding(ADDRESS_A, "RE", 3.0, frame=None, idx=0))
     findings.append(_finding(ADDRESS_A, "RØ", 4.0, "video_frames/re1.jpg", 0.9, idx=0))  # ikke RE
@@ -252,3 +279,100 @@ def test_bare_tk_naar_klasser_er_tk(parsed, tmp_path):
     assert "re_funn" not in summary["counts"]
     with pytest.raises(CandidateBuildError, match="Ukjente"):
         build(parsed, tmp_path / "out2", tmp_path / "map.local.json", [], None, 6, classes=("FS",))
+
+
+# --- OCR-kontroll av meterstanden (lagt til 17.12.2026) ---------------------
+
+def _ocr_case(tmp_path, *, candidates, photo_ocr, pos=6.3):
+    """Ett TK-funn med valgfrie kandidatframes og OCR-verdier.
+
+    candidates: liste av (filnavn, score, ocr-verdi | None).
+    """
+    parsed = tmp_path / "parsed"
+    kandidater = []
+    for i, (name, score, ocr) in enumerate(candidates):
+        _write(parsed / "video_frames" / name, _pattern(200 + i))
+        FAKE_OCR[name] = ocr
+        kandidater.append({"video_frame": f"video_frames/{name}", "score": score, "time_s": 10.0 + 20 * i})
+    _write(parsed / "images/rapport/0050.jpg", cv2.resize(_pattern(200), (160, 120)))
+    FAKE_OCR["0050.jpg"] = photo_ocr
+    finding = _finding(ADDRESS_A, "TK-PG", pos, kandidater[0]["video_frame"], kandidater[0]["score"], idx=50)
+    finding["video_frame_kandidater"] = kandidater
+    (parsed / "findings_with_video.json").write_text(json.dumps([finding]), encoding="utf-8")
+    return parsed
+
+
+def test_ocr_er_paakrevd(parsed, tmp_path):
+    with pytest.raises(CandidateBuildError, match="OCR"):
+        _build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    with pytest.raises(CandidateBuildError, match="ocr_tolerance_m"):
+        build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6, ocr_tolerance_m=0)
+
+
+def test_ocr_avvik_gir_ingen_rad(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 14.2)], photo_ocr=6.3)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert _rows(tmp_path / "out") == []
+    assert summary["counts"]["hoppet_over_ocr_meterstand_avviker"] == 1
+    row = _skipped(tmp_path / "out")[0]
+    assert row["ocr_video_positions_m"] == "14.20" and row["ocr_report_photo_position_m"] == "6.30"
+    assert summary["reconciliation"]["ok"]
+
+
+def test_uleselig_overlegg_gir_ingen_rad(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, None), ("k2.jpg", 0.7, None)], photo_ocr=None)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert _rows(tmp_path / "out") == []
+    assert summary["counts"]["hoppet_over_ocr_uleselig"] == 1
+    assert _skipped(tmp_path / "out")[0]["ocr_video_positions_m"] == "uleselig;uleselig"
+
+
+def test_ocr_velger_kandidat_med_riktig_meterstand(tmp_path):
+    # Beste score ligger i feil rørstrekk (meterstand 2,1), nest beste viser 6,3.
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.91, 2.1), ("k2.jpg", 0.74, 6.4)], photo_ocr=6.3)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(tmp_path / "out")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["video_candidate_rank"] == "2" and row["match_score"] == "0.7400"
+    assert row["ocr_video_position_m"] == "6.40" and row["video_time_s"] == "30.0"
+    image = imread(tmp_path / "out" / "images" / row["source_image"])
+    expected = imread(parsed / "video_frames" / "k2.jpg")
+    assert image is not None and np.array_equal(image, expected)
+    assert summary["counts"]["ocr_valgte_annen_kandidat_enn_beste_score"] == 1
+
+
+def test_min_score_gjelder_valgt_kandidat(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.91, 2.1), ("k2.jpg", 0.40, 6.3)], photo_ocr=6.3)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], 0.5, 6)
+    assert _rows(tmp_path / "out") == []
+    assert summary["counts"]["hoppet_over_under_min_score"] == 1
+
+
+def test_feilparet_rapportfoto_gir_ingen_rad(tmp_path):
+    # Videoframen viser riktig meter, men rapportfotoet viser et annet funn.
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=5.8)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert _rows(tmp_path / "out") == []
+    assert summary["counts"]["hoppet_over_rapportfoto_viser_annen_meterstand"] == 1
+
+
+def test_uleselig_rapportfoto_stopper_ikke_riktig_videoframe(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.2)], photo_ocr=None)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(tmp_path / "out")
+    assert len(rows) == 1 and rows[0]["ocr_report_photo_position_m"] == ""
+    assert summary["ocr_gate"] == {**summary["ocr_gate"], "required": True, "tolerance_m": 0.35}
+
+
+def test_toleransegrensen(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.66)], photo_ocr=None)
+    build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert _rows(tmp_path / "out") == []
+    build(parsed, tmp_path / "out2", tmp_path / "map.local.json", [], None, 6, ocr_tolerance_m=0.5)
+    assert len(_rows(tmp_path / "out2")) == 1
+
+
+def imread(path):
+    data = np.fromfile(str(path), dtype=np.uint8)
+    return cv2.imdecode(data, cv2.IMREAD_COLOR)

@@ -182,6 +182,62 @@ def test_video_som_ikke_kan_apnes():
     assert res == [None], "skal returnere None per funn, ikke kaste"
 
 
+def test_uten_estimat_sokes_hele_videoen():
+    """Adresser med flere rørstrekk har ikke noe gyldig tidsestimat. Da skal
+    funn med rapportfoto søkes i hele videoen, og funn uten foto få None."""
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        video = tmp / "flere_strekk.mp4"
+        _make_video(video, 500)
+        sant = 450                                    # langt fra t = 0
+        targets = [{"est_time_s": None, "signature": signature(_distinct_frame(sant))},
+                   {"est_time_s": None, "signature": None}]
+        res = align_findings_in_video(video, targets, window_s=5.0, stride_frames=1)
+        assert res[0] is not None and abs(round(res[0]["time_s"] * FPS) - sant) <= 2
+        assert res[1] is None, "uten foto og uten estimat skal det ikke velges en tilfeldig frame"
+    finally:
+        shutil.rmtree(tmp)
+
+
+def _make_repeating_video(path, n_frames, repeats):
+    """Video der frame `kilde` gjentas ved `mål` — som samme meterstand og
+    likt rørbilde i to ulike strekk."""
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (320, 240))
+    assert writer.isOpened()
+    for i in range(n_frames):
+        writer.write(_distinct_frame(repeats.get(i, i)))
+    writer.release()
+
+
+def test_flere_adskilte_kandidater():
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        video = tmp / "gjentatt.mp4"
+        # Frame 100-104 vises igjen som 400-404 (12 s senere).
+        _make_repeating_video(video, 500, {400 + k: 100 + k for k in range(5)})
+        targets = [{"est_time_s": None, "signature": signature(_distinct_frame(102))}]
+        res = align_findings_in_video(video, targets, window_s=5.0, stride_frames=1,
+                                      top_k=3, min_separation_s=5.0)
+        cands = res[0]["candidates"]
+        assert 2 <= len(cands) <= 3
+        frames = sorted(round(c["time_s"] * FPS) for c in cands[:2])
+        assert abs(frames[0] - 102) <= 2 and abs(frames[1] - 402) <= 2, frames
+        for a in cands:
+            for b in cands:
+                if a is not b:
+                    assert abs(a["time_s"] - b["time_s"]) >= 5.0
+        assert [c["score"] for c in cands] == sorted((c["score"] for c in cands), reverse=True)
+        assert res[0]["score"] == cands[0]["score"] and res[0]["time_s"] == cands[0]["time_s"]
+    finally:
+        shutil.rmtree(tmp)
+
+
+def test_top_k_maa_vaere_positiv():
+    import pytest
+    with pytest.raises(ValueError):
+        align_findings_in_video(Path("finnes-ikke.mp4"), [], 5.0, 5, top_k=0)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
