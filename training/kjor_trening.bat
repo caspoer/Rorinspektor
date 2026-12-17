@@ -4,6 +4,10 @@ REM  Rørinspektør — full treningskjøring i fire steg.
 REM
 REM  Kjør:  D:\rorinspektor\training\kjor_trening.bat
 REM
+REM  Steg 1 krever miljoevariabelen RORINSPEKTOR_TESTADRESSER med
+REM  testadressene kommaseparert. De er kundeopplysninger og ligger ikke
+REM  i Git. Se prepare_dataset_v3.py.
+REM
 REM  Task B trenes SEPARAT med kjor_taskb.bat. Blandet i samme kjoering
 REM  bestemmer det lengste eksempelet minnebruken: maalt 13,3 GB paa et
 REM  8 GB-kort, som ga 90-193 s/steg i stedet for 5.
@@ -42,7 +46,7 @@ echo === 1/4  Bygger datasett (gruppert 3-veis split) ===
   --reports-findings "%FUNN%" ^
   --taskb "C:\rorinspektor-training\data\report_examples.jsonl" ^
   --normal-dir "D:\rorinspektor\training_run" ^
-  --videos-dir "C:\Users\caspe\Downloads\Zapit_Videoer"
+  --videos-dir "%USERPROFILE%\Downloads\Zapit_Videoer"
 if errorlevel 1 goto :feil
 
 echo.

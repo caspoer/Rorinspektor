@@ -43,8 +43,8 @@ def _reset_fake_ocr():
     FAKE_OCR.clear()
 from build_review_queue_manifest import build_manifest  # noqa: E402
 
-ADDRESS_A = "Bjørnveien 12, Bærum"
-ADDRESS_B = "Kongens gate 3"
+ADDRESS_A = "Demoøyveien 12, Prøveby"
+ADDRESS_B = "Eksempels gate 3"
 
 
 def _pattern(seed, w=320, h=240):
@@ -143,10 +143,10 @@ def test_ingen_adresse_lekker_og_grupper_er_stabile(parsed, tmp_path):
     assert groups == ["RPT-0001"] * 3 + ["RPT-0002"] * 2  # A og "A (2)" er samme rør
     assert len(set(groups)) == 2
     for path in out1.rglob("*"):
-        assert "Bj" not in path.name and "Kongens" not in path.name
+        assert "De" not in path.name and "Eksempels" not in path.name
         if path.suffix in {".csv", ".json", ".md"}:
             text = path.read_text(encoding="utf-8-sig")
-            assert "Bjørnveien" not in text and "Kongens" not in text and "bjrnveien" not in text
+            assert "Demoøyveien" not in text and "Eksempels" not in text and "demoyveien" not in text
     out2 = tmp_path / "out2"
     build(parsed, out2, mapping, [], None, 6)
     assert [r["inspection_group"] for r in _rows(out2)] == groups
@@ -229,7 +229,7 @@ def test_avstemming_alle_tk_funn_er_gjort_rede_for(parsed, tmp_path):
     for row in _skipped(out):
         assert row["inspection_group"].startswith("RPT-")
     text = (out / "skipped_tk_findings.csv").read_text(encoding="utf-8-sig")
-    assert "Bjørnveien" not in text and "Kongens" not in text
+    assert "Demoøyveien" not in text and "Eksempels" not in text
     codes = summary["report_code_counts"]
     assert codes["TK-PG"] == 6 and codes["DF"] == 1 and codes["TKA"] == 1
     assert sum(codes.values()) == len(findings)
@@ -340,7 +340,7 @@ def test_uleselig_overlegg_gaar_til_manuell_kontroll(tmp_path):
     assert len(images) == 2 and all((out / "manual_ocr_check" / name).is_file() for name in images)
     assert (out / "manual_ocr_check" / row["reference_photo"]).is_file()
     text = (out / "manual_ocr_check.csv").read_text(encoding="utf-8-sig")
-    assert "Bjørnveien" not in text
+    assert "Demoøyveien" not in text
 
 
 def test_en_uleselig_og_en_avvikende_kandidat_gaar_til_manuell(tmp_path):
@@ -413,15 +413,15 @@ def test_samme_meter_i_ulike_strekk_er_ulike_observasjoner(tmp_path):
     FAKE_OCR["k9.jpg"] = 6.3
     other = dict(findings[0], video_frame="video_frames/k9.jpg",
                  video_frame_kandidater=[{"video_frame": "video_frames/k9.jpg", "score": 0.8, "time_s": 90.0}])
-    findings[0]["strekk_overskrift"] = "Kum 1 - Kum 2 (Bjørnveien)"
-    other["strekk_overskrift"] = "Kum 2 - Kum 3 (Bjørnveien)"
+    findings[0]["strekk_overskrift"] = "Kum 1 - Kum 2 (Demoøyveien)"
+    other["strekk_overskrift"] = "Kum 2 - Kum 3 (Demoøyveien)"
     (parsed / "findings_with_video.json").write_text(json.dumps(findings + [other]), encoding="utf-8")
     out = tmp_path / "out"
     build(parsed, out, tmp_path / "map.local.json", [], None, 6)
     rows = _rows(out)
     assert sorted(r["report_segment"] for r in rows) == ["S1", "S2"]
     assert len({r["observation_bundle"] for r in rows}) == 2
-    assert "Bjørnveien" not in (out / "report_tk_review_queue.csv").read_text(encoding="utf-8-sig")
+    assert "Demoøyveien" not in (out / "report_tk_review_queue.csv").read_text(encoding="utf-8-sig")
 
 
 def imread(path):

@@ -19,7 +19,7 @@ Ikke endret av meg: `.github/hooks/oko.json` (modifisert i arbeidstreet, ikke av
 
 ## 2. Tester og resultater
 
-Python-miljø: `C:\Users\Casperer\.venvs\rorinspektor-test` (utenfor repoet, Python 3.12.10). `.venv-yolo` finnes ikke på denne maskinen.
+Python-miljø: `%USERPROFILE%\.venvs\rorinspektor-test` (utenfor repoet, Python 3.12.10). `.venv-yolo` finnes ikke på denne maskinen.
 Kjøring: `…\rorinspektor-test\Scripts\python.exe -m pytest training/tests -q -p no:cacheprovider`
 
 | Suite | Før | Etter |
@@ -87,7 +87,7 @@ Konsekvenser: originalbilder for 1005 kandidatposter er utilgjengelige, de 64 te
 ## 8. Dokumentdrift
 
 - Handover-dokumentene oppgir siste commit som `6bb15e04`. HEAD er `beac8056`.
-- Dokumentene refererer til `D:\rorinspektor`. Prosjektet ligger i `C:\Users\Casperer\Rorinspektor`.
+- Dokumentene refererer til `D:\rorinspektor`. Prosjektet ligger i `%USERPROFILE%\Rorinspektor`.
 - `FASIT_REVIEW_PROGRESS.md` er allerede merket historisk. Den er ikke endret.
 
 ## 9. Antakelser
@@ -98,7 +98,7 @@ Konsekvenser: originalbilder for 1005 kandidatposter er utilgjengelige, de 64 te
 
 ## 10. Oppfølging: gruppesplitt og OneDrive
 
-**OneDrive:** `C:\Users\Casperer\OneDrive\Zapit_Videoer` er nå tilgjengelig (OneDrive kjører, filer kan leses). Mappen er 80 GB, og alle 9079 filer var offline. Jeg har bare lest enkeltfiler, ikke lastet ned alt.
+**OneDrive:** `%USERPROFILE%\OneDrive\Zapit_Videoer` er nå tilgjengelig (OneDrive kjører, filer kan leses). Mappen er 80 GB, og alle 9079 filer var offline. Jeg har bare lest enkeltfiler, ikke lastet ned alt.
 - Dekning: 201 av 411 kandidat-grupper finnes der. Manifestets D:-stier er fortsatt ikke rettet.
 - Temporal-sakene (64 rader, 47 grupper): 54 rader (40 grupper) har inspeksjonsmappe i OneDrive. 10 rader mangler.
 - Mappenavnene inneholder adresser. Ingen av dem er skrevet til rapporter.

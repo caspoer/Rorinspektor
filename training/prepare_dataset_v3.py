@@ -60,6 +60,7 @@ import base64
 import csv
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -86,10 +87,11 @@ MASK_SVAK = ["grad", "klokke"]
 VAL_FRAKSJON = 0.15
 TEST_FRAKSJON = 0.15
 
-# Standard testadresser. Valgt for klassebredde uten å tømme treningssettet
-# for de sjeldne kodene: til sammen ~17 % av rapportfunnene. Overstyres med
-# --test-addresses.
-STANDARD_TEST_ADRESSER = ["Skolevegen 6", "Valhallveien 7", "Bjerkelundsveien 43"]
+# Testadresser. Valgt for klassebredde uten å tømme treningssettet for de
+# sjeldne kodene: til sammen ~17 % av rapportfunnene. Adressene er
+# kundeopplysninger og ligger derfor ikke i koden. Oppgi dem kommaseparert med
+# --test-addresses eller i miljøvariabelen under. Samme liste gir samme splitt.
+TESTADRESSER_MILJOVARIABEL = "RORINSPEKTOR_TESTADRESSER"
 
 ZAPIT_CAP_DEFAULT = 500
 # Oversampling skjer KUN på treningssiden, etter splitten. Skjer den før,
@@ -151,13 +153,13 @@ def adressegruppe(adresse: str) -> str:
     """Gruppenøkkel for en adresse — normalisert, ikke rå streng.
 
     MÅLT 17.08.2026: fire adresser finnes i to varianter fordi rapporten er
-    lastet ned to ganger ("Hansteens gate 12A" og "Hansteens gate 12A (1)").
+    lastet ned to ganger ("<adresse>" og "<adresse> (1)").
     Med rå adressestreng som nøkkel ble de to ULIKE grupper, og samme fysiske
     inspeksjon havnet på hver sin side av splitten:
 
-      Hansteens gate 12A   6 funn i train  —  identiske 6 i val
-      Løvsetdalen 2        train           —  val
-      Nordbergveien 115    (1) i train     —  5 funn i test
+      adresse 1   6 funn i train  —  identiske 6 i val
+      adresse 2   train           —  val
+      adresse 3   (1) i train     —  5 funn i test
 
     Bildene er byte-identiske (sha256 verifisert på 0001.jpg og 0004.jpg),
     så det var ikke «liknende» data på begge sider — det var de samme
@@ -316,7 +318,7 @@ def finn_bilde(rot, funn):
     DVR-overlegget i bildene ble lest med OCR og sammenlignet med
     rapportens posisjon_m. Kun 4 av 24 lesbare video_frames viste den
     meterstanden rapporten sa de skulle vise. PDF-thumbnailene traff
-    oftere, men var ogsaa feilparet - for Are Frodes vei 1 var 0001 og
+    oftere, men var ogsaa feilparet - for en av adressene var 0001 og
     0002 byttet om helt presist.
 
     SETUP.md paastaar at videobildet er "verifisert mer presist enn
@@ -394,7 +396,7 @@ def bygg_rapport(mapping, findings_sti, bilde_ut):
         klokke = parse_klokke(f.get("klokke_fra"))
         masker = [felt for felt, verdi in (("grad", grad), ("klokke", klokke)) if verdi is None]
 
-        # Duplikatnedlastinger ("Hansteens gate 12A" og "... (1)") gir to
+        # Duplikatnedlastinger ("<adresse>" og "<adresse> (1)") gir to
         # findings-oppføringer som peker på byte-identiske bilder med samme
         # fasit. Normaliseringen av gruppenøkkelen hindrer at de havner på
         # hver sin side av splitten, men de teller fortsatt dobbelt i
@@ -667,19 +669,22 @@ def main():
                     default=r"C:\rorinspektor-training\reports_parsed\findings_with_video.json")
     ap.add_argument("--taskb", default=r"C:\rorinspektor-training\data\report_examples.jsonl",
                     help="report_examples.jsonl fra distill_reports.py — rapportskriving.")
-    ap.add_argument("--videos-dir", default=r"C:\Users\caspe\Downloads\Zapit_Videoer")
+    ap.add_argument("--videos-dir", default=str(Path.home() / "Downloads" / "Zapit_Videoer"))
     ap.add_argument("--video-normal-frames", type=int, default=1,
                     help="Frames per umerket video. Hold lavt — disse er aldri verifisert.")
-    ap.add_argument("--test-addresses", default=",".join(STANDARD_TEST_ADRESSER),
-                    help="Adresser som holdes helt utenfor trening og validering.")
+    ap.add_argument("--test-addresses", default=os.environ.get(TESTADRESSER_MILJOVARIABEL, ""),
+                    help="Kommaseparerte adresser som holdes helt utenfor trening og validering. "
+                         f"Standard: miljøvariabelen {TESTADRESSER_MILJOVARIABEL}.")
     args = ap.parse_args()
+    test_adresser = [a.strip() for a in args.test_addresses.split(",") if a.strip()]
+    if not test_adresser:
+        ap.error(f"oppgi testadresser med --test-addresses eller {TESTADRESSER_MILJOVARIABEL}")
 
     ut_dir = Path(args.out)
     bilde_ut = ut_dir / "images"
     bilde_ut.mkdir(parents=True, exist_ok=True)
 
     mapping = les_mapping(args.mapping)
-    test_adresser = [a.strip() for a in args.test_addresses.split(",") if a.strip()]
 
     alle = []
     print("\nBygger kilder ...")
@@ -746,8 +751,8 @@ def main():
     # lenger jobb-ID-en, "report_0000_afc8f3ae.jpg" har en hale regexen ikke
     # ventet. Resultat: 3 935 av 5 309 bilder (74 %) havnet i "ugruppert:" —
     # én gruppe hver — og lekkasjesjekken kunne dermed aldri finne lekkasje.
-    # Det var nettopp den sjekken som skulle fanget at Nordbergveien 115 lå i
-    # både train og test.
+    # Det var nettopp den sjekken som skulle fanget at én adresse lå i både
+    # train og test.
     #
     # Ett sted som eier sannheten om grupper, og det er her de lages.
     grupper_ut = {}

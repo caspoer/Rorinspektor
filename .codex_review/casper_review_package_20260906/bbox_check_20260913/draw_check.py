@@ -1,7 +1,8 @@
 import csv, os
 from PIL import Image, ImageDraw
 
-BASE = "C:/Users/Casperer/Rorinspektor/.codex_review"
+# .codex_review i denne arbeidskopien (tre nivåer opp fra denne fila).
+BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PKG = os.path.join(BASE, "casper_review_package_20260906")
 OUT = os.path.join(PKG, "bbox_check_20260913")
 

@@ -367,7 +367,7 @@ def main():
                      help="Mappe med tidligere generert training_run/ (images/train|val/bg_*.jpg = normale, avviksfrie bilder). Tom streng for å slå av.")
     ap.add_argument("--reports-findings", default=r"C:\rorinspektor-training\reports_parsed\findings_with_video.json",
                      help="findings_with_video.json fra parse_reports.py + match_videos.py. Tom streng for å slå av.")
-    ap.add_argument("--videos-dir", default=r"C:\Users\caspe\Downloads\Zapit_Videoer",
+    ap.add_argument("--videos-dir", default=str(Path.home() / "Downloads" / "Zapit_Videoer"),
                      help="Mappe med bulk-nedlastede videoer uten rapport — brukes til svake 'normal'-frames. Tom streng for å slå av.")
     ap.add_argument("--video-normal-frames", type=int, default=2, help="Antall frames å hente per umerket video.")
     ap.add_argument("--out", required=True)

@@ -1,6 +1,6 @@
 ---
 description: Du skal undersøke prosjektet Rorinspektor i:
-C:\Users\Casperer\Documents\GitHub\Rorinspektor
+%USERPROFILE%\Documents\GitHub\Rorinspektor
 
 Arbeid kun i lesemodus. Ikke endre, opprette, flytte eller slette filer, og ikke endre Git-status, konfigurasjon, databaser eller eksterne tjenester.
 

@@ -137,8 +137,7 @@ def _les_bilde_unicode(sti: Path) -> np.ndarray | None:
 
     MÅLT 20.08.2026, kjøring av reparer_kobling.py mot ekte data: 57 av 344
     bilder feilet med "can't open/read file: check file path/integrity" —
-    ALLE i mapper med æ/ø/å i navnet (Båtsleppa, Gøteborggata, Kringsjåveien,
-    Lørenveien, Løvsetdalen, Steinestøvegen, Sørliveien, Åkebergveien, ...).
+    ALLE i adressemapper med æ/ø/å i navnet.
     17 av 50 adressemapper i datasettet har slike tegn. Filene finnes og er
     gyldige - bekreftet ved å liste mappene direkte.
 
