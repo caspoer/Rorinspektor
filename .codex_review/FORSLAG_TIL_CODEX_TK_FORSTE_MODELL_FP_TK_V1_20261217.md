@@ -266,8 +266,8 @@ Regler:
    `negative_scope: [fp-tk-re-v1]` og `vurdert_for: [TK, RE]`. Med `REx1` må operatøren svare
    eksplisitt på om hele bildet er sjekket for TK.
 
-**Åpent for Casper (se avsnitt 5):** hva som skjer med eksisterende `negative_confirmed: true` og
-`NEGATIVE` som er registrert uten scope.
+**Avgjort av Casper 17.12.2026 (avsnitt 5, punkt 1):** eksisterende `negative_confirmed: true` og
+`NEGATIVE` uten scope telles først. Ingen migrering.
 
 ### 3.4 Bygging og frysing av et `fp-tk-v1`-datasett
 
@@ -312,12 +312,18 @@ Minst 30 TK i test og minst 10 ulike adressegrupper med TK i test:
 4. **Casper:** godkjenner splitt, krav og `fp-tk-v1` (D). Først da settes `trainingSupported: true`
    i en egen endring.
 
-## 5. Beslutninger som trenger Casper
+## 5. Beslutninger
 
 1. **Eksisterende negative uten scope** (`negative_confirmed: true` og `NEGATIVE` i køen).
-   Anbefaling: Codex teller dem først og rapporterer antallet. Ingen automatisk migrering. De som
-   er registrert mens køen ba om vurdering av hele bildet for TK og RE, kan få
-   `negative_scope: [fp-tk-re-v1]` etter Caspers godkjenning. Resten blir uavklart.
+   **Avgjort av Casper 17.12.2026: tell først, ikke migrer.**
+   - Codex teller dem og rapporterer antallet, fordelt på `negative_confirmed` i datasettet og
+     `NEGATIVE` i vurderingskøen, uten å endre noen rad.
+   - Inntil Casper har avgjort noe annet, gjelder de ikke som negative for noen taksonomi med
+     scope (regel 5 i 3.3). De får ikke `negative_scope` automatisk.
+   - Tellingen skal ikke skrive ut stier, gruppenavn eller adresser.
+
+**Åpen:**
+
 2. **Adresse til bilder fra kilder uten adresse** (Zapit-videoer med bare inspeksjonskode).
    Anbefaling: slå opp adressen via den lokale koblingstabellen på Caspers PC. Bilder uten treff
    holdes utenfor (`uten_adressegruppe`).
