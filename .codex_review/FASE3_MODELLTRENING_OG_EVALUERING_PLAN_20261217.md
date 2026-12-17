@@ -1,11 +1,16 @@
-# Fase 3 – modelltrening og evaluering: plan (17.12.2026)
+# Modelltrening og evaluering (ML): plan (17.12.2026)
 
 Skrevet av Claude etter Caspers føring 17.12.2026: YOLO, Qwen-VLM og OCR skal kombineres slik at
 hver komponent gjør det den er best på, og modelltrening krever Caspers godkjenning etter at
 kontrollportene er bestått.
 
-Ingen trening er startet. Ingen data på Caspers PC er lest. Planen bygger bare på kode, dokumenter og
-tellefiler i git.
+Caspers melding kalte dette «Fase 3». Nummeret er tatt ut av tittelen fordi «fase 3» betyr noe
+annet i to andre planer (avsnitt 7.1, beslutning 15). Filnavnet er beholdt, så lenker og
+henvisninger fortsatt virker.
+
+Ingen trening er startet. Ingen data på Caspers PC er lest. Avsnitt 0–6 bygger bare på kode,
+dokumenter og tellefiler i git. Avsnitt 7 bygger i tillegg på ett Google-dokument og ett
+review-ark fra Caspers Google Drive, lest 17.12.2026.
 
 Filer og tall gjelder `claude/kind-allen-mhgaw9` (commit `041356e`) når ikke annet står. Den grenen
 er langt foran default-grenen for ML-arbeidet.
@@ -43,7 +48,7 @@ Om VLM-ens andre vurdering skal brukes, er en hypotese som avgjøres i steg 4: d
 den øker presisjonen uten å senke recall på samme frosne testsett.
 
 Integrasjonen i appen (`src/lib/ai.js` velger i dag én leverandør) er Codex' område, og
-`src/lib/yolo.js` er låst. Fase 3 måler komponentene. Selve kombineringen i appen kommer etter at
+`src/lib/yolo.js` er låst. Denne planen måler komponentene. Selve kombineringen i appen kommer etter at
 målingene viser hva som virker.
 
 ## 2. De sju stegene
@@ -200,6 +205,7 @@ Avgjort av Casper 17.12.2026:
 | 3 | Største tillatte fall i recall per klasse | **0,05** |
 | 5 | VLM-ens andre vurdering | **Vent.** YOLO måles først på frosset sett. |
 | 6 | Første oppgave for Claude | **Sammenligningsverktøyet** (gjort, se avsnitt 5) |
+| 15 | Navn på planen | **Uten fasenummer:** «Modelltrening og evaluering (ML)». Sammenligningen med de andre planene skrives inn (avsnitt 7). |
 
 ### Tillegg 17.12.2026: første modell er bare TK
 
@@ -227,6 +233,15 @@ Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever om
 2. **Bilder uten adresse** (for eksempel Zapit-video med bare inspeksjonskode). Anbefaling: slå
    opp adressen i den lokale koblingstabellen på Caspers PC, og hold bilder uten treff utenfor
    (`uten_adressegruppe`).
+3. **`PLAN_RESTEN_AV_PROSJEKTET_20261217.md` fase 3–5** bygger på `fp-tk-re-v1` og lavere TK-krav
+   (avsnitt 7.3). Anbefaling: rett den på `claude/kind-allen-mhgaw9` i en økt som kan pushe dit.
+   Til da gjelder denne planen for første modell.
+4. **VLM i produktet** (avsnitt 7.2). Programplanen flytter VLM-serveren til eksperimenter og
+   tar VLM ut av produktet hvis den ikke brukes. Denne planen har VLM som én av tre komponenter.
+   Anbefaling: behold VLM som eksperiment til den er målt på testsettet etter reglene her. Det
+   passer med begge planene.
+5. **Review-arkene `zapit_tk_re_review_queue` i Drive** (avsnitt 7.4). Anbefaling: bruk køen i git
+   som kilde, ikke arkene. Det gjelder også i andre chatter og i Deep Research.
 
 ### Forklaring: toleranse for OCR-rotasjon
 
@@ -241,9 +256,82 @@ bestemme klokkeslett. Jeg kan ikke anbefale et endelig tall før vi vet hvor sto
 Forslag: les rotasjonen manuelt i 30–50 frames, la OCR lese de samme, og se på fordelingen av feil.
 Det er punkt 3 i avsnitt 5.
 
+## 7. Forhold til andre planer og kilder (17.12.2026)
+
+Sammenlignet etter Caspers ønske. Ingen av de andre dokumentene er endret.
+
+### 7.1 «Fase 3» betyr tre forskjellige ting
+
+| Dokument | Hvor | «Fase 3» betyr |
+|---|---|---|
+| «Rørinspektør plan for ett samlet program» (11.12.2026) | Google-dokument i Caspers Drive | Én backend: appen snakker bare med appserveren (fasene telles fra 0) |
+| `PLAN_RESTEN_AV_PROSJEKTET_20261217.md` | `.codex_review/` på `claude/kind-allen-mhgaw9` | Nye TK-data |
+| Denne planen | denne filen | Modelltrening og evaluering (Caspers melding 17.12.2026) |
+
+Programplanen er heller ikke entydig selv: beslutning 2 der bruker «fase 2 og 3» om sammenslåing og
+flytting, mens fasene ellers telles fra 0.
+
+Denne planen har derfor ikke fasenummer (beslutning 15). Den dekker det samme som `PLAN_RESTEN`
+fase 3–5, og det programplanen kaller «modellarbeidet», som går parallelt med app-fasene.
+
+### 7.2 Programplanen (11.12.2026)
+
+Enig med denne planen:
+
+- Modellarbeidet går parallelt i en egen ML-del og påvirkes ikke av app-fasene.
+- Ingen modell aktiveres før frysegaten er bestått. En modell når inferenstjenesten bare etter
+  godkjenning i modellregisteret (steg 7).
+
+Avvik:
+
+| Tema | Programplanen | Denne planen | Konsekvens |
+|---|---|---|---|
+| Klasser | «Modellarbeidet (TK/RE, frysegater)» | Første modell er bare TK (`fp-tk-v1`, beslutning 7–14) | Programplanen er eldre enn beslutningen. Beslutning 7–14 gjelder. |
+| VLM | `vlm_server/` flyttes til `ml/experiments/vlm/`. Beslutning 6: Gemini og VLM ut av produktet hvis de ikke brukes. Oppgir «makro-F1 0,049 på kode». | VLM er én av tre komponenter etter Caspers føring, men venter til YOLO er målt (beslutning 5) | Må avklares før VLM måles (åpent punkt 4). Tallet 0,049 finnes ikke i git. `training/eval_taskA_v3.py` skriver resultatet til en lokal fil utenfor repoet. |
+| Stier | Fase 2 flytter `training/` til `ml/training/`, `server/` til `services/inference/`, `yolo_trainer/` og treningsdelen av `server/` til `ml/trainer/`, og `vlm_server/` til `ml/experiments/vlm/` | Bruker dagens stier | Status 17.12.: taggen `pre-samling-2026-12` og grenen `main` finnes. Default-grenen er fortsatt `claude/dazzling-faraday-NQNew`, og de nye mappene finnes ikke på `main`. Stiene her og i Codex-forslagene stemmer i dag, men må oppdateres hvis flyttingen gjennomføres. |
+| Lås for Claude | Beslutning 2 foreslår å oppheve låsen under sammenslåing og flytting | Endringer i låste filer går via `.codex_review/` | CLAUDE.md har fortsatt låsen. Ingenting endres her før CLAUDE.md endres. |
+
+### 7.3 `PLAN_RESTEN_AV_PROSJEKTET_20261217.md`
+
+Den er skrevet før beslutningen om at første modell bare er TK:
+
+- Konteksten sier at første modell trenes på et frosset datasett som består fryseporten i
+  `fp-tk-re-v1`.
+- Fase 3 har målet «minst 20 TK-bokser fordelt på minst 20–25 inspeksjonsgrupper». Beslutning 10
+  krever minst 30 TK i test fra minst 10 adressegrupper. Med 70/15/15 betyr det omtrent 200 TK
+  totalt.
+- Fase 4 fryser mot `fp-tk-re-v1`, og fase 5 evaluerer «per klasse og for FP».
+
+For første modell gjelder denne planen og beslutning 7–14. Filen ligger bare på
+`claude/kind-allen-mhgaw9`, som Claude ikke kan pushe til fra denne økten. Rettingen er derfor et
+åpent punkt (åpent punkt 3).
+
+### 7.4 Review-arkene `zapit_tk_re_review_queue` i Drive
+
+- Fire Google-ark med samme navn, alle laget 20.08.2026 (12:06, 17:59, 18:22 og 23:10 UTC), alle
+  private.
+- Bare de første 20 av 115 radene i det nyeste arket er lest. De tre andre er bare sjekket på
+  metadata.
+- Ut fra de 20 radene er det nyeste arket en mellomversjon av
+  `.codex_review/zapit_tk_re_review_queue_v2_20260820/zapit_tk_re_review_queue.csv`. Det har én
+  avgjørelse mer enn commit `528cd9e` og fem færre enn `957ebdc`.
+- Den ferdige køen i git er commit `e273f93` (21.08.2026): 115 rader, 3 `TKx1`, 6 `REx1`,
+  106 `EXCLUDE` og 0 `PENDING`.
+- I arket er ZAP-0015 `TKx1`. Casper gjorde den om til `EXCLUDE` 21.08.2026. ZAP-0019 står som
+  `PENDING` i arket og er `TKx1` i git. ZAP-0012, -0013, -0018 og -0020 står også som `PENDING` i
+  arket og er avgjort i git.
+- Arkene er derfor ikke en kilde for tellinger. Køen i git har 3 TK, samme antall som i avsnitt 0.
+  Om det er de samme tre bildene, er ikke kontrollert.
+- Arkene har adresser i filnavn og lokale stier. Ingenting fra dem er kopiert hit.
+
 ## Hva som ikke er kontrollert
 
 - Tellingene på Caspers PC etter 29.11.
-- Om Task A noen gang er evaluert på et testsett.
+- Om Task A noen gang er evaluert på et testsett. Programplanen oppgir makro-F1 0,049, uten kilde
+  i git.
 - OCR-presisjonen for rotasjon og fall. Jeg har ikke funnet målte tall i git.
 - YOLO-hastigheten på 0,01 s per bilde.
+- Rad 21–115 i det nyeste review-arket i Drive, og innholdet i de tre eldre.
+- Om de 3 TK i Zapit-køen er de samme 3 TK som i `STATUS_CLAUDE_20261113.md`.
+- Programplanens tall for grener, tester og filstørrelser. Bare stiene, taggen, `main` og
+  default-grenen er sjekket.
