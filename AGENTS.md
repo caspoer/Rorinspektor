@@ -86,7 +86,7 @@ Modulene under gjelder både Claude og Codex. De beskriver hvordan arbeidet gjø
 
 - **SHA-256.** Eksakte duplikater finnes med SHA-256 over filinnholdet (`training/audit_cross_source_duplicates.py`, som bare skriver manifest og aldri sletter). `yolo_trainer/dataset.py` nekter å bygge datasett når samme bilde-hash finnes i mer enn én video.
 - **VideoID.** I `yolo_trainer` er `video_id` gruppen for splitt. Frames fra samme video skal aldri havne i forskjellige splitter.
-- **Inspeksjonsgrupper.** Splitt skjer per inspeksjonsgruppe, aldri per bilde. Serverens regel er `bucket = sha256(f"{seed}:{group}") % 100`, med `< 70` train, `< 85` val og resten test (se `training/simulate_freeze_gate.py`). `prepare_dataset.py` holder hele inspeksjoner samlet i valideringssettet.
+- **Inspeksjonsgrupper.** Splitt skjer per inspeksjonsgruppe, aldri per bilde. Serverens regel er `bucket = sha256(f"{seed}:{group}") % 100`, med `< 70` train, `< 85` val og resten test (se `training/simulate_freeze_gate.py`). `yolo_trainer` bruker en annen regel: `video_id`-grupper stokkes med seed og deles etter brøk (`yolo_trainer/dataset.py`), så samme seed gir ikke samme splitt der som i appserveren. `prepare_dataset.py` holder hele inspeksjoner samlet i valideringssettet.
 - Når splitten endres, kjør `training/check_val_contamination.py` før en gammel modell sammenlignes mot det nye valideringssettet.
 - Rapporter alltid antall duplikater, antall grupper per splitt og om noen gruppe eller hash krysser splittgrensen.
 
