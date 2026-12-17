@@ -1,0 +1,184 @@
+# Fase 3 – modelltrening og evaluering: plan (17.12.2026)
+
+Skrevet av Claude etter Caspers føring 17.12.2026: YOLO, Qwen-VLM og OCR skal kombineres slik at
+hver komponent gjør det den er best på, og modelltrening krever Caspers godkjenning etter at
+kontrollportene er bestått.
+
+Ingen trening er startet. Ingen data er lest. Planen bygger bare på kode og dokumenter i git.
+
+Filer og tall gjelder `claude/kind-allen-mhgaw9` (commit `041356e`) når ikke annet står. Den grenen
+er langt foran default-grenen for ML-arbeidet.
+
+## 0. Utgangspunkt (fakta fra git)
+
+| Tema | Status | Kilde |
+|---|---|---|
+| Aktiv taksonomi | `fp-tk-re-v1`: 0 = stikkledning (TK), 1 = retningsendring (RE). `pipe-findings-v2-draft` legger til RB og FS. | `server/dataset_taxonomies.json` |
+| Frysepolicy | ≥ 20 bokser per klasse, klasseforhold ≤ 3, ≥ 20 bekreftede negative, hver klasse og negative i hver split | samme |
+| Split | `sha256(f"{seed}:{group}") % 100`: < 70 trening, < 85 validering, ellers test | `training/simulate_freeze_gate.py` |
+| Siste tellinger i git | 3 TK og 48 RE treningsklare, 0 bekreftede negative, fryseport FAIL (0 av 1000 frø) | `.codex_review/STATUS_CLAUDE_20261113.md` |
+| Snapshot 29.11. | 134 bilder (90/20/24), bare TK og RE, 2 RE-positive testbilder, ingen bilder med både TK og RE | `experiments/ml002_transfer_learning/TEKNISK_GJENNOMGANG_OG_PLAN.md` |
+| ML-009.2 | Første kjøring på ekte data 17.12.: 12 automatiske porter bestått, 2 manuelle venter. 12 OCR-godkjente rader. 18 av 33 rapporter fant ingen video. | `.codex_review/ML009_2_LOKAL_VALIDERING_20261217.md` |
+| Detektorevaluering | Terskel velges bare på validering. Test evalueres én gang etterpå. IoU 0,5, per klasse TP/FP/FN/presisjon/recall/F1, makro-F1. Bom klassifiseres som `no_response`, `wrong_structure`, `localization_error` eller `low_confidence`. | `server/candidate_evaluation.py` |
+| Modellaktivering i appen | Fire manuelle godkjenninger, den siste er «kandidaten erstatter dagens operasjonelle modell» | `src/lib/modelRegistry.js` |
+| OCR | Tesseract leser meter, dato, tid, kamerarotasjon (`°r`) og fall (`°n`) fra DVR-overlegget. `klokke_fra_boks` regner klokkeslett fra boks og rotasjon. | `training/overlegg.py` |
+| VLM | Qwen2.5-VL-3B med to LoRA-adaptere: Task A (observasjoner per bilde) og Task B (rapporttekst) | `vlm_server/main.py` |
+| Fart | VLM 3,7 s per bilde (målt), beste måling 0,7 s. YOLOv8n ca. 0,01 s (ikke merket som målt). | `training/PLAN.md` (17.08.2026) |
+
+Ukjent for meg: tellingene på Caspers PC etter 29.11., og om Task A er evaluert på testsettet.
+Jeg har ikke funnet testtall for Task A i git.
+
+## 1. Rollefordeling: hver komponent gjør det den er best på
+
+| Komponent | Oppgave | Hvorfor | Hva den ikke gjør |
+|---|---|---|---|
+| **OCR** | Meter, dato, tid, rotasjon og fall fra overlegget | Tallene står i bildet. Å lese dem er deterministisk og kan kontrolleres mot rapporten. | Gjetter ikke. Uleselig overlegg går til manuell kø, som i ML-009. |
+| **YOLO** | Finne og lokalisere TK og RE (senere RB og FS) i hver frame | Rask nok til å gå gjennom hele videoen. Gir boks, som trengs for klokkeslett. | Skriver ikke tekst og vurderer ikke grad. |
+| **Geometri og regler** | Klokkeslett fra boks og rotasjon, sammenslåing av samme funn over flere frames, faglig betegnelse (`wrc_classes.py`) og tiltak (`training/tiltak.py`) | Ren beregning og oppslag gir samme svar hver gang. | |
+| **Qwen-VLM** | Rapportutkast (Task B) fra strukturerte, godkjente funn. Mulig: andre vurdering av et lite utvalg frames som YOLO har funnet. | Språk og helhetsvurdering. For treg til å gå gjennom hver frame. | Er ikke primær detektor. Skriver ikke posisjon eller klokkeslett selv. |
+| **Operatør** | Godkjenner funn og rapport. Korreksjoner blir nye etiketter. | Ansvaret for rapporten ligger hos et menneske. | |
+
+Om VLM-ens andre vurdering skal brukes, er en hypotese som avgjøres i steg 4: den tas bare i bruk hvis
+den øker presisjonen uten å senke recall på samme frosne testsett.
+
+Integrasjonen i appen (`src/lib/ai.js` velger i dag én leverandør) er Codex' område, og
+`src/lib/yolo.js` er låst. Fase 3 måler komponentene. Selve kombineringen i appen kommer etter at
+målingene viser hva som virker.
+
+## 2. De sju stegene
+
+### Steg 1 – større, manuelt verifisert datasett
+
+- Kilder: vurderingskøen i appen, TK-kandidater fra rapporter forankret i video (ML-009 og ML-009.2),
+  og kandidatnegative.
+- Regel: bare `CONFIRMED_NEGATIVE` teller som negativ. Uklart bilde blir `EXCLUDE`. Umerket bilde er
+  aldri negativt (CLAUDE.md).
+- Mål: frysepolicyen over er et minimum for å fryse, ikke nok for et testtall man kan stole på (se
+  steg 5). Forslag til mål står i beslutning 1.
+- Hvem: Casper vurderer. Claude lager køer, kontaktark og forslag.
+
+### Steg 2 – kontroll av etiketter, klassebalanse og duplikater
+
+Verktøy som finnes: `training/audit_dataset.py`, `training/audit_cross_source_duplicates.py`,
+`training/check_val_contamination.py`, `training/full_precision_bbox.py`,
+`training/verify_candidate_v2.py`. `yolo_trainer/dataset.py` nekter dessuten å bygge datasett med
+duplikate bilder på tvers av videoer (commit `2ed9438`).
+
+Ut av steget: én rapport med antall TK, RE, RB, FS, negative, ekskluderte og uavklarte, klasseforhold,
+duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
+
+### Steg 3 – frys en lekkasjekontrollert split
+
+- Split per gruppe, aldri per bilde. Grupper som deler video (`videoSha256`) skal slås sammen før
+  split. Det er planlagt i ML-009.2-unntaket for Codex i AGENTS.md, ikke gjort ennå.
+- `training/kildelekkasje.py` kontrollerer lekkasje på tvers av datakilder med union-find over video,
+  inspeksjon og bilde-SHA.
+- `server/training_contract.py` krever frosset datasett med fingeravtrykk før en treningsoppgave starter.
+- Toppsonen med overlegg maskeres, fordi den kan bære informasjon om klasse eller gruppe (ML-002).
+
+### Steg 4 – sammenligne eksisterende og nye modeller
+
+- Grunnlinje: den modellen som er operasjonelt aktiv i appen, evaluert på nytt på det samme frosne
+  testsettet. Et gammelt tall fra et annet testsett kan ikke sammenlignes.
+- Kandidater: ny YOLO på det frosne settet. Eventuelt YOLO + VLM-andrevurdering (hypotesen i avsnitt 1).
+  ML-002/ML-004 (DINOv2 og ResNet-50 på bildenivå) er referanser for klassifisering, ikke detektorer.
+- Samme split, samme fingeravtrykk, samme terskelregel (bare validering), samme maskering.
+- **Mangler:** et verktøy som sammenligner to evalueringer parvis på samme inspeksjoner og gir en
+  konklusjon med usikkerhet. Se neste skritt for Claude.
+
+### Steg 5 – presisjon, recall, F1 og feil per klasse
+
+- Per klasse: TP, FP, FN, presisjon, recall og F1 (finnes). Makro-F1 over TK og RE, ikke mikro. FP
+  rapporteres i tillegg som `TK ∪ RE`.
+- Bomtyper finnes allerede (`wrong_structure` er forveksling TK/RE). Falske alarmer mangler
+  tilsvarende inndeling.
+- Usikkerhet: med få positive testeksempler sier tallet lite. 95 % Wilson-intervall for recall 0,90:
+
+  | Riktige / positive | Intervall | Bredde |
+  |---|---|---|
+  | 2 / 2 | 0,34 – 1,00 | 0,66 |
+  | 18 / 20 | 0,70 – 0,97 | 0,27 |
+  | 27 / 30 | 0,74 – 0,97 | 0,22 |
+  | 45 / 50 | 0,79 – 0,96 | 0,17 |
+
+  Intervallene forutsetter uavhengige eksempler. Bilder fra samme inspeksjon er ikke uavhengige, så
+  reell usikkerhet er større. Derfor bør usikkerheten regnes med bootstrap over inspeksjoner.
+
+### Steg 6 – test på helt nye inspeksjonsvideoer
+
+- «Helt ny» betyr at verken videoens SHA-256 eller inspeksjonskoden finnes i noen split, kø eller
+  stikkprøve. `kildelekkasje.py` og videoidentiteten fra ML-009.2 kan bevise det.
+- Settet reserveres før trening og brukes ikke til terskelvalg eller feilsøking underveis.
+- Mål per inspeksjon: funn koblet til operatørgodkjent rapport på kode og posisjon ±0,5 m fra OCR
+  (samme toleranse som ML-009), falske alarmer per 100 m rør, og andel frames der OCR var uleselig.
+- OCR måles for seg: andel meterverdier innenfor ±0,5 m og rotasjoner innenfor en toleranse som må
+  avgjøres (beslutning 4), mot manuelt avleste overlegg.
+
+### Steg 7 – erstatt bare ved dokumentert forbedring
+
+En kandidat erstatter dagens modell bare når alt dette er oppfylt:
+
+1. Evaluert på samme frosne testsett og samme sett med nye videoer som grunnlinjen.
+2. Makro-F1 er høyere, og den nedre grensen i et 95 % bootstrap-intervall for forskjellen
+   (parvis, over inspeksjoner) er over 0.
+3. Ingen klasse har lavere recall enn grunnlinjen med mer enn en avtalt margin (beslutning 3).
+4. De fire godkjenningene i appen er gitt.
+
+Med dagens datamengde vil punkt 2 sjelden være oppfylt. Det er et ærlig resultat: da er
+forbedringen ikke dokumentert.
+
+## 3. Kontrollporter før Claude ber om treningsgodkjenning
+
+| Port | Verktøy | Krav |
+|---|---|---|
+| Frysepolicy | `simulate_freeze_gate.py` / serverens fryseport | bestått på det faktiske settet |
+| Kandidatintegritet | `verify_candidate_v2.py` | alle sjekker PASS, også `no_missing_source_images` |
+| Lekkasje | `kildelekkasje.py` med faktisk split | 0 grupper i mer enn én split |
+| Proveniens | `training_contract.py` | frosset, fingeravtrykk stemmer |
+| Manuelle attesteringer | ML-002-portene | overlegg maskert, fysisk gruppe og hash-semantikk attestert |
+| Testsettets størrelse | rapporten fra steg 2 | minst målet i beslutning 1 |
+| Nye videoer | manifest fra steg 6 | reservert og bevist utenfor alle splitter |
+
+Når alle er bestått, legger Claude fram en treningsforespørsel med datasettets fingeravtrykk, konfig,
+forventet kjøretid og hva som evalueres. **Trening starter bare etter Caspers skriftlige godkjenning.**
+
+## 4. Hvem gjør hva
+
+| Hvem | Oppgaver |
+|---|---|
+| Casper | Manuell vurdering (steg 1), kjøring på PC-en med data og GPU, godkjenninger |
+| Claude | Steg 2 og 3 (analyse og kontroll), evalueringsskripter for steg 4–6, sammenligningsverktøy, treningsforespørsel |
+| Codex | Kombinert analyseflyt i appen, rapportflyt og operatørgodkjenning, når målingene foreligger |
+
+## 5. Neste skritt for Claude (krever ikke data eller GPU)
+
+1. `training/sammenlign_modeller.py`: tar to evalueringer fra `candidate_evaluation.py` på samme
+   fingeravtrykk, regner parvis bootstrap over inspeksjoner, viser per klasse og konkluderer etter
+   kriteriene i steg 7. Testes med syntetiske data.
+2. Inndeling av falske alarmer (bakgrunn, feil klasse, dobbeltdeteksjon, lokaliseringsfeil) som eget
+   skript i `training/`, så `server/candidate_evaluation.py` ikke endres uten avtale.
+3. OCR-evaluering mot manuelt avleste overlegg (meter, rotasjon, fall), med mal for avlesning.
+4. Manifest og kontroll for settet med nye videoer (steg 6).
+
+## 6. Beslutninger som trenger Casper
+
+1. **Minstemål for testsettet.**
+   Anbefaling: minst 30 positive per klasse i test, fra minst 10 ulike inspeksjoner. Det gir et
+   intervall rundt 0,2 bredt. Frysepolicyens 20 per klasse totalt er for lite for et testtall.
+2. **Hvilken modell er grunnlinjen?**
+   Anbefaling: den som er operasjonelt aktiv i appen nå, evaluert på nytt på det frosne settet.
+3. **Hvor mye kan recall for én klasse falle før en kandidat avvises?**
+   Anbefaling: 0,05.
+4. **Toleranse for OCR-rotasjon.**
+   Anbefaling: ±15°, en halv time på klokka (30° per time). Ikke målt.
+5. **Skal VLM-ens andre vurdering testes i Fase 3, eller vente?**
+   Anbefaling: vente til YOLO-grunnlinjen er målt på frosset sett. Uten den kan gevinsten ikke måles.
+6. **Rekkefølge.**
+   Anbefaling: Claude starter med punkt 1 i avsnitt 5 nå. Det kan brukes straks et frosset sett finnes.
+
+## Hva som ikke er kontrollert
+
+- Tellingene på Caspers PC etter 29.11.
+- Om Task A noen gang er evaluert på et testsett.
+- OCR-presisjonen for rotasjon og fall. Jeg har ikke funnet målte tall i git.
+- YOLO-hastigheten på 0,01 s per bilde.
