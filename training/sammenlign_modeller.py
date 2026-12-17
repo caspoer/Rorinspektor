@@ -46,6 +46,7 @@ Avslutningskode for sammenlign: 0 erstatt, 1 ikke_erstatt, 3 ikke_konkluderbar,
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -116,12 +117,57 @@ def _sha256_fil(sti: Path) -> str:
     return h.hexdigest()
 
 
-def last_evalueringsdata(datasett: Path, klassekart: Mapping[int, str]) -> dict[str, list[dict[str, Any]]]:
-    """Val- og testpostene, lest med samme funksjon som kandidatevalueringen."""
+def kontroller_gruppelekkasje(datasett: Path) -> None:
+    """Avvis manifest der en inspeksjonsgruppe står i mer enn én split.
+
+    Testsettet er bare uavhengig hvis ingen inspeksjon også finnes i train eller val.
+    server/dataset_preparation.py sjekker dette når datasettet bygges, men verktøyet
+    kan få et manifest fra andre steder, så kontrollen gjøres her også. Hele manifestet
+    leses, også train. Gruppenavn skrives ikke ut, fordi de kan inneholde adresser.
+    """
     try:
-        return {split: ce.load_split_records(datasett, split, klassekart) for split in EVALUERINGSSPLITTER}
+        with (datasett / "split_manifest.csv").open(newline="", encoding="utf-8") as f:
+            rader = list(csv.DictReader(f))
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
+        raise Inndatafeil(f"split_manifest.csv kan ikke leses: {exc}") from exc
+    splitter_per_gruppe: dict[str, set[str]] = {}
+    uten_gruppe: dict[str, int] = {}
+    for rad in rader:
+        split = str(rad.get("split") or "").strip()
+        gruppe = str(rad.get("group") or "").strip()
+        if not gruppe:
+            uten_gruppe[split or "(tom)"] = uten_gruppe.get(split or "(tom)", 0) + 1
+            continue
+        splitter_per_gruppe.setdefault(gruppe, set()).add(split)
+    if uten_gruppe:
+        antall = ", ".join(f"{n} i {s}" for s, n in sorted(uten_gruppe.items()))
+        raise Inndatafeil(
+            f"split_manifest.csv har bilder uten inspeksjonsgruppe ({antall}). Uten gruppe kan "
+            "lekkasje mellom splittene ikke utelukkes.")
+    delte = [splitter for splitter in splitter_per_gruppe.values() if len(splitter) > 1]
+    if delte:
+        par: dict[str, int] = {}
+        for splitter in delte:
+            navn = "+".join(sorted(splitter))
+            par[navn] = par.get(navn, 0) + 1
+        fordeling = ", ".join(f"{n} i {navn}" for navn, n in sorted(par.items()))
+        raise Inndatafeil(
+            f"gruppelekkasje: {len(delte)} av {len(splitter_per_gruppe)} inspeksjonsgrupper står i mer enn én "
+            f"split ({fordeling}). "
+            "Testresultatet er da ikke uavhengig. Bygg splitten på nytt per inspeksjon.")
+
+
+def last_evalueringsdata(datasett: Path, klassekart: Mapping[int, str]) -> dict[str, list[dict[str, Any]]]:
+    """Val- og testpostene, lest med samme funksjon som kandidatevalueringen.
+
+    Avviser datasett der en inspeksjonsgruppe står i mer enn én split.
+    """
+    try:
+        poster = {split: ce.load_split_records(datasett, split, klassekart) for split in EVALUERINGSSPLITTER}
     except ce.CandidateEvaluationError as exc:
         raise Inndatafeil(f"datasettet kan ikke leses: {exc}") from exc
+    kontroller_gruppelekkasje(datasett)
+    return poster
 
 
 def evalueringsfingeravtrykk(datasett: Path, poster: Mapping[str, Sequence[Mapping[str, Any]]]) -> str:

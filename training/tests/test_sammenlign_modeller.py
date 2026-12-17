@@ -24,6 +24,18 @@ TK, RE = 0, 1
 # Syntetisk frosset datasett
 # ---------------------------------------------------------------------------
 
+def les_manifest(rot: Path) -> list[dict[str, str]]:
+    with (rot / "split_manifest.csv").open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def skriv_manifest(rot: Path, rader: list[dict[str, str]]) -> None:
+    with (rot / "split_manifest.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["image", "split", "group"])
+        w.writeheader()
+        w.writerows(rader)
+
+
 def lag_datasett(rot: Path, test: dict[int, int], val: dict[int, int] | None = None,
                  bilder_per_gruppe: int = 1) -> Path:
     """Lag split_manifest.csv, bilder og labels. test/val: klasse -> antall bilder.
@@ -422,6 +434,67 @@ def test_sammenlign_avviser_prediksjoner_uten_kontrollert_modellkart(tmp_path: P
 
     with pytest.raises(sm.Inndatafeil, match=melding):
         sm.sammenlign(ds, a, b, bootstrap=1000)
+
+
+def _lekk_val_til_test(rader: list[dict[str, str]]) -> None:
+    """Første testbilde får samme gruppe som første valbilde."""
+    val = next(r for r in rader if r["split"] == "val")
+    next(r for r in rader if r["split"] == "test")["group"] = val["group"]
+
+
+def _lekk_train_til_test(rader: list[dict[str, str]]) -> None:
+    """Et treningsbilde fra samme inspeksjon som første testbilde."""
+    test = next(r for r in rader if r["split"] == "test")
+    rader.append({"image": "images/train/x.jpg", "split": "train", "group": test["group"]})
+
+
+def _fjern_gruppe(rader: list[dict[str, str]]) -> None:
+    next(r for r in rader if r["split"] == "test")["group"] = " "
+
+
+@pytest.mark.parametrize("endring, melding", [
+    (_lekk_val_til_test, "gruppelekkasje: 1 av \\d+ inspeksjonsgrupper .*1 i test\\+val"),
+    (_lekk_train_til_test, "gruppelekkasje: 1 av \\d+ inspeksjonsgrupper .*1 i test\\+train"),
+    (_fjern_gruppe, "uten inspeksjonsgruppe \\(1 i test\\)"),
+])
+def test_prediker_avviser_manifest_med_gruppelekkasje(tmp_path: Path, endring, melding) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 2, RE: 2}, val={TK: 2, RE: 2})
+    rader = les_manifest(ds)
+    endring(rader)
+    skriv_manifest(ds, rader)
+    vekter = tmp_path / "a.pt"
+    vekter.write_bytes(b"vekter")
+    modell = FalskModell(treffer(lambda s, k, i: True))
+
+    with pytest.raises(sm.Inndatafeil, match=melding) as feil:
+        sm.prediker(ds, vekter, "grunnlinje", tmp_path / "a.json", modellaster=lambda _s: modell)
+
+    assert "G-" not in str(feil.value)  # gruppenavn skrives ikke ut
+    assert modell.kall == 0
+    assert not (tmp_path / "a.json").exists()
+
+
+def test_sammenlign_avviser_gruppelekkasje_etter_prediksjon(tmp_path: Path) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 30, RE: 30})
+    a = prediker(ds, tmp_path / "a.json", "grunnlinje", treffer(lambda s, k, i: True))
+    b = prediker(ds, tmp_path / "b.json", "kandidat", treffer(lambda s, k, i: True))
+    rader = les_manifest(ds)
+    _lekk_val_til_test(rader)
+    skriv_manifest(ds, rader)
+
+    with pytest.raises(sm.Inndatafeil, match="gruppelekkasje"):
+        sm.sammenlign(ds, a, b, bootstrap=1000)
+
+
+def test_samme_gruppe_innen_en_split_er_lov(tmp_path: Path) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 4, RE: 4}, val={TK: 4, RE: 4}, bilder_per_gruppe=4)
+    rader = les_manifest(ds)
+    rader.append({"image": "images/train/x.jpg", "split": "train", "group": "G-train-annen"})
+    skriv_manifest(ds, rader)
+
+    poster = sm.last_evalueringsdata(ds, {0: "stikkledning", 1: "retningsendring"})
+
+    assert len({p["group"] for p in poster["test"]}) == 2
 
 
 def test_prediksjoner_som_mangler_bilder_avvises(tmp_path: Path) -> None:
