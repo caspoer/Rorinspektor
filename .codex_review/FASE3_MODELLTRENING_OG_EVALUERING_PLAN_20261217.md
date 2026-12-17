@@ -183,6 +183,24 @@ Avgjort av Casper 17.12.2026:
 | 5 | VLM-ens andre vurdering | **Vent.** YOLO måles først på frosset sett. |
 | 6 | Første oppgave for Claude | **Sammenligningsverktøyet** (gjort, se avsnitt 5) |
 
+### Tillegg 17.12.2026: første modell er bare TK
+
+Casper har bestemt at den første modellen bare trenes på TK. Taksonomien `fp-tk-re-v1` endres
+ikke. Tillegget går foran beslutning 1 og 1b for den første modellen.
+
+| # | Beslutning |
+|---|---|
+| 7 | Ny taksonomi `fp-tk-v1` (utkast) med TK som eneste treningsklasse, uten FP-aggregat, og `trainingSupported: false` til Casper godkjenner. |
+| 8 | Alle RE-annotasjoner beholdes urørt og sporbare. RE er ikke treningsklasse i `fp-tk-v1`. |
+| 9 | TK-negative: negative under `fp-tk-re-v1` gjelder også. Bilder med bare RE gjelder bare hvis de er registrert som vurdert for TK, ellers `uavklart_for_TK`. |
+| 10 | Testsettet for `fp-tk-v1`: **minst 30 TK** fra **minst 10 ulike adressegrupper**. |
+| 11 | Splitt per pseudonymisert **adressegruppe**, slik at ingen rør deles mellom splittene. |
+| 12 | RE-tallene (forekomster og antall ulike rør) rapporteres sammen med TK. |
+| 13 | Ingen trening før Casper har godkjent splitt, krav og `fp-tk-v1`. |
+
+Endringene i låste filer står i `.codex_review/FORSLAG_TIL_CODEX_TK_FORSTE_MODELL_FP_TK_V1_20261217.md`.
+Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever omtrent 200 TK totalt.
+
 Åpne:
 
 1. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
