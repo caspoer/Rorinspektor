@@ -16,7 +16,7 @@ neste funns bilde. Da fikk funnene naboens bilde, og markørenes bilder ble
 gitt videre til funn.
 
 Usage:
-    python parse_reports.py --reports-dir "C:\\Users\\caspe\\Downloads\\rapp" --out C:\\rorinspektor-training\\reports_parsed
+    python parse_reports.py --reports-dir "%USERPROFILE%\\Downloads\\rapp" --out C:\\rorinspektor-training\\reports_parsed
 """
 import argparse
 import json

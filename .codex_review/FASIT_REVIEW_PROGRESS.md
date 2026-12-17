@@ -16,7 +16,7 @@ Skriver ett resultat-JSON per batch. Ikke regenerer inventar/rendere/naboframes/
 ## Kilder (uendret)
 - TK: `.codex_review/tk_full_review_20260903/batches_v2/batch_00..30.csv` (361 rader, 31 batcher)
 - RE: `.codex_review/re_full_review_20260904/batches_v2/batch_00..18.csv` (228 renderbare rader, 19 batcher)
-- RE ekstra: `ZAP-0099#M1` mangler kildebildet (`zapit_bilder/images/#AM1804_Odins gate 19d...__3108aab31b__midt.jpg` finnes ikke) → settes til USER_REVIEW / MISSING_SOURCE i RE-resultatet. Ikke slett, ikke tolk som negativ.
+- RE ekstra: `ZAP-0099#M1` mangler kildebildet (`zapit_bilder/images/#AM1804_<adresse>...__3108aab31b__midt.jpg` finnes ikke) → settes til USER_REVIEW / MISSING_SOURCE i RE-resultatet. Ikke slett, ikke tolk som negativ.
 
 ## Resultatfiler
 - TK: `.codex_review/tk_full_review_20260903/results_v2/batch_XX.json`

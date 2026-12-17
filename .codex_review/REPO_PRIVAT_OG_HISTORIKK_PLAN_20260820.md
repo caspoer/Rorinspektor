@@ -12,7 +12,7 @@ allerede er tracket og pushet inneholder ekte kundedata (personopplysninger):
 
 - `data/rorrapport_video/dataset_manifest.csv` — 680 norske kundeavdresser
   koblet til interne AM-koder og absolutte filstier som avslører brukernavn
-  (`C:/Users/caspe/...`).
+  (`C:/Users/<bruker>/...`).
 - `data/rorrapport_video/rorrapport_video_sft.json` — samme adresser
   gjentatt i 680 oppføringer (absolutte videopaths).
 

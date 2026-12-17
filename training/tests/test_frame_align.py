@@ -74,7 +74,7 @@ def test_unicode_filsti_rundtur():
     tmp = Path(tempfile.mkdtemp())
     try:
         img = _distinct_frame(7)
-        for name in ["Sørliveien_70.jpg", "Tårnåsen_12.jpg", "Kløfta_19a.jpg", "Ærfuglveien_3.jpg"]:
+        for name in ["Prøveveien_70.jpg", "Testbåtåsen_12.jpg", "Testøya_19a.jpg", "Ærtestveien_3.jpg"]:
             p = tmp / name
             assert imwrite_unicode(p, img) is True, f"skrev ikke {name}"
             assert p.exists() and p.stat().st_size > 0
@@ -89,7 +89,7 @@ def test_unicode_filsti_rundtur():
 def test_forankring_finner_riktig_frame_tross_feil_estimat():
     tmp = Path(tempfile.mkdtemp())
     try:
-        video = tmp / "Sørliveien 70.mp4"
+        video = tmp / "Prøveveien 70.mp4"
         n = 500                              # 20 s
         _make_video(video, n)
 

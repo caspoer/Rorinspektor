@@ -36,37 +36,115 @@ build_report_tk_candidates.py kan velge den som viser riktig meterstand.
 Filnavnene har funnets indeks, så to funn på samme meter i hvert sitt strekk
 ikke lenger overskriver hverandre.
 
-Usage:
-    python match_videos.py --videos-dir "C:\\Users\\caspe\\Downloads\\Zapit_Videoer" \
-        --parsed-dir C:\\rorinspektor-training\\reports_parsed \
+VIDEOIDENTITET (ML-009.2, 17.12.2026):
+Med --video-mapping brukes den lokale koblingstabellen video_mapping.local.csv
+(se video_identity.py) i stedet for å lete i mapper:
+  - Adressen matches mot ORIGINALNAVNENE i tabellen (samme regel som før),
+    men filen som åpnes er den pseudonymiserte kopien (V-....mp4).
+  - Eksakte kopier (samme SHA-256) er én video. Den søkes én gang og teller
+    én gang, selv om den finnes i flere mapper eller under flere navn.
+  - video_fil, video_id og video_sha256 i findings_with_video.json er
+    pseudonymiserte. Videoframes får navn etter VideoID, ikke adresse.
+  - Hvert funn får video_kobling_status: entydig, tvetydig eller mangler, med
+    årsaker i video_kobling_merknader. Tvetydige koblinger godkjennes aldri
+    automatisk; de merkes og føres videre for manuell kontroll.
+  - Manglende og tvetydige koblinger skrives i egne lokale registre:
+    video_mangler.local.csv og video_tvetydig.local.csv. Tall uten adresser
+    står i match_videos_oppsummering.json.
+Uten --video-mapping virker skriptet som før, med originale filnavn i
+--videos-dir. Da får funnene ingen video_id/video_sha256.
+
+Usage (Windows):
+    python training\\match_videos.py ^
+        --video-mapping C:\\rorinspektor-training\\video_mapping.local.csv ^
+        --parsed-dir C:\\rorinspektor-training\\reports_parsed ^
+        --out C:\\rorinspektor-training\\reports_parsed_video_20261217
+    python training\\match_videos.py --videos-dir "%USERPROFILE%\\OneDrive\\Zapit_Videoer" ^
+        --parsed-dir C:\\rorinspektor-training\\reports_parsed ^
         --out C:\\rorinspektor-training\\reports_parsed
 """
 import argparse
+import csv
 import json
-import re
-import unicodedata
+import sys
+import time
 from collections import Counter, defaultdict
-from pathlib import Path
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
 
 import cv2
 
-from frame_align import align_findings_in_video, imread_unicode, imwrite_unicode, signature
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from frame_align import align_findings_in_video, imread_unicode, imwrite_unicode, signature  # noqa: E402
+from video_identity import (  # noqa: E402
+    Koblingstabell, Video, VideoIdentitetFeil, inspeksjonskode, les_koblingstabell,
+)
+from video_identity import normaliser_navn as normalize  # noqa: E402  (flyttet dit, uendret)
 
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
+KOBLING_ENTYDIG = "entydig"
+KOBLING_TVETYDIG = "tvetydig"
+KOBLING_MANGLER = "mangler"
+MANGLER_FELTER = ["rapport", "arsak", "video_id", "video_fil", "antall_funn"]
+TVETYDIG_FELTER = ["rapport", "strekk_overskrift", "arsak", "videoer", "antall_funn", "detalj"]
 
-def normalize(s):
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
-    s = re.sub(r"\s*\(\d+\)\s*$", "", s)  # strip " (2)" duplicate-download suffix
-    s = re.sub(r"[^a-z0-9]", "", s.lower())
-    return s
+
+@dataclass(frozen=True)
+class VideoKilde:
+    """Én unik video slik dette skriptet bruker den.
+
+    sti:       filen som åpnes
+    navn:      filnavnet som skrives i video_fil (pseudonymisert med koblingstabell)
+    sokenavn:  filnavn uten endelse som adresse og strekknavn matches mot. Med
+               koblingstabell er det originalnavnene, som bare brukes lokalt.
+    """
+
+    sti: Path
+    navn: str
+    sokenavn: tuple[str, ...]
+    storrelse: int
+    video_id: str | None = None
+    sha256: str | None = None
+    inspeksjoner: tuple[str, ...] = ()
+
+    @classmethod
+    def fra_fil(cls, sti: Path) -> "VideoKilde":
+        kode = inspeksjonskode(sti.name)
+        return cls(sti=sti, navn=sti.name, sokenavn=(sti.stem,), storrelse=sti.stat().st_size,
+                   inspeksjoner=(kode,) if kode else ())
+
+    @classmethod
+    def fra_video(cls, video: Video) -> "VideoKilde":
+        return cls(sti=video.sti, navn=video.filnavn,
+                   sokenavn=tuple(PureWindowsPath(n).stem for n in video.originalnavn),
+                   storrelse=video.bytes, video_id=video.video_id, sha256=video.sha256,
+                   inspeksjoner=video.inspeksjoner)
+
+    @property
+    def identitet(self) -> str:
+        """SHA-256 når den er kjent, ellers stien. Samme identitet = samme video."""
+        return self.sha256 or str(self.sti)
+
+
+def _sokenavn(v) -> tuple[str, ...]:
+    return v.sokenavn if isinstance(v, VideoKilde) else (v.stem,)
+
+
+def _storrelse(v) -> int:
+    return v.storrelse if isinstance(v, VideoKilde) else v.stat().st_size
+
+
+def _sorteringsnavn(v) -> str:
+    return (v.video_id or v.navn) if isinstance(v, VideoKilde) else v.name
 
 
 def find_videos_for_address(address, videos_dirs):
     """Alle videoer som matcher adressen (eksakt navn foran delstreng)."""
     target = normalize(address)
     # Bulk-downloaded filenames (zapit_download.ps1) look like
-    # "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen.mp4" — DispId + address +
+    # "#AM0000_Eksempelveien 1, Sted_Strekknavn.mp4" — DispId + address +
     # video name, not just the address — so match by substring, not equality.
     exact = []
     substring = []
@@ -107,10 +185,10 @@ def velg_video(kandidater, strekk_overskrift):
         return kandidater[0], "eneste_video"
     strekk = normalize(strekk_overskrift or "")
     if len(strekk) >= 4:
-        treff = [v for v in kandidater if strekk in normalize(v.stem)]
+        treff = [v for v in kandidater if any(strekk in normalize(n) for n in _sokenavn(v))]
         if len(treff) == 1:
             return treff[0], "strekknavn_i_filnavn"
-    return max(kandidater, key=lambda f: f.stat().st_size), "storste_av_flere_usikker"
+    return max(kandidater, key=_storrelse), "storste_av_flere_usikker"
 
 
 def videoer_for_funn(kandidater, strekk_overskrift):
@@ -124,7 +202,7 @@ def videoer_for_funn(kandidater, strekk_overskrift):
     """
     video, valg = velg_video(kandidater, strekk_overskrift)
     if valg == "storste_av_flere_usikker":
-        return sorted(kandidater, key=lambda v: v.name), "alle_videoer_sokt"
+        return sorted(kandidater, key=_sorteringsnavn), "alle_videoer_sokt"
     return ([video] if video is not None else []), valg
 
 
@@ -138,6 +216,54 @@ def get_video_duration(video_path):
     if fps <= 0 or frame_count <= 0:
         return None
     return frame_count / fps
+
+
+def video_kan_aapnes(video_path):
+    cap = cv2.VideoCapture(str(video_path))
+    ok = cap.isOpened()
+    cap.release()
+    return ok
+
+
+def finn_videokilder(adresse, videos_dirs, koblingstabell: Koblingstabell | None):
+    """Unike videoer for en rapport. Med koblingstabell er eksakte kopier
+    (samme SHA-256) allerede slått sammen til én video."""
+    if koblingstabell is not None:
+        return [VideoKilde.fra_video(v) for v in koblingstabell.finn_for_adresse(adresse)]
+    return [VideoKilde.fra_fil(p) for p in find_videos_for_address(adresse, videos_dirs or [])]
+
+
+def kobling_for_funn(alle, valgte, valg, rapporter_per_video, utilgjengelig):
+    """Status og årsaker for koblingen rapport -> video for ett funn.
+
+    alle:    alle unike videoer for rapporten
+    valgte:  videoene funnet skal søkes i (før utilgjengelige er fjernet)
+    Returnerer (status, merknader, søkbare videoer).
+    """
+    sokbare = [v for v in valgte if v.identitet not in utilgjengelig]
+    merknader = []
+    if not alle:
+        return KOBLING_MANGLER, ["ingen_video_for_rapport"], []
+    if not sokbare:
+        return KOBLING_MANGLER, sorted({utilgjengelig[v.identitet] for v in valgte}), []
+    if valg == "alle_videoer_sokt":
+        merknader.append("flere_videoer_uklart_valg")
+        if len({k for v in alle for k in v.inspeksjoner}) > 1:
+            merknader.append("videoer_fra_flere_inspeksjoner")
+    if len(sokbare) < len(valgte):
+        merknader.append("noen_videoer_utilgjengelige")
+    if any(len(rapporter_per_video[v.identitet]) > 1 for v in sokbare):
+        merknader.append("samme_video_flere_rapporter")
+    if any(len(v.inspeksjoner) > 1 for v in sokbare):
+        merknader.append("samme_video_flere_inspeksjoner")
+    return (KOBLING_TVETYDIG if merknader else KOBLING_ENTYDIG), merknader, sokbare
+
+
+def skriv_csv(path, felter, rader):
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=felter)
+        writer.writeheader()
+        writer.writerows(rader)
 
 
 TIDSESTIMAT_LINEAERT = "lineaert_en_if"
@@ -186,6 +312,11 @@ def frame_filnavn(adresse, indeks, posisjon_m, kandidat_nr):
             .replace(",", "_"))
 
 
+def frame_filnavn_video(video_id, indeks, posisjon_m, kandidat_nr):
+    """Adressefritt filnavn når videoen har VideoID (koblingstabell)."""
+    return f"{video_id}_{indeks:04d}_{posisjon_m}m_k{kandidat_nr}.jpg".replace(",", "_")
+
+
 def histogram(scores, bins=10):
     """Enkel tekst-histogram, slik at terskelen kan settes ut fra hvordan
     scorene faktisk fordeler seg og ikke ut fra en gjetning."""
@@ -206,10 +337,48 @@ def histogram(scores, bins=10):
     return lines
 
 
+def skriv_registre(out_dir, findings, videos_for_addr, utilgjengelig, utilgjengelig_funn, koblingstabell):
+    """Skriv manglende og tvetydige koblinger hver for seg.
+
+    Filene har adresser og heter derfor *.local.csv (gitignorert). De skrives
+    alltid, også tomme, slik at null rader er et synlig resultat.
+    """
+    funn_per_rapport = Counter(f["address"] for f in findings)
+    mangler = []
+    for addr, videoer in sorted(videos_for_addr.items()):
+        if not videoer:
+            mangler.append({"rapport": addr, "arsak": "ingen_video_for_rapport", "video_id": "",
+                            "video_fil": "", "antall_funn": funn_per_rapport[addr]})
+        for v in videoer:
+            if v.identitet in utilgjengelig:
+                mangler.append({"rapport": addr, "arsak": utilgjengelig[v.identitet], "video_id": v.video_id or "",
+                                "video_fil": v.navn, "antall_funn": utilgjengelig_funn[(addr, v.identitet)]})
+    skriv_csv(out_dir / "video_mangler.local.csv", MANGLER_FELTER, mangler)
+
+    tvetydig = Counter()
+    for f in findings:
+        if f["video_kobling_status"] != KOBLING_TVETYDIG:
+            continue
+        for merknad in f["video_kobling_merknader"]:
+            tvetydig[(f["address"], f.get("strekk_overskrift") or "", merknad, ";".join(f["videoer_sokt"]))] += 1
+    rader = [{"rapport": a, "strekk_overskrift": s, "arsak": m, "videoer": v, "antall_funn": n, "detalj": ""}
+             for (a, s, m, v), n in sorted(tvetydig.items())]
+    if koblingstabell is not None:
+        for navn, ider in sorted(koblingstabell.tvetydige_originalnavn.items()):
+            rader.append({"rapport": "", "strekk_overskrift": "", "arsak": "originalnavn_med_ulikt_innhold",
+                          "videoer": ";".join(ider), "antall_funn": 0, "detalj": navn})
+    skriv_csv(out_dir / "video_tvetydig.local.csv", TVETYDIG_FELTER, rader)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--videos-dir", required=True, action="append",
-                    help="Kan gis flere ganger for å søke i flere mapper.")
+    ap.add_argument("--videos-dir", action="append", default=None,
+                    help="Mappe med videoer med originale filnavn. Kan gis flere ganger. "
+                         "Brukes når --video-mapping ikke er gitt.")
+    ap.add_argument("--video-mapping", type=Path, default=None,
+                    help="Lokal koblingstabell video_mapping.local.csv (VideoID, SHA256, OriginalName, "
+                         "OriginalPath, PseudonymizedPath, Bytes). Gir pseudonymiserte VideoID-er og "
+                         "SHA-256-basert duplikatfjerning. Kan ikke kombineres med --videos-dir.")
     ap.add_argument("--parsed-dir", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--window", type=float, default=45.0,
@@ -232,6 +401,18 @@ def main():
     args = ap.parse_args()
     if args.top_k < 1:
         ap.error("--top-k må være minst 1")
+    if bool(args.videos_dir) == bool(args.video_mapping):
+        ap.error("Oppgi enten --videos-dir (originale filnavn) eller --video-mapping (koblingstabell), "
+                 "ikke begge og ikke ingen.")
+    start = time.monotonic()
+    koblingstabell = None
+    if args.video_mapping:
+        try:
+            koblingstabell = les_koblingstabell(args.video_mapping)
+        except VideoIdentitetFeil as exc:
+            ap.error(str(exc))
+        print(f"Koblingstabell: {koblingstabell.rader} rader, {len(koblingstabell.videoer)} unike videoer "
+              f"(SHA-256)")
 
     parsed_dir = Path(args.parsed_dir)
     findings = json.loads((parsed_dir / "findings.json").read_text(encoding="utf-8"))
@@ -247,16 +428,31 @@ def main():
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     videos_for_addr = {}
+    rapporter_per_video = defaultdict(set)   # videoidentitet -> rapporter (normalisert)
     for addr in sorted({f["address"] for f in findings}):
-        videos_for_addr[addr] = find_videos_for_address(addr, args.videos_dir)
+        videos_for_addr[addr] = finn_videokilder(addr, args.videos_dir, koblingstabell)
+        for v in videos_for_addr[addr]:
+            rapporter_per_video[v.identitet].add(normalize(addr))
         if not videos_for_addr[addr]:
             print(f"ADVARSEL: fant ingen video for '{addr}'")
         elif len(videos_for_addr[addr]) > 1:
             print(f"MERK: {len(videos_for_addr[addr])} videoer for '{addr}': "
-                  + ", ".join(v.name for v in videos_for_addr[addr]))
+                  + ", ".join(v.navn for v in videos_for_addr[addr]))
+
+    # Hver unike video sjekkes én gang: finnes filen, og kan den åpnes?
+    utilgjengelig = {}
+    for v in {v.identitet: v for vs in videos_for_addr.values() for v in vs}.values():
+        if not v.sti.is_file():
+            utilgjengelig[v.identitet] = "videofil_mangler_paa_disk"
+        elif not video_kan_aapnes(v.sti):
+            utilgjengelig[v.identitet] = "video_kan_ikke_aapnes"
+    if utilgjengelig:
+        print(f"ADVARSEL: {len(utilgjengelig)} koblede videoer mangler eller kan ikke åpnes; "
+              "se video_mangler.local.csv")
 
     stats = Counter()
     by_video = defaultdict(list)
+    utilgjengelig_funn = Counter()   # (rapport, videoidentitet) -> funn som skulle søkt i videoen
     for indeks, f in enumerate(findings):
         info = estimat_for.get(f["address"], {"if_posisjoner": [], "metode": TIDSESTIMAT_INGEN_IF})
         f["video_frame"] = None
@@ -274,10 +470,24 @@ def main():
             f["strekk_lengde_m"] is not None and f["posisjon_m"] > f["strekk_lengde_m"] + 0.5)
         if f["posisjon_utenfor_strekk"]:
             stats["posisjon_utenfor_strekk"] += 1
-        videoer, valg = videoer_for_funn(videos_for_addr.get(f["address"], []), f.get("strekk_overskrift"))
-        f["video_fil"] = videoer[0].name if len(videoer) == 1 else None
+        alle = videos_for_addr.get(f["address"], [])
+        valgte, valg = videoer_for_funn(alle, f.get("strekk_overskrift"))
+        status, merknader, videoer = kobling_for_funn(alle, valgte, valg, rapporter_per_video, utilgjengelig)
+        f["video_identitet"] = "koblingstabell" if koblingstabell is not None else "filnavn"
+        f["video_fil"] = videoer[0].navn if len(videoer) == 1 else None
+        f["video_id"] = videoer[0].video_id if len(videoer) == 1 else None
+        f["video_sha256"] = videoer[0].sha256 if len(videoer) == 1 else None
+        f["videoer_sokt"] = sorted(v.navn for v in videoer)
+        # Lokalt felt: inspeksjonskoder fra originalnavnene (rapport -> inspeksjon).
+        f["video_inspeksjoner"] = sorted({k for v in videoer for k in v.inspeksjoner})
         f["video_valg"] = valg
+        f["video_kobling_status"] = status
+        f["video_kobling_merknader"] = merknader
         stats[f"video_{valg}"] += 1
+        stats[f"kobling_{status}"] += 1
+        for v in valgte:
+            if v.identitet in utilgjengelig:
+                utilgjengelig_funn[(f["address"], v.identitet)] += 1
         for video in videoer:
             by_video[(f["address"], video)].append((indeks, f))
 
@@ -291,16 +501,16 @@ def main():
     estimert_tid: dict[int, float] = {}
 
     for (addr, video), addr_findings in by_video.items():
-        duration = get_video_duration(video)
+        duration = get_video_duration(video.sti)
         info = estimat_for.get(addr, {"if_posisjoner": [], "metode": TIDSESTIMAT_INGEN_IF})
         if info["metode"] == TIDSESTIMAT_LINEAERT and duration and videos_per_addr[addr] == 1:
             hastighet = info["if_posisjoner"][0] / duration
-            print(f"{addr}: video={video.name} ({duration:.1f}s), én IF@{info['if_posisjoner'][0]}m "
+            print(f"{addr}: video={video.navn} ({duration:.1f}s), én IF@{info['if_posisjoner'][0]}m "
                   f"-> hastighet={hastighet:.4f} m/s (sentrum i søkevinduet)")
         else:
             # Ingen gyldig fart: søk hele videoen. Ingen standardfart-gjetning.
             hastighet = None
-            print(f"{addr}: video={video.name}, {len(info['if_posisjoner'])} IF-markører, "
+            print(f"{addr}: video={video.navn}, {len(info['if_posisjoner'])} IF-markører, "
                   f"{videos_per_addr[addr]} video(er) -> intet lineært estimat, søker hele videoen")
 
         targets = []
@@ -321,7 +531,7 @@ def main():
         vindu = f"±{args.window:.0f}s" if hastighet else "hele videoen"
         print(f"\n{addr}: {len(targets)} funn ({n_sig} med fasitfoto å forankre mot) "
               f"— søker {vindu}, hver {args.stride}. frame")
-        results = align_findings_in_video(video, targets, args.window, args.stride,
+        results = align_findings_in_video(video.sti, targets, args.window, args.stride,
                                           top_k=args.top_k, min_separation_s=args.min_separation)
 
         for (indeks, f), res in zip(addr_findings, results):
@@ -342,7 +552,8 @@ def main():
                 if kand["score"] is not None and kand["score"] < args.min_score:
                     continue
                 nr = len(samlet[indeks]) + 1          # unikt også over flere videoer
-                out_name = frame_filnavn(addr, indeks, f["posisjon_m"], nr)
+                out_name = (frame_filnavn_video(video.video_id, indeks, f["posisjon_m"], nr) if video.video_id
+                            else frame_filnavn(addr, indeks, f["posisjon_m"], nr))
                 out_path = frames_dir / out_name
                 if not imwrite_unicode(out_path, kand["frame"]):
                     print(f"  ADVARSEL: klarte ikke skrive {out_path}")
@@ -352,14 +563,16 @@ def main():
                     "video_frame": f"video_frames/{out_name}",
                     "time_s": round(kand["time_s"], 2),
                     "score": round(kand["score"], 4) if kand["score"] is not None else None,
-                    "video_fil": video.name,
+                    "video_fil": video.navn,
+                    "video_id": video.video_id,
+                    "video_sha256": video.sha256,
                 })
             if hastighet:
                 estimert_tid[indeks] = round(f["posisjon_m"] / hastighet, 2)
 
     # Ferdigstill hvert funn: beste kandidat over alle videoer først.
     for indeks, f in enumerate(findings):
-        if not f["video_valg"] or f["video_valg"] == "ingen_video":
+        if f["video_kobling_status"] == KOBLING_MANGLER:
             continue
         lagret = sorted(samlet.get(indeks, []),
                         key=lambda k: -(k["score"] if k["score"] is not None else -2.0))
@@ -375,6 +588,8 @@ def main():
         f["video_frame_time_s"] = beste["time_s"]
         f["match_score"] = beste["score"]
         f["video_fil"] = beste["video_fil"]
+        f["video_id"] = beste["video_id"]
+        f["video_sha256"] = beste["video_sha256"]
         f["video_frame_kandidater"] = lagret
         if indeks in estimert_tid:
             f["video_frame_est_time_s"] = estimert_tid[indeks]
@@ -389,6 +604,32 @@ def main():
 
     (out_dir / "findings_with_video.json").write_text(
         json.dumps(findings, ensure_ascii=False, indent=2), encoding="utf-8")
+    skriv_registre(out_dir, findings, videos_for_addr, utilgjengelig, utilgjengelig_funn, koblingstabell)
+    oppsummering = {
+        "identitetskilde": "koblingstabell" if koblingstabell is not None else "filnavn",
+        "funn": len(findings),
+        "rapporter": len(videos_for_addr),
+        "rapporter_uten_video": sum(1 for v in videos_for_addr.values() if not v),
+        "unike_videoer_i_koblingstabell": len(koblingstabell.videoer) if koblingstabell is not None else None,
+        "unike_videoer_koblet_til_rapport": len({v.identitet for vs in videos_for_addr.values() for v in vs}),
+        "videoer_utilgjengelige": dict(sorted(Counter(utilgjengelig.values()).items())),
+        "funn_med_videoframe": with_frame,
+        "funn_med_rapportfoto_som_reserve": with_thumb,
+        "funn_uten_bilde": without_any,
+        "videokobling": {s: sum(1 for f in findings if f["video_kobling_status"] == s)
+                         for s in (KOBLING_ENTYDIG, KOBLING_TVETYDIG, KOBLING_MANGLER)},
+        "tvetydighetsarsaker": dict(sorted(Counter(
+            m for f in findings if f["video_kobling_status"] == KOBLING_TVETYDIG
+            for m in f["video_kobling_merknader"]).items())),
+        "fordeling": dict(sorted(stats.items())),
+        "parametre": {"window_s": args.window, "stride": args.stride, "min_score": args.min_score,
+                      "top_k": args.top_k, "min_separation_s": args.min_separation,
+                      "no_align": args.no_align},
+        "behandlingstid_s": round(time.monotonic() - start, 1),
+        "merk": "Ingen adresser her. Detaljer per rapport står i *.local.csv og findings_with_video.json.",
+    }
+    (out_dir / "match_videos_oppsummering.json").write_text(
+        json.dumps(oppsummering, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(f"\n{'=' * 66}")
     print(f"{with_frame}/{len(findings)} funn fikk en videoframe")
@@ -411,6 +652,9 @@ def main():
               "\nrørvegger likner på hverandre, så en score kan være høy uten at det er "
               "\nsamme sted. Bildene er fasit, ikke tallet.")
 
+    print(f"\nVideokobling: {oppsummering['videokobling']}  "
+          f"(tvetydige godkjennes ikke automatisk; se video_tvetydig.local.csv)")
+    print(f"Behandlingstid: {oppsummering['behandlingstid_s']} s")
     print(f"\nSkrevet til {out_dir / 'findings_with_video.json'}")
 
 

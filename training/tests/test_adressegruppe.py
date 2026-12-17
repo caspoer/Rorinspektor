@@ -4,9 +4,9 @@ Kjør:  python tests/test_adressegruppe.py     (kun stdlib)
 
 Bakgrunn — den feilen disse testene låser fast:
 Gruppenøkkelen var den rå adressestrengen. Fire rapporter er lastet ned to
-ganger og ligger som "Hansteens gate 12A" og "Hansteens gate 12A (1)". Med rå
+ganger og ligger som "<adresse>" og "<adresse> (1)". Med rå
 streng ble det to grupper, og samme fysiske inspeksjon havnet på hver sin side
-av splitten — 3 av 4 par, deriblant Nordbergveien 115 med 5 funn i test og
+av splitten — 3 av 4 par, deriblant én adresse med 5 funn i test og
 (1)-varianten i train. Bildene er byte-identiske (sha256-verifisert), så det var
 ikke «liknende» data på begge sider, det var de samme filene.
 
@@ -21,20 +21,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from prepare_dataset_v3 import (  # noqa: E402
-    STANDARD_TEST_ADRESSER, adressegruppe, bygg_normal, fil_hash, normaliser, tildel_split,
+    adressegruppe, bygg_normal, fil_hash, normaliser, tildel_split,
 )
 
-# De fire parene som faktisk finnes i dataene, målt 17.08.2026.
-EKTE_DUPLIKATPAR = [
-    ("Hansteens gate 12A", "Hansteens gate 12A (1)"),
-    ("Kringsjåveien 9", "Kringsjåveien 9 (1)"),
-    ("Løvsetdalen 2", "Løvsetdalen 2 (1)"),
-    ("Nordbergveien 115", "Nordbergveien 115 (1)"),
+# Oppdiktede adresser med samme form som de fire parene som fantes i dataene
+# 17.08.2026: bokstavsuffiks, å, ø og tresifret husnummer.
+DUPLIKATPAR = [
+    ("Testmanns gate 12A", "Testmanns gate 12A (1)"),
+    ("Testsjåveien 9", "Testsjåveien 9 (1)"),
+    ("Prøvedalen 2", "Prøvedalen 2 (1)"),
+    ("Eksempelveien 115", "Eksempelveien 115 (1)"),
 ]
+
+# Oppdiktede testadresser. Ingen av dem er med i parene over.
+TESTADRESSER = ["Testvegen 6", "Fiktivveien 7", "Demoveien 43"]
 
 
 def test_duplikatvarianter_far_samme_gruppe():
-    for a, b in EKTE_DUPLIKATPAR:
+    for a, b in DUPLIKATPAR:
         assert adressegruppe(a) == adressegruppe(b), f"{a!r} og {b!r} ble ulike grupper"
 
 
@@ -43,11 +47,11 @@ def test_ulike_adresser_slas_ikke_sammen():
     # en for aggressiv normalisering ville slått sammen ekte naboadresser og
     # stjålet treningsdata fra testsettet uten at noe så galt ut.
     ulike = [
-        ("Hansteens gate 12A", "Hansteens gate 12"),
-        ("Hansteens gate 12A", "Hansteens gate 12B"),
-        ("Nordbergveien 115", "Nordbergveien 11"),
-        ("Skolevegen 6", "Skolevegen 60"),
-        ("Valhallveien 7", "Valhallveien 17"),
+        ("Testmanns gate 12A", "Testmanns gate 12"),
+        ("Testmanns gate 12A", "Testmanns gate 12B"),
+        ("Eksempelveien 115", "Eksempelveien 11"),
+        ("Testvegen 6", "Testvegen 60"),
+        ("Fiktivveien 7", "Fiktivveien 17"),
     ]
     for a, b in ulike:
         assert adressegruppe(a) != adressegruppe(b), f"{a!r} og {b!r} kolliderte"
@@ -56,16 +60,16 @@ def test_ulike_adresser_slas_ikke_sammen():
 def test_norsk_skrivemate_normaliseres_likt():
     # Samme adresse skrevet med og uten æ/ø/å skal være samme gruppe — det er
     # samme rør uansett hvordan filsystemet har lagret tegnet.
-    assert adressegruppe("Kringsjåveien 9") == adressegruppe("Kringsjaveien 9")
-    assert adressegruppe("Løvsetdalen 2") == adressegruppe("Lvsetdalen 2")
-    assert normaliser("Hansteens gate 12A (3)") == normaliser("hansteens  gate 12a")
+    assert adressegruppe("Testsjåveien 9") == adressegruppe("Testsjaveien 9")
+    assert adressegruppe("Prøvedalen 2") == adressegruppe("Prvedalen 2")
+    assert normaliser("Testmanns gate 12A (3)") == normaliser("testmanns  gate 12a")
 
 
 def test_split_holder_duplikatpar_samlet():
     """Selve poenget: etter fiksen skal begge variantene av en adresse ende på
     samme side av splitten."""
     rader = []
-    for i, (a, b) in enumerate(EKTE_DUPLIKATPAR):
+    for i, (a, b) in enumerate(DUPLIKATPAR):
         for adresse in (a, b):
             rader.append({"_gruppe": adressegruppe(adresse),
                           "images": [f"images/x{i}_{adresse}.jpg"], "_adr": adresse})
@@ -73,14 +77,14 @@ def test_split_holder_duplikatpar_samlet():
     for i in range(30):
         rader.append({"_gruppe": f"zapitjobb:JOB{i}", "images": [f"images/z{i}.jpg"], "_adr": None})
 
-    splits, _ = tildel_split(rader, STANDARD_TEST_ADRESSER)
+    splits, _ = tildel_split(rader, TESTADRESSER)
     side_for = {}
     for navn, rs in splits.items():
         for r in rs:
             if r["_adr"]:
                 side_for.setdefault(r["_adr"], set()).add(navn)
 
-    for a, b in EKTE_DUPLIKATPAR:
+    for a, b in DUPLIKATPAR:
         assert side_for[a] == side_for[b], \
             f"{a} havnet i {side_for[a]}, {b} i {side_for[b]} — lekkasje"
 
@@ -88,12 +92,12 @@ def test_split_holder_duplikatpar_samlet():
 def test_testadresse_matcher_uansett_variant():
     """En utpekt testadresse skal fange BEGGE variantene, ellers lekker
     duplikatet inn i trening."""
-    rader = [{"_gruppe": adressegruppe("Valhallveien 7"), "images": ["a.jpg"]},
-             {"_gruppe": adressegruppe("Valhallveien 7 (1)"), "images": ["b.jpg"]}]
+    rader = [{"_gruppe": adressegruppe("Fiktivveien 7"), "images": ["a.jpg"]},
+             {"_gruppe": adressegruppe("Fiktivveien 7 (1)"), "images": ["b.jpg"]}]
     rader += [{"_gruppe": f"zapitjobb:J{i}", "images": [f"z{i}.jpg"]} for i in range(20)]
-    splits, tildeling = tildel_split(rader, ["Valhallveien 7"])
-    assert tildeling[adressegruppe("Valhallveien 7")] == "test"
-    assert tildeling[adressegruppe("Valhallveien 7 (1)")] == "test"
+    splits, tildeling = tildel_split(rader, ["Fiktivveien 7"])
+    assert tildeling[adressegruppe("Fiktivveien 7")] == "test"
+    assert tildeling[adressegruppe("Fiktivveien 7 (1)")] == "test"
     assert len(splits["test"]) >= 2
 
 

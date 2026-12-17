@@ -1,0 +1,257 @@
+"""Tester for training/video_identity.py (ML-009.2). Alle data er syntetiske.
+
+Kjør fra repo-roten:  python -m pytest training/tests/test_video_identity.py -q
+
+Navn, adresser og inspeksjonskoder her er oppdiktet. Strukturen i
+inventartesten følger de verifiserte tallene fra 17.12.2026: 1 544 filer,
+768 unike videoer, 776 kopier, der 8 videoer har to OneDrive-kopier.
+"""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "training"))
+
+from video_identity import (  # noqa: E402
+    INVENTAR_KOLONNER, MAPPING_KOLONNER, VideoIdentitetFeil, finn_splittlekkasje, les_koblingstabell,
+    main, normaliser_navn, splittgrupper, verifiser,
+)
+
+
+def ps_csv(path: Path, header, rows, sep=","):
+    """Skriv CSV slik PowerShell Export-Csv -Encoding UTF8 gjør: BOM, anførselstegn, CRLF."""
+    lines = [sep.join(f'"{h}"' for h in header)]
+    lines += [sep.join(f'"{r[h]}"' for h in header) for r in rows]
+    path.write_bytes(("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8"))
+    return path
+
+
+def vid(i: int) -> str:
+    return f"V-{i:016X}"
+
+
+def sha(i: int) -> str:
+    return hashlib.sha256(f"syntetisk-video-{i}".encode()).hexdigest().upper()  # PowerShell skriver store
+
+
+def rad(i, navn, original_sti=None, pseudo=None, antall_bytes=None):
+    return {
+        "VideoID": vid(i), "SHA256": sha(i), "OriginalName": navn,
+        "OriginalPath": original_sti or f"C:\\Users\\test\\OneDrive\\Zapit_Videoer\\{navn}",
+        "PseudonymizedPath": pseudo or f"D:\\zapit_videoer\\{vid(i)}.mp4",
+        "Bytes": antall_bytes if antall_bytes is not None else 1000 + i,
+    }
+
+
+def ekte_struktur(tmp_path: Path):
+    """768 unike videoer; 760 med én og 8 med to OneDrive-kopier, pluss én
+    pseudonymisert kopi hver. Gir 1 544 filer og 776 koblinger."""
+    inventar, unikt, mapping = [], [], []
+    for i in range(1, 769):
+        pseudo = f"D:\\zapit_videoer\\{vid(i)}.mp4"
+        d_rad = {"Name": f"{vid(i)}.mp4", "Path": pseudo, "Bytes": 1000 + i, "SHA256": sha(i)}
+        inventar.append(d_rad)
+        unikt.append(d_rad)
+        navn = f"#AM{i:04d}_Testveien {i}, Prøveby_Strekk.mp4"
+        kopier = [f"C:\\Users\\test\\OneDrive\\Zapit_Videoer\\{navn}"]
+        if i <= 8:  # samme navn også i en undermappe, som i det ekte materialet
+            kopier.append(f"C:\\Users\\test\\OneDrive\\Zapit_Videoer\\AM{i:04d}_mappe\\{navn}")
+        for sti in kopier:
+            inventar.append({"Name": navn, "Path": sti, "Bytes": 1000 + i, "SHA256": sha(i)})
+            mapping.append(rad(i, navn, sti, pseudo))
+    return (ps_csv(tmp_path / "video_inventory_sha256.csv", INVENTAR_KOLONNER, inventar),
+            ps_csv(tmp_path / "video_inventory_unique.csv", INVENTAR_KOLONNER, unikt),
+            ps_csv(tmp_path / "video_mapping.local.csv", MAPPING_KOLONNER, mapping))
+
+
+def test_normaliser_navn_er_uendret_fra_match_videos():
+    from match_videos import normalize
+    assert normalize is normaliser_navn
+    # Ø har ingen NFKD-dekomponering og faller bort, som før flyttingen.
+    assert normaliser_navn("Kåre Øvreveien 12A (3)") == "karevreveien12a"
+
+
+def test_ekte_struktur_gir_768_unike_og_776_kopier(tmp_path):
+    inventar, unikt, mapping = ekte_struktur(tmp_path)
+    r = verifiser(mapping, inventar, unikt, forvent_unike=768)
+    assert r["ok"], r["feil"]
+    assert r["inventar"] == {"filer": 1544, "lesefeil": 0, "unike_videoer": 768,
+                             "duplikatgrupper": 768, "overflodige_kopier": 776}
+    k = r["koblingstabell"]
+    assert (k["rader"], k["unike_videoid"], k["unike_sha256"]) == (776, 768, 768)
+    assert k["videoer_med_flere_originalnavn"] == 0, "samme navn i to mapper er ett originalnavn"
+    assert k["originalnavn_med_ulikt_innhold"] == [] and k["innhold_i_flere_inspeksjoner"] == []
+    assert r["kryss_inventar_koblingstabell"] == {"sha256_i_inventar_uten_videoid": 0, "videoid_uten_inventar": []}
+    # Rapporten kan deles: ingen originalnavn, adresser eller OneDrive-stier.
+    tekst = json.dumps(r, ensure_ascii=False)
+    assert "Testveien" not in tekst and "OneDrive" not in tekst and "#AM" not in tekst
+
+
+def test_feil_antall_unike_feiler(tmp_path):
+    inventar, unikt, mapping = ekte_struktur(tmp_path)
+    r = verifiser(mapping, inventar, unikt, forvent_unike=769)
+    assert not r["ok"] and any("forventet 769" in f for f in r["feil"])
+
+
+def test_lesefeil_og_manglende_videoid_oppdages(tmp_path):
+    rader = [{"Name": "a.mp4", "Path": "D:\\a.mp4", "Bytes": 1, "SHA256": sha(1)},
+             {"Name": "b.mp4", "Path": "D:\\b.mp4", "Bytes": 2, "SHA256": ""},          # lesefeil
+             {"Name": "c.mp4", "Path": "D:\\c.mp4", "Bytes": 3, "SHA256": sha(3)}]      # mangler i tabellen
+    inventar = ps_csv(tmp_path / "inv.csv", INVENTAR_KOLONNER, rader)
+    mapping = ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, [rad(1, "#AM0001_X.mp4", antall_bytes=1)])
+    r = verifiser(mapping, inventar)
+    assert not r["ok"]
+    assert r["inventar"]["lesefeil"] == 1
+    assert r["kryss_inventar_koblingstabell"]["sha256_i_inventar_uten_videoid"] == 1
+
+
+def test_koblingstabell_slaar_sammen_kopier_og_finner_adresse(tmp_path):
+    rader = [
+        rad(1, "#AM0001_Testveien 1, Prøveby_Strekk A.mp4"),
+        rad(1, "#AM0001_Testveien 1, Prøveby_Strekk A.mp4",
+            "C:\\Users\\test\\OneDrive\\Zapit_Videoer\\undermappe\\#AM0001_Testveien 1, Prøveby_Strekk A.mp4"),
+        rad(2, "#AM0002_Testveien 1, Prøveby_Strekk B.mp4"),
+        rad(3, "#AM0003_Testveien 12_Strekk.mp4"),
+    ]
+    tabell = les_koblingstabell(ps_csv(tmp_path / "video_mapping.local.csv", MAPPING_KOLONNER, rader))
+    assert tabell.rader == 4 and len(tabell.videoer) == 3
+    treff = tabell.finn_for_adresse("Testveien 1, Prøveby")
+    assert [v.video_id for v in treff] == [vid(1), vid(2)], "samme innhold skal telle én gang"
+    v1 = treff[0]
+    assert v1.sha256 == sha(1).lower() and v1.inspeksjoner == ("AM0001",) and v1.filnavn == f"{vid(1)}.mp4"
+    # "Testveien 1" er delstreng av "Testveien 12": eksakt navn har forrang, ellers delstreng.
+    assert {v.video_id for v in tabell.finn_for_adresse("Testveien 1")} == {vid(1), vid(2), vid(3)}
+    assert tabell.finn_for_adresse("Vei") == [], "korte adresser matches bare eksakt"
+    assert tabell.finn_for_adresse("") == []
+
+
+def test_semikolon_fra_excel_leses(tmp_path):
+    tabell = les_koblingstabell(ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER,
+                                       [rad(1, "#AM0001_Testveien 1.mp4")], sep=";"))
+    assert len(tabell.videoer) == 1
+
+
+def test_samme_originalnavn_med_ulikt_innhold_registreres(tmp_path):
+    navn = "#AM0001_Testveien 1_Strekk.mp4"
+    rader = [rad(1, navn), rad(2, navn, "C:\\Users\\test\\OneDrive\\annen\\" + navn)]
+    tabell = les_koblingstabell(ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, rader))
+    assert tabell.tvetydige_originalnavn == {navn: (vid(1), vid(2))}
+
+
+def test_samme_innhold_i_flere_inspeksjoner_registreres(tmp_path):
+    rader = [rad(1, "#AM0001_Testveien 1.mp4"), rad(1, "#AM0002_Eksempelgata 2.mp4")]
+    tabell = les_koblingstabell(ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, rader))
+    assert tabell.videoer[sha(1).lower()].inspeksjoner == ("AM0001", "AM0002")
+    r = verifiser(tmp_path / "m.local.csv")
+    assert r["koblingstabell"]["innhold_i_flere_inspeksjoner"] == [vid(1)]
+
+
+@pytest.mark.parametrize("endring, melding", [
+    (lambda rs: rs.append(rad(1, "#AM0009_X.mp4") | {"SHA256": sha(9)}), "ulike SHA-256"),
+    (lambda rs: rs.append(rad(2, "#AM0009_X.mp4") | {"SHA256": sha(1)}), "flere VideoID"),
+    (lambda rs: rs[0].update(VideoID="Testveien 1"), "formatet V-"),
+    (lambda rs: rs[0].update(SHA256="abc"), "64 heks"),
+    (lambda rs: rs[0].update(Bytes="mange"), "heltall"),
+    (lambda rs: rs.append(rad(1, "#AM0001_Testveien 1.mp4", antall_bytes=5)), "filstørrelser"),
+])
+def test_ugyldig_koblingstabell_avvises(tmp_path, endring, melding):
+    rader = [rad(1, "#AM0001_Testveien 1.mp4")]
+    endring(rader)
+    with pytest.raises(VideoIdentitetFeil, match=melding):
+        les_koblingstabell(ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, rader))
+
+
+def test_originalsti_i_feil_kolonne_avvises_uten_aa_lekke_adressen(tmp_path):
+    navn = "#AM0001_Testveien 1, Prøveby.mp4"
+    rader = [rad(1, navn, pseudo=f"C:\\Users\\test\\OneDrive\\{navn}")]
+    with pytest.raises(VideoIdentitetFeil) as exc:
+        les_koblingstabell(ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, rader))
+    assert "PseudonymizedPath" in str(exc.value) and "Testveien" not in str(exc.value)
+
+
+def test_koblingstabell_maa_hete_local(tmp_path):
+    with pytest.raises(VideoIdentitetFeil, match=r"\.local\.csv"):
+        les_koblingstabell(ps_csv(tmp_path / "video_mapping.csv", MAPPING_KOLONNER, [rad(1, "#AM0001_X.mp4")]))
+
+
+def test_manglende_kolonne_avvises(tmp_path):
+    with pytest.raises(VideoIdentitetFeil, match="mangler kolonnene"):
+        les_koblingstabell(ps_csv(tmp_path / "m.local.csv", ["VideoID", "SHA256"], [{"VideoID": vid(1),
+                                                                                      "SHA256": sha(1)}]))
+
+
+def test_disk_og_rehash(tmp_path):
+    d = tmp_path / "zapit_videoer"
+    d.mkdir()
+    rader = []
+    for i in (1, 2, 3):
+        innhold = f"videobytes-{i}".encode() * 100
+        fil = d / f"{vid(i)}.mp4"
+        fil.write_bytes(innhold)
+        rader.append(rad(i, f"#AM000{i}_Testveien {i}.mp4", pseudo=str(fil), antall_bytes=len(innhold))
+                     | {"SHA256": hashlib.sha256(innhold).hexdigest().upper()})
+    mapping = ps_csv(tmp_path / "m.local.csv", MAPPING_KOLONNER, rader)
+    r = verifiser(mapping, sjekk_disk=True, rehash_antall=3)
+    assert r["ok"], r["feil"]
+    assert r["disk"]["pseudonymisert_fil_mangler"] == [] and r["rehash"]["kontrollert"] == 3
+
+    (d / f"{vid(2)}.mp4").write_bytes(b"endret innhold")
+    (d / f"{vid(3)}.mp4").unlink()
+    r = verifiser(mapping, sjekk_disk=True, rehash_antall=3)
+    assert not r["ok"]
+    assert r["disk"]["pseudonymisert_fil_mangler"] == [vid(3)]
+    assert r["rehash"]["avvik"] == [vid(2)] and r["rehash"]["ikke_lest"] == [vid(3)]
+
+
+def test_splittgrupper_slaar_sammen_grupper_som_deler_video():
+    par = [("RPT-0003", "a"), ("RPT-0001", "b"), ("RPT-0002", "a"), ("RPT-0002", "c"),
+           ("RPT-0004", "c"), ("RPT-0005", None), ("RPT-0006", "d")]
+    g = splittgrupper(par)
+    # 3-2 deler a, 2-4 deler c: samme komponent, minste navn er roten.
+    assert g["RPT-0002"] == g["RPT-0003"] == g["RPT-0004"] == "RPT-0002"
+    assert g["RPT-0001"] == "RPT-0001" and g["RPT-0005"] == "RPT-0005" and g["RPT-0006"] == "RPT-0006"
+    # Rekkefølgen på radene endrer ikke resultatet.
+    assert splittgrupper(reversed(par)) == g
+    # SHA-256 sammenliknes uten hensyn til store/små bokstaver.
+    assert splittgrupper([("A", sha(1)), ("B", sha(1).lower())])["B"] == "A"
+    with pytest.raises(VideoIdentitetFeil):
+        splittgrupper([("", "a")])
+
+
+def test_splittlekkasje_oppdages():
+    rader = [{"split": "train", "video_sha256": sha(1)}, {"split": "val", "video_sha256": sha(1).lower()},
+             {"split": "train", "video_sha256": sha(2)}, {"split": "val", "video_sha256": ""}]
+    r = finn_splittlekkasje(rader)
+    assert not r["ok"] and r["lekkasjer"] == [{"video": sha(1).lower(), "splitter": ["train", "val"]}]
+    assert r["rader_uten_videoidentitet"] == 1
+    assert finn_splittlekkasje(rader[2:])["ok"]
+
+
+def test_cli_kontroller_splitt(tmp_path, capsys):
+    felter = ["split", "video_id"]
+    ok = ps_csv(tmp_path / "ok.csv", felter, [{"split": "train", "video_id": vid(1)},
+                                              {"split": "val", "video_id": vid(2)}])
+    lekk = ps_csv(tmp_path / "lekk.csv", felter, [{"split": "val", "video_id": vid(1)}])
+    hull = ps_csv(tmp_path / "hull.csv", felter, [{"split": "val", "video_id": ""}])
+    args = ["kontroller-splitt", "--video-kolonne", "video_id"]
+    assert main(args + ["--csv", str(ok)]) == 0
+    assert main(args + ["--csv", str(ok), "--csv", str(lekk)]) == 1, "samme video i train og val på tvers av filer"
+    assert main(args + ["--csv", str(hull)]) == 0
+    assert main(args + ["--csv", str(hull), "--krev-videoidentitet"]) == 1
+    assert main(["kontroller-splitt", "--csv", str(ok)]) == 2, "standardkolonnen video_sha256 mangler"
+    capsys.readouterr()
+
+
+def test_cli_verifiser(tmp_path, capsys):
+    inventar, unikt, mapping = ekte_struktur(tmp_path)
+    assert main(["verifiser", "--koblingstabell", str(mapping), "--inventar", str(inventar),
+                 "--unikt-inventar", str(unikt), "--forvent-unike", "768"]) == 0
+    ut = json.loads(capsys.readouterr().out)
+    assert ut["inventar"]["unike_videoer"] == 768 and ut["ok"]
+    assert main(["verifiser", "--koblingstabell", str(mapping), "--forvent-unike", "767"]) == 1
+    assert main(["verifiser", "--koblingstabell", str(tmp_path / "finnes_ikke.local.csv")]) == 2
+    capsys.readouterr()

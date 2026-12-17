@@ -139,7 +139,7 @@ lenger ned for hva som var galt.
 
 ```
 %PY% match_videos.py ^
-    --videos-dir "C:\Users\caspe\Downloads\Zapit_Videoer" ^
+    --videos-dir "%USERPROFILE%\Downloads\Zapit_Videoer" ^
     --parsed-dir C:\rorinspektor-training\reports_parsed ^
     --out C:\rorinspektor-training\reports_parsed ^
     --window 45 --stride 5 --min-score 0.5

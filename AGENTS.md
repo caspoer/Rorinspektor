@@ -47,6 +47,25 @@ Codex arbeider med Node.js-app, database, rapportflyt, PDF, operatørgodkjenning
 - `server/main.py`
 - `server/dataset_preparation.py`
 
+## Tidsavgrenset unntak: ML-009.2 (godkjent av Casper 17.12.2026)
+
+Codex kan redigere disse låste filene, bare for ML-009.2 og bare til ML-009.2 er merget til main:
+
+- `scripts/import_review_queue_manifest.mjs` og `scripts/import_review_queue_manifest.test.mjs`: valgfrie felt `videoId`, `videoSha256`, `videoLinkStatus` og `reportGroup` per post.
+- `app_server/schema.sql` og `app_server/db.mjs`: nye kolonner som kan være tomme for feltene over, og en markering av de 15 gamle TK-kandidatene fra ML-009 som ugyldige. De markeres; de slettes ikke.
+- `src/pages/ReviewQueue.jsx`: vis tvetydig videokobling med årsak. En tvetydig rad kan ikke godkjennes uten at vurdereren bekrefter at bildet hører til rapportens rørstrekk.
+- `server/dataset_preparation.py`: slå sammen grupper som deler video (`videoSha256`) før splitten, og stopp byggingen hvis samme video står i mer enn én split.
+- `app_server/server.mjs` og `app_server/server.test.mjs`: bare hvis API-et må sende feltene over videre. Begrunn det i leveransen.
+
+Vilkår:
+
+- Arbeidet gjøres på en egen gren basert på `claude/kind-allen-mhgaw9`.
+- Ingen merging uten Caspers gjennomgang. Ingen modelltrening.
+- Alle eksisterende tester og nye regresjonstester skal bestå.
+- Databaseendringer skal bare legge til. Ingen eksisterende data slettes eller skrives over.
+- Alle andre filer i listen over er fortsatt låst.
+- Forslaget står i `.codex_review/FORSLAG_CODEX_VIDEOIDENTITET_20261217.md`.
+
 Hvis en nødvendig endring berører en låst fil, dokumenter forslaget i en ny fil under `.codex_review/` i stedet for å endre den låste filen.
 
 ## Leveranseformat fra Codex

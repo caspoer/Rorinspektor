@@ -6,7 +6,7 @@ i `rorrapport_video_sft.json` inneholder foreløpig kun placeholder-tekst
 
 ## Opprinnelse
 
-- Kilde: `C:\Users\caspe\Downloads\Zapit_Videoer\` — 1375 rå rørinspeksjonsvideoer,
+- Kilde: `%USERPROFILE%\Downloads\Zapit_Videoer\` — 1375 rå rørinspeksjonsvideoer,
   organisert (2026-08-15) i 680 adresse-mapper og deduplisert (3 eksakte duplikater
   fjernet). Se `_manifest.json` / `_manifest.csv` i den mappen for full detalj per
   adresse (meglerkode, filnavn, evt. slettede duplikater).
@@ -16,7 +16,7 @@ i `rorrapport_video_sft.json` inneholder foreløpig kun placeholder-tekst
 ## Videoene er IKKE kopiert
 
 `rorrapport_video_sft.json` sin `"videos"`-liste peker med **absolutt sti** rett inn
-i `C:/Users/caspe/Downloads/Zapit_Videoer/<mappe>/<fil>.mp4`. Dette er bevisst —
+i `C:/Users/<bruker>/Downloads/Zapit_Videoer/<mappe>/<fil>.mp4`. Dette er bevisst —
 datamengden er 145 GB og D:-disken har ikke plass. Ikke flytt eller slett filer i
 `Zapit_Videoer` uten å oppdatere/regenerere denne JSON-en (skriptet som bygde den
 ligger i sesjonens scratchpad; be om at det kjøres på nytt ved behov).
@@ -32,7 +32,7 @@ ShareGPT video-format, likt `data/mllm_video_demo.json` i
     {"role": "user", "content": "<video>Skriv en rørinspeksjonsrapport for denne videoen iht. RIN T25:2012."},
     {"role": "assistant", "content": "TODO: fyll inn rapporttekst — se README.md i denne mappen"}
   ],
-  "videos": ["C:/Users/caspe/Downloads/Zapit_Videoer/<meglerkode>_<adresse>_<hash>/<fil>.mp4"]
+  "videos": ["C:/Users/<bruker>/Downloads/Zapit_Videoer/<meglerkode>_<adresse>_<hash>/<fil>.mp4"]
 }
 ```
 

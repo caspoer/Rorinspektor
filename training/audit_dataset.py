@@ -86,8 +86,8 @@ def normaliser_adresse(s: str) -> str:
     grupperer revisjonen annerledes enn splitten faktisk ble gjort og gir
     enten falsk trygghet eller falsk alarm.
 
-    Fjerner " (N)"-suffikset fra duplikatnedlastinger ("Hansteens gate 12A"
-    og "Hansteens gate 12A (1)" er samme inspeksjon), folder til ASCII og
+    Fjerner " (N)"-suffikset fra duplikatnedlastinger ("<adresse>" og
+    "<adresse> (1)" er samme inspeksjon), folder til ASCII og
     senker til små bokstaver."""
     t = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     t = re.sub(r"\s*\(\d+\)\s*$", "", t)
@@ -121,7 +121,7 @@ def gruppe_av(filnavn: str, report_adresse: dict[str, str],
     "report_0000_afc8f3ae.jpg" har en hale `_RE_REPORT` ikke ventet. 3 935 av
     5 309 bilder (74 %) falt til "ugruppert:" — én gruppe hver — og da kan en
     lekkasjesjekk per definisjon aldri finne lekkasje. Den fant følgelig ikke
-    at Nordbergveien 115 lå i både train og test.
+    at én adresse lå i både train og test.
 
     report_adresse: {indeks -> adresse} fra findings_with_video.json, brukt av
     reserven når gruppekartet mangler.

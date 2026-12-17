@@ -41,6 +41,16 @@ Datareglene som håndheves her:
     - Adresser skrives aldri i kø-CSV, filnavn eller kontaktark. De erstattes
       med stabile pseudonymer (RPT-0001 ...). Koblingen ligger bare i
       pseudonymfilen, som skal ha endelsen .local og ikke deles.
+    - Videoidentitet (ML-009.2): hver rad har video_id og video_sha256 fra
+      match_videos.py --video-mapping, og video_link_status (entydig /
+      tvetydig / ukjent) med årsaker. Tvetydige koblinger merkes og
+      godkjennes aldri automatisk. --krev-videoidentitet nekter å bygge køen
+      hvis et funn mangler video_id.
+    - Splitt uten videolekkasje: report_group er rapportens eget pseudonym.
+      inspection_group er report_group, men rapporter som deler minst én video
+      (samme SHA-256) slås sammen til én gruppe (det minste RPT-nummeret).
+      Manifestet og appen splitter etter inspection_group, så samme video kan
+      da ikke havne i både trening og validering.
 
 Skriptet endrer aldri kilder. Det nekter å skrive til en ikke-tom målmappe.
 
@@ -72,6 +82,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_review_video_frames import phash, sha256  # noqa: E402
 from frame_align import imread_unicode, imwrite_unicode  # noqa: E402
 from match_videos import normalize  # noqa: E402
+from video_identity import splittgrupper, videonokkel  # noqa: E402
 
 CLASS_CODE_RES = {
     "TK": re.compile(r"^TK\d?(?:-|$)"),
@@ -138,10 +149,11 @@ CLASS_RULES = {
 }
 
 QUEUE_FIELDS = [
-    "review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
+    "review_id", "inspection_group", "report_group", "observation_bundle", "source_image", "source_path",
     "report_class", "report_segment", "report_code", "report_position_m", "report_text", "report_clock",
+    "report_finding_index", "video_id", "video_sha256", "video_link_status", "video_link_notes",
     "video_time_s", "video_est_time_s", "match_score", "video_candidate_rank",
-    "ocr_video_position_m", "ocr_report_photo_position_m", "reference_photo",
+    "ocr_video_position_m", "ocr_report_photo_position_m", "ocr_date_check", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
     "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
     "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
@@ -150,6 +162,7 @@ QUEUE_FIELDS = [
 SKIPPED_FIELDS = [
     "report_class", "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
     "ocr_video_positions_m", "ocr_report_photo_position_m",
+    "report_group", "report_finding_index", "video_link_status", "video_link_notes",
 ]
 
 
@@ -158,6 +171,7 @@ MANUAL_FIELDS = [
     "report_text", "candidate_images", "candidate_scores", "ocr_video_positions_m",
     "ocr_report_photo_position_m", "reference_photo", "reason",
     "manual_position_m", "chosen_candidate", "reviewer_note",
+    "report_group", "report_finding_index", "candidate_video_ids", "video_link_status", "video_link_notes",
 ]
 
 
@@ -279,6 +293,8 @@ def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: 
             text = f"{row['review_id']}  {row['report_code']}  {row['report_position_m']} m  score {row['match_score']}"
             if row["near_duplicate_of"]:
                 text += "  NÆR-DUPLIKAT?"
+            if row.get("video_link_status") == "tvetydig":
+                text += "  VIDEO?"
             cv2.putText(label, text.encode("ascii", "replace").decode(), (6, 20),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
             tiles.append(np.vstack([label, np.hstack(pair)]))
@@ -296,6 +312,23 @@ def _fmt_m(value: float | None) -> str:
     return "" if value is None else f"{value:.2f}"
 
 
+DATE_CHECK_STATUSES = ("sammenlignet", "mangler_rapportfoto", "mangler_videoframe", "av")
+
+
+def _date_check_status(enabled: bool, photo_date: str | None, video_date: str | None) -> str:
+    """Om datoen faktisk ble sammenlignet for en rad i køen, og ellers hvorfor ikke.
+
+    mangler_rapportfoto dekker både manglende rapportfoto og uleselig dato i det.
+    """
+    if not enabled:
+        return "av"
+    if not photo_date:
+        return "mangler_rapportfoto"
+    if not video_date:
+        return "mangler_videoframe"
+    return "sammenlignet"
+
+
 def _video_candidates(finding: dict) -> list[dict]:
     """Kandidatframes fra match_videos.py, beste score først.
 
@@ -304,8 +337,20 @@ def _video_candidates(finding: dict) -> list[dict]:
     candidates = finding.get("video_frame_kandidater") or []
     if not candidates and finding.get("video_frame"):
         candidates = [{"video_frame": finding["video_frame"], "score": finding.get("match_score"),
-                       "time_s": finding.get("video_frame_time_s")}]
+                       "time_s": finding.get("video_frame_time_s"), "video_id": finding.get("video_id"),
+                       "video_sha256": finding.get("video_sha256")}]
     return sorted(candidates, key=lambda c: -(c.get("score") if c.get("score") is not None else -2.0))
+
+
+def _video_key(candidate: dict) -> str | None:
+    """SHA-256 når den finnes, ellers VideoID (1:1). None uten videoidentitet."""
+    value = candidate.get("video_sha256") or candidate.get("video_id")
+    return videonokkel(str(value)) if value else None
+
+
+def _link_status(finding: dict) -> tuple[str, str]:
+    status = str(finding.get("video_kobling_status") or "ukjent")
+    return status, ";".join(str(m) for m in finding.get("video_kobling_merknader") or [])
 
 
 def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list[Path],
@@ -313,7 +358,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
           classes: tuple[str, ...] = DEFAULT_CLASSES, *,
           ocr_reader: Callable[[Path], float | None] | None = None,
           ocr_tolerance_m: float = OCR_TOLERANSE_M,
-          date_reader: Callable[[Path], str | None] | None = None) -> dict:
+          date_reader: Callable[[Path], str | None] | None = None,
+          require_video_identity: bool = False) -> dict:
     """Bygg køen. `ocr_reader(sti) -> meterstand | None` er påkrevd: den leser
     DVR-overlegget, og uten den finnes ingen kontroll av at bildet viser
     riktig sted i røret.
@@ -321,7 +367,10 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     `date_reader(sti) -> datotekst | None` er valgfri. Når både rapportfotoet
     og en videoframe har lesbar dato og datoene er ulike, er videoen fra en
     annen inspeksjon, og kandidaten avvises uansett meterstand. Uleselig dato
-    avgjør ingenting; da gjelder bare meterstanden."""
+    avgjør ingenting; da gjelder bare meterstanden.
+
+    `require_video_identity=True` nekter å bygge køen når et kandidatfunn
+    med videoframe mangler video_id (match_videos.py uten --video-mapping)."""
     if ocr_reader is None:
         raise CandidateBuildError("OCR-kontroll av meterstanden er påkrevd; ocr_reader mangler")
     if not 0 < ocr_tolerance_m <= 2.0:
@@ -372,6 +421,14 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     findings = json.loads(findings_path.read_text(encoding="utf-8"))
     if not isinstance(findings, list):
         raise CandidateBuildError("findings_with_video.json skal være en liste")
+    if require_video_identity:
+        missing = sum(1 for f in findings
+                      if report_class(str(f.get("kode", ""))) in classes and f.get("video_frame")
+                      and any(not c.get("video_id") for c in _video_candidates(f)))
+        if missing:
+            raise CandidateBuildError(
+                f"{missing} TK/RE-funn med videoframe mangler video_id. Kjør training/match_videos.py med "
+                "--video-mapping, eller bygg uten --krev-videoidentitet.")
 
     mapping = load_pseudonyms(pseudonym_map)
     known_shas, known_hashes = index_known_images(known_dirs)
@@ -395,6 +452,31 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         stats[f"{name.lower()}_funn"] = class_totals[name]
     class_ids: Counter = Counter()
     tk_findings.sort(key=lambda f: (normalize(str(f.get("address", ""))), float(f.get("posisjon_m") or 0)))
+    finding_index = {id(f): i for i, f in enumerate(findings)}
+
+    # Forhåndspass i samme rekkefølge som før, så RPT-numrene blir de samme.
+    # Rapporter som deler en video (samme SHA-256) slås sammen til én
+    # splittgruppe, slik at samme video ikke kan havne i to splitter.
+    report_group_of: dict[int, str] = {}
+    pairs: list[tuple[str, str | None]] = []
+    for finding in tk_findings:
+        rpt = assign_pseudonym(mapping, str(finding.get("address", "")))
+        report_group_of[id(finding)] = rpt
+        keys = {k for c in _video_candidates(finding) if (k := _video_key(c))}
+        if finding.get("video_sha256") or finding.get("video_id"):
+            keys.add(_video_key(finding))
+        if keys:
+            pairs.extend((rpt, k) for k in sorted(keys))
+        else:
+            pairs.append((rpt, None))
+    split_group_of = splittgrupper(pairs)
+    groups_per_video: dict[str, set[str]] = {}
+    for rpt, key in pairs:
+        if key:
+            groups_per_video.setdefault(key, set()).add(rpt)
+
+    def group_of(finding: dict) -> str:
+        return split_group_of[report_group_of[id(finding)]]
 
     skipped: list[dict[str, str]] = []
 
@@ -402,11 +484,16 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
              ocr_photo: float | None = None) -> None:
         stats[reason] += 1
         score_value = finding.get("match_score")
+        status, notes = _link_status(finding)
         skipped.append({
+            "report_group": report_group_of[id(finding)],
+            "report_finding_index": str(finding_index[id(finding)]),
+            "video_link_status": status,
+            "video_link_notes": notes,
             "ocr_video_positions_m": ";".join("uleselig" if v is None else f"{v:.2f}" for v in (ocr_video or [])),
             "ocr_report_photo_position_m": _fmt_m(ocr_photo),
             "report_class": report_class(str(finding.get("kode", ""))) or "",
-            "inspection_group": assign_pseudonym(mapping, str(finding.get("address", ""))),
+            "inspection_group": group_of(finding),
             "report_code": str(finding.get("kode", "")),
             "report_position_m": f"{float(finding.get('posisjon_m') or 0):.2f}",
             "reason": reason,
@@ -443,6 +530,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 continue
 
         chosen, chosen_rank, ocr_values, missing_on_disk = None, 0, [], 0
+        chosen_date: str | None = None
         date_rejected: list[float | None] = []
         for rank, candidate in enumerate(_video_candidates(finding), 1):
             candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
@@ -457,7 +545,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 continue
             ocr_values.append(value)
             if value is not None and abs(value - position) <= ocr_tolerance_m:
-                chosen, chosen_rank = candidate, rank
+                chosen, chosen_rank, chosen_date = candidate, rank, video_date
                 break
         if chosen is None:
             if date_rejected and not ocr_values:
@@ -468,7 +556,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 # Minst én kandidat kunne ikke leses. Den kan være riktig, så
                 # funnet går til manuell kontroll i stedet for å forsvinne.
                 stats["til_manuell_ocr_kontroll"] += 1
-                group = assign_pseudonym(mapping, str(finding.get("address", "")))
+                group = group_of(finding)
                 review_id = f"MOCR-{len(manual_rows) + 1:04d}"
                 manual_dir.mkdir(exist_ok=True)
                 images = []
@@ -483,10 +571,16 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 if photo_rel and (parsed_dir / photo_rel).is_file():
                     reference = f"{group}__{review_id}_rapportfoto{Path(photo_rel).suffix.lower() or '.jpg'}"
                     shutil.copy2(parsed_dir / photo_rel, manual_dir / reference)
+                status, notes = _link_status(finding)
                 manual_rows.append({
+                    "report_group": report_group_of[id(finding)],
+                    "report_finding_index": str(finding_index[id(finding)]),
+                    "candidate_video_ids": ";".join(str(c.get("video_id") or "") for c in readable),
+                    "video_link_status": status,
+                    "video_link_notes": notes,
                     "review_id": review_id,
                     "inspection_group": group,
-                    "report_segment": segment_label(group, finding),
+                    "report_segment": segment_label(report_group_of[id(finding)], finding),
                     "report_class": report_class(str(finding.get("kode", ""))) or "",
                     "report_code": str(finding.get("kode", "")),
                     "report_position_m": f"{position:.2f}",
@@ -528,7 +622,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             skip(finding, "hoppet_over_uleselig_bilde")
             continue
 
-        group = assign_pseudonym(mapping, str(finding.get("address", "")))
+        group = group_of(finding)
         per_group[group] += 1
         cls = report_class(str(finding.get("kode", ""))) or ""
         rule = CLASS_RULES[cls]
@@ -550,14 +644,28 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
 
         queue_shas.add(frame_sha)
         queue_hashes.append((frame_hash, f"queue/{review_id}"))
+        status, notes = _link_status(finding)
+        if status == "tvetydig":
+            stats["i_koen_med_tvetydig_videokobling"] += 1
+        date_check = _date_check_status(date_reader is not None, photo_date, chosen_date)
+        stats[f"i_koen_dato_{date_check}"] += 1
+        rpt = report_group_of[id(finding)]
+        segment = segment_label(rpt, finding)
         rows.append({
             "review_id": review_id,
             "inspection_group": group,
+            "report_group": rpt,
+            "report_finding_index": str(finding_index[id(finding)]),
+            "video_id": str(chosen.get("video_id") or finding.get("video_id") or ""),
+            "video_sha256": str(chosen.get("video_sha256") or finding.get("video_sha256") or ""),
+            "video_link_status": status,
+            "video_link_notes": notes,
             # Med strekk i nøkkelen blir to funn på samme meter i ulike strekk
             # ikke slått sammen til én observasjon.
-            "observation_bundle": (f"{group}::{segment_label(group, finding)}::{position:.2f}m"
-                                   if segment_label(group, finding) else f"{group}::{position:.2f}m"),
-            "report_segment": segment_label(group, finding),
+            # Bunten følger rapporten (report_group), ikke splittgruppen: to
+            # rapporter som deler video er fortsatt ulike observasjoner.
+            "observation_bundle": (f"{rpt}::{segment}::{position:.2f}m" if segment else f"{rpt}::{position:.2f}m"),
+            "report_segment": segment,
             "source_image": image_name,
             "source_path": str(out_dir / "images" / image_name),
             "report_class": cls,
@@ -571,6 +679,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "video_candidate_rank": str(chosen_rank),
             "ocr_video_position_m": _fmt_m(ocr_values[-1]),
             "ocr_report_photo_position_m": _fmt_m(photo_ocr),
+            "ocr_date_check": date_check,
             "reference_photo": reference_rel,
             "near_duplicate_of": near_name,
             "near_duplicate_bits": near_value,
@@ -633,6 +742,24 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "de andre (f.eks. FS, RB) hører til senere taksonomier og vises bare her."
         ),
         "inspection_groups": len(per_group),
+        "video_identity": {
+            "required": require_video_identity,
+            "rows_with_video_id": sum(1 for r in rows if r["video_id"]),
+            "rows_without_video_id": sum(1 for r in rows if not r["video_id"]),
+            "unique_videos_in_queue": len({r["video_sha256"] or r["video_id"] for r in rows if r["video_id"]}),
+            "video_link_status_in_queue": dict(sorted(Counter(r["video_link_status"] for r in rows).items())),
+            "note": ("Tvetydige videokoblinger er merket i video_link_status og godkjennes ikke automatisk. "
+                     "Kontroller at bildet hører til rapportens rørstrekk før en tvetydig rad brukes."),
+        },
+        "split_safety": {
+            "report_groups": len(set(report_group_of.values())),
+            "split_groups": len(set(split_group_of.values())),
+            "report_groups_merged_due_to_shared_video": sum(
+                1 for g, root in split_group_of.items() if g != root),
+            "videos_shared_across_report_groups": sum(1 for gs in groups_per_video.values() if len(gs) > 1),
+            "note": ("inspection_group er splittgruppen: rapporter som deler en video (SHA-256) har samme "
+                     "inspection_group. report_group er rapportens eget pseudonym."),
+        },
         "max_candidates_per_group": max(per_group.values()) if per_group else 0,
         "known_images_indexed": len(known_shas),
         "min_score": min_score,
@@ -640,6 +767,11 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "required": True,
             "tolerance_m": ocr_tolerance_m,
             "date_check": date_reader is not None,
+            # Datoen sammenlignes bare når den kan leses i både rapportfotoet og
+            # videoframen. Tellingen viser hvor mange rader i køen det gjelder.
+            "date_compared_in_queue": {
+                key: sum(1 for r in rows if r["ocr_date_check"] == key) for key in DATE_CHECK_STATUSES
+            },
             "note": ("En rad kommer bare med når DVR-overlegget i videoframen viser rapportens posisjon "
                      "innenfor toleransen, og rapportfotoet ikke viser en annen meterstand. "
                      "Med datokontroll avvises også videoframer der overleggsdatoen er en annen "
@@ -667,6 +799,11 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "- Tilkoblingen synes ikke, eller bildet er uklart: EXCLUDE. Aldri NEGATIVE fra denne køen.\n"
         "- Rader med near_duplicate_of må sjekkes mot det nevnte bildet før de brukes.\n\n"
         "Kontaktarkene viser rapportfoto til venstre og videoframe til høyre.\n\n"
+        "video_id og video_sha256 identifiserer videoen uten adresse. video_link_status = tvetydig betyr at "
+        "rapporten kunne kobles til flere videoer eller at videoen hører til flere rapporter eller inspeksjoner "
+        "(årsak i video_link_notes). Slike rader godkjennes aldri automatisk: kontroller at bildet viser "
+        "rapportens rørstrekk. inspection_group er splittgruppen (rapporter som deler en video er slått "
+        "sammen); report_group er rapportens eget pseudonym.\n\n"
         "skipped_tk_findings.csv viser hvert TK/RE-funn som ikke kom med, med årsak. "
         "summary.json avstemmer at kø + utelatte = alle TK/RE-funn, per klasse, og teller alle rapportkoder.\n\n"
         "Neste steg: scripts/build_review_queue_manifest.py --csv report_tk_review_queue.csv "
@@ -726,6 +863,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Største avvik i meter mellom OCR-lest meterstand og rapportens posisjon.")
     parser.add_argument("--uten-datokontroll", action="store_true",
                         help="Slå av kontrollen av at overleggsdatoen i video og rapportfoto er lik.")
+    parser.add_argument("--krev-videoidentitet", action="store_true",
+                        help="Nekt å bygge køen hvis et TK/RE-funn med videoframe mangler video_id "
+                             "(krever match_videos.py --video-mapping). Bruk dette for ML-009.2.")
     parser.add_argument("--no-contact-sheets", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.near_duplicate_bits <= 63:
@@ -739,7 +879,8 @@ def main(argv: list[str] | None = None) -> int:
                         tuple(part.strip().upper() for part in args.classes.split(",") if part.strip()),
                         ocr_reader=meter_reader,
                         ocr_tolerance_m=args.ocr_toleranse,
-                        date_reader=None if args.uten_datokontroll else date_reader)
+                        date_reader=None if args.uten_datokontroll else date_reader,
+                        require_video_identity=args.krev_videoidentitet)
     except CandidateBuildError as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2

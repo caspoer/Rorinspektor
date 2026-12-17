@@ -10,8 +10,9 @@ import csv
 import json
 import os
 import shutil
+from pathlib import Path
 
-ROOT = "C:/Users/Casperer/OneDrive/Zapit_Videoer"
+ROOT = (Path.home() / "OneDrive" / "Zapit_Videoer").as_posix()
 DS = "data/rorrapport_video"
 SRC = f"{DS}/rorrapport_video_sft.json"
 BACKUP = f"{DS}/rorrapport_video_sft.orig.json"

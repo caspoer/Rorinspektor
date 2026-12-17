@@ -4,6 +4,7 @@ isolates report quality from Task A accuracy. Prints the address with each
 report so it can be compared against the real PDF."""
 import csv
 import json
+import sys
 import torch
 from pathlib import Path
 from transformers import AutoProcessor, AutoModelForImageTextToText, BitsAndBytesConfig
@@ -13,7 +14,11 @@ from wrc_classes import CLASS_MAP
 
 MODEL_NAME = "Qwen/Qwen2.5-VL-3B-Instruct"
 ADAPTER = r"C:\rorinspektor-training\output_taskb_clean\final_lora_adapter"
-ADDRESSES = ["Peter Jebsens veg 109", "Gøteborggata 38", "Solbergveien 241", "Bjerkelundsveien 43"]
+# Adressene er kundeopplysninger og ligger ikke i koden. Oppgi dem som
+# argumenter, skrevet slik de står i findings_with_video.json.
+ADDRESSES = sys.argv[1:]
+if not ADDRESSES:
+    sys.exit('Bruk: python test_taskb_only.py "<adresse 1>" ["<adresse 2>" ...]')
 INFO_KODER = {"LCA", "BDB", "BCA"}
 KODE_TIL_ID = {kode: id_ for id_, (kode, _navn) in CLASS_MAP.items()}
 

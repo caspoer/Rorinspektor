@@ -30,7 +30,7 @@ def test_en_if_gir_lineaert_estimat():
 
 
 def test_flere_if_gir_ikke_lineaert_estimat():
-    # Slik Dronning Eufemias gate 45 så ut i august: mange strekk, mange IF.
+    # Slik en ekte adresse så ut i august: mange strekk, mange IF.
     markers = [_m("B", "IF", 3.9), _m("B", "SI", 0.0), _m("B", "IF", 41.0), _m("B", "IF", 12.5)]
     est = tidsestimat_per_adresse(markers)
     assert est["B"]["metode"] == TIDSESTIMAT_FLERE_IF
@@ -52,9 +52,9 @@ def test_adresser_blandes_ikke():
 
 
 def test_filnavn_er_unike_for_samme_meter_i_ulike_strekk():
-    a = frame_filnavn("Sørliveien 70", 3, 6.3, 1)
-    b = frame_filnavn("Sørliveien 70", 17, 6.3, 1)
-    c = frame_filnavn("Sørliveien 70", 3, 6.3, 2)
+    a = frame_filnavn("Prøveveien 70", 3, 6.3, 1)
+    b = frame_filnavn("Prøveveien 70", 17, 6.3, 1)
+    c = frame_filnavn("Prøveveien 70", 3, 6.3, 2)
     assert len({a, b, c}) == 3
     assert " " not in a and "," not in frame_filnavn("Vei 1, Oslo", 0, 1.0, 1)
 
@@ -84,7 +84,7 @@ def test_ende_til_ende_flere_strekk(tmp_path, monkeypatch):
 
     videos = tmp_path / "videoer"
     videos.mkdir()
-    writer = cv2.VideoWriter(str(videos / "#AM0001_Sørliveien 70.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+    writer = cv2.VideoWriter(str(videos / "#AM0001_Prøveveien 70.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                              fps, (320, 240))
     assert writer.isOpened()
     for i in range(600):
@@ -92,17 +92,17 @@ def test_ende_til_ende_flere_strekk(tmp_path, monkeypatch):
     writer.release()
 
     parsed = tmp_path / "parsed"
-    (parsed / "images/Sørliveien_70").mkdir(parents=True)
+    (parsed / "images/Prøveveien_70").mkdir(parents=True)
     findings = []
     for n, sant in enumerate((120, 480)):
         thumb = cv2.resize(frame(sant), (160, 120), interpolation=cv2.INTER_AREA)
-        rel = f"images/Sørliveien_70/{n + 1:04d}.jpg"
+        rel = f"images/Prøveveien_70/{n + 1:04d}.jpg"
         assert imwrite_unicode(parsed / rel, thumb)
-        findings.append({"address": "Sørliveien 70", "page": 4 + n, "posisjon_m": 6.3, "kode": "TK-PG",
+        findings.append({"address": "Prøveveien 70", "page": 4 + n, "posisjon_m": 6.3, "kode": "TK-PG",
                          "observasjon": "Tilkopling", "gradering": None, "klokke_fra": 2, "klokke_til": 3,
                          "image": rel})
-    markers = [{"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 9.0, "text": ""},
-               {"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 14.5, "text": ""}]
+    markers = [{"address": "Prøveveien 70", "kode": "IF", "posisjon_m": 9.0, "text": ""},
+               {"address": "Prøveveien 70", "kode": "IF", "posisjon_m": 14.5, "text": ""}]
     (parsed / "findings.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
     (parsed / "markers.json").write_text(json.dumps(markers, ensure_ascii=False), encoding="utf-8")
 
@@ -158,7 +158,7 @@ def _make_case(tmp_path, markers_extra=()):
 
     videos = tmp_path / "videoer"
     videos.mkdir()
-    writer = cv2.VideoWriter(str(videos / "#AM0001_Sørliveien 70.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+    writer = cv2.VideoWriter(str(videos / "#AM0001_Prøveveien 70.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                              25, (320, 240))
     assert writer.isOpened()
     for i in range(600):
@@ -166,19 +166,19 @@ def _make_case(tmp_path, markers_extra=()):
     writer.release()
 
     parsed = tmp_path / "parsed"
-    (parsed / "images/Sørliveien_70").mkdir(parents=True)
+    (parsed / "images/Prøveveien_70").mkdir(parents=True)
     findings = []
     for n, (sant, strekk, pos) in enumerate(((120, "Kum 1 - Kum 2", 6.3), (480, "Kum 2 - Kum 3", 6.3),
                                              (300, "Kum 1 - Kum 2", 12.0))):
         thumb = cv2.resize(frame(sant), (160, 120), interpolation=cv2.INTER_AREA)
-        rel = f"images/Sørliveien_70/{n + 1:04d}.jpg"
+        rel = f"images/Prøveveien_70/{n + 1:04d}.jpg"
         assert imwrite_unicode(parsed / rel, thumb)
-        findings.append({"address": "Sørliveien 70", "page": 4 + n, "posisjon_m": pos, "kode": "TK-PG",
+        findings.append({"address": "Prøveveien 70", "page": 4 + n, "posisjon_m": pos, "kode": "TK-PG",
                          "observasjon": "Tilkopling", "gradering": None, "klokke_fra": 2, "klokke_til": 3,
                          "image": rel, "strekk_overskrift": strekk})
-    markers = [{"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 9.0, "text": "",
+    markers = [{"address": "Prøveveien 70", "kode": "IF", "posisjon_m": 9.0, "text": "",
                 "strekk_overskrift": "Kum 1 - Kum 2"},
-               {"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 14.5, "text": "",
+               {"address": "Prøveveien 70", "kode": "IF", "posisjon_m": 14.5, "text": "",
                 "strekk_overskrift": "Kum 2 - Kum 3"}, *markers_extra]
     (parsed / "findings.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
     (parsed / "markers.json").write_text(json.dumps(markers, ensure_ascii=False), encoding="utf-8")
@@ -230,7 +230,7 @@ def test_funn_hentes_fra_riktig_av_flere_videoer(tmp_path, monkeypatch):
 
     videos, parsed = _make_case(tmp_path)
     # Større lokkevideo for samme adresse med helt annet innhold.
-    writer = cv2.VideoWriter(str(videos / "#AM0001_Sørliveien 70 (2).mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+    writer = cv2.VideoWriter(str(videos / "#AM0001_Prøveveien 70 (2).mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                              25, (320, 240))
     assert writer.isOpened()
     for i in range(900):
@@ -249,7 +249,7 @@ def test_funn_hentes_fra_riktig_av_flere_videoer(tmp_path, monkeypatch):
     match_videos.main()
     result = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
     assert all(f["video_valg"] == "alle_videoer_sokt" for f in result)
-    assert [f["video_fil"] for f in result] == ["#AM0001_Sørliveien 70.mp4"] * 3
+    assert [f["video_fil"] for f in result] == ["#AM0001_Prøveveien 70.mp4"] * 3
     for f, sant in zip(result, (120, 480, 300)):
         assert abs(f["video_frame_time_s"] - sant / 25) < 0.3
         assert all(k["video_fil"] for k in f["video_frame_kandidater"])
