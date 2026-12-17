@@ -185,3 +185,21 @@ class VideoManifestTests(unittest.TestCase):
             video_identity_fields(values, 'SYN-1', 'TKx1')
         with self.assertRaises(ManifestBuildError):
             video_identity_fields({'report_group':'RPT-001'}, 'SYN-2', 'PENDING')
+
+    def test_legacy_report_queue_remains_review_only(self):
+        from scripts.build_review_queue_manifest import video_identity_fields
+        for status in ("ukjent", "mangler", "entydig", "tvetydig"):
+            values = {"video_link_status": status, "report_group": "RPT-0001"}
+            for decision in ("PENDING", "EXCLUDE"):
+                fields = video_identity_fields(values, "RTK-0001", decision)
+                self.assertEqual(fields["videoLinkStatus"], status)
+                self.assertEqual(fields["reportGroup"], "RPT-0001")
+                self.assertNotIn("videoSha256", fields)
+            for decision in ("TKx1", "REx1", "NEGATIVE"):
+                with self.assertRaisesRegex(ManifestBuildError, "uavklart videoidentitet"):
+                    video_identity_fields(values, "RTK-0001", decision)
+        with self.assertRaisesRegex(ManifestBuildError, "ugyldig videokobling"):
+            video_identity_fields({"video_link_status": "feil"}, "RTK-0001", "PENDING")
+        with self.assertRaisesRegex(ManifestBuildError, "uavklart videoidentitet"):
+            video_identity_fields({"video_id": "V-0000000000000001", "video_sha256": "a"*64,
+                                   "video_link_status": "ukjent"}, "RTK-0001", "TKx1")

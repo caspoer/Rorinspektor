@@ -221,7 +221,10 @@ export default function ReviewQueue() {
   const selectedDataset = datasets.find(dataset => dataset.id === datasetId)
   const queueReady = Boolean(selectedQueue?.cutoverAt)
   const currentDefinition = DECISIONS[decision]
+  const unresolvedVideo = Boolean(current?.reportGroup || current?.videoLinkStatus)
+    && (!['entydig', 'tvetydig'].includes(current.videoLinkStatus) || !current.videoId || !current.videoSha256)
   const canSave = queueReady && current && !current.invalidatedReason && !current.promotedDatasetItemId && decision !== 'PENDING'
+    && (!unresolvedVideo || decision === 'EXCLUDE')
     && (current.videoLinkStatus !== 'tvetydig' || decision === 'EXCLUDE' || videoLinkConfirmed)
     && (currentDefinition?.count === 0 || boxes.length === currentDefinition?.count)
 
@@ -329,7 +332,8 @@ export default function ReviewQueue() {
 
               {current.invalidatedReason && <p role="alert" style={{ color: T.danger }}>Ugyldiggjort: {current.invalidatedReason}. Ikke treningsdata.</p>}
               {current.videoId && <p style={{ fontSize: 12, color: T.textMuted }}>Video: {current.videoId} · {current.reportGroup || '—'}</p>}
-              {current.videoLinkStatus === 'tvetydig' && (
+              {unresolvedVideo && <p role="alert" style={{ color: T.warning }}>Uavklart videoidentitet. Bygg køen på nytt med video-mapping. Posten kan bare ekskluderes, ikke godkjennes.</p>}
+              {!unresolvedVideo && current.videoLinkStatus === 'tvetydig' && (
                 <div style={{ padding: 10, marginBottom: 10, background: T.warningLight, color: T.warning, borderRadius: 8, fontSize: 12 }}>
                   <strong>Tvetydig videokobling.</strong> {current.videoLinkNotes || 'Kontroller videokilde og rørstrekk.'}
                   <label style={{ display: 'block', marginTop: 8 }}>
@@ -352,7 +356,7 @@ export default function ReviewQueue() {
                 {Object.entries(DECISIONS).map(([value, definition]) => {
                   const allowed = current.allowedDecisions.includes(value)
                   const selected = decision === value
-                  const enabled = allowed && queueReady && !current.promotedDatasetItemId
+                  const enabled = allowed && queueReady && !current.promotedDatasetItemId && (!unresolvedVideo || value === 'EXCLUDE')
                   return (
                     <button key={value} onClick={() => chooseDecision(value)} disabled={!enabled} style={{ padding: '10px 8px', border: `2px solid ${selected ? definition.color : T.border}`, borderRadius: 9, background: selected ? `${definition.color}14` : T.input, color: enabled ? (selected ? definition.color : T.textBody) : T.textMuted, cursor: enabled ? 'pointer' : 'not-allowed', fontSize: 12, fontWeight: 800, opacity: enabled ? 1 : 0.45 }}>
                       {definition.label}{definition.count ? ` · ${definition.count} ${definition.count === 1 ? 'boks' : 'bokser'}` : ''}
@@ -382,7 +386,7 @@ export default function ReviewQueue() {
                 </button>
               )}
 
-              {current.decision !== 'PENDING' && current.decision !== 'EXCLUDE' && !current.invalidatedReason && (current.videoLinkStatus !== 'tvetydig' || current.videoLinkConfirmed) && !current.promotedDatasetItemId && (
+              {current.decision !== 'PENDING' && current.decision !== 'EXCLUDE' && !unresolvedVideo && !current.invalidatedReason && (current.videoLinkStatus !== 'tvetydig' || current.videoLinkConfirmed) && !current.promotedDatasetItemId && (
                 <button onClick={promote} disabled={!queueReady || !selectedDataset || saving} style={{ width: '100%', marginTop: 8, padding: 10, border: `1px solid ${T.successBorder}`, borderRadius: 9, background: queueReady && selectedDataset ? T.successLight : T.input, color: queueReady && selectedDataset ? T.success : T.textMuted, cursor: queueReady && selectedDataset && !saving ? 'pointer' : 'not-allowed', fontSize: 11, fontWeight: 800 }}>
                   Promoter lagret vurdering til {selectedDataset?.semanticVersion || 'datasettutkast'}
                 </button>

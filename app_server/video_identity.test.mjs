@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { normalizeVideoIdentity, videoSplitGroups, assertVideoSplit } from './video_identity.mjs'
+import { normalizeVideoIdentity, unresolvedVideoLink, videoSplitGroups, assertVideoSplit } from './video_identity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { invalidateCandidates } from '../scripts/invalidate_ml009_candidates.mjs'
 
@@ -41,4 +41,17 @@ test('old candidates require exact set, hash and queue; dry-run does not mark ro
     assert.match(db.prepare('SELECT invalidated_reason FROM dataset_items').get().invalidated_reason,/ML-009/)
     assert.equal(invalidateCandidates(db,'old',manifest,true).alreadyInvalidated,15)
   } finally { db.close() }
+})
+
+test('unmapped report rows preserve provenance but fail the freeze gate', () => {
+  for (const status of ['ukjent', 'mangler', 'entydig', 'tvetydig']) {
+    const row = {reportGroup:'RPT-0001', videoLinkStatus:status}
+    const identity = normalizeVideoIdentity(row)
+    assert.equal(identity.videoLinkStatus,status)
+    assert.equal(unresolvedVideoLink(identity),true)
+    assert.throws(() => assertVideoSplit([{...row,split:'train'}]), /Uavklart videoidentitet/)
+  }
+  assert.equal(unresolvedVideoLink(normalizeVideoIdentity({videoLinkStatus:'ukjent',videoId:v1,videoSha256:a})),true)
+  assert.equal(unresolvedVideoLink(normalizeVideoIdentity({videoLinkStatus:'entydig',videoId:v1,videoSha256:a})),false)
+  assert.equal(unresolvedVideoLink(normalizeVideoIdentity({})),false)
 })

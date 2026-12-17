@@ -53,6 +53,17 @@ test('API freeze combines SHA-256 aliases before assigning splits', async t => {
       isNegative:cls==='normal',reviewStatus:'approved',annotations:cls==='normal'?[]:[{className:cls,bbox:{cx:.5,cy:.5,w:.2,h:.2}}],...identity,
     })
   }
+  const {file:unknownFile}=await api('/api/uploads?kind=dataset_image&filename=unknown.jpg','POST',Buffer.from('unmapped-source'),true)
+  const unresolved = {
+    clientEntryId:'unmapped',imageFileId:unknownFile.id,inspectionGroup:'RPT-0001',
+    reportGroup:'RPT-0001',videoLinkStatus:'ukjent',videoLinkConfirmed:true,
+    isNegative:false,reviewStatus:'approved',annotations:[{className:'stikkledning',bbox:{cx:.5,cy:.5,w:.2,h:.2}}],
+  }
+  await assert.rejects(() => api(`/api/datasets/${dataset.id}/items`,'POST',unresolved), /Uavklart videoidentitet/)
+  await api(`/api/datasets/${dataset.id}/items`,'POST',{...unresolved,reviewStatus:'excluded',annotations:[]})
+  // The existing provenance cannot be cleared to turn an unknown row into approved.
+  const {reportGroup,videoLinkStatus,...withoutProvenance}=unresolved
+  await assert.rejects(() => api(`/api/datasets/${dataset.id}/items`,'POST',withoutProvenance), /Uavklart videoidentitet/)
   const {manifest}=await api(`/api/datasets/${dataset.id}/freeze`,'POST',{confirmed:true})
   assert.equal(manifest.groupAliases[alias],groups.train)
   assert.deepEqual(manifest.videoIdentity,{imagesWithIdentity:2,imagesWithoutIdentity:58})

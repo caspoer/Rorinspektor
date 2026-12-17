@@ -10,7 +10,10 @@ videofeltene i server/main.py, storage.js og yolo.js. Ingen trening/merging.
   frossent manifest -> frontendeksport -> YOLO/FastAPI -> Python-splitt:
   videoId, videoSha256, linkstatus, årsak, rapportgruppe og bekreftelse
   (årsaken/rapportgruppen er sporbarhet, ikke gruppeidentitet).
-- Nye rapportposter krever begge ID-er og gyldig koblingsstatus. Tvetydige
+- Godkjenning av rapportposter krever begge ID-er og avklart koblingsstatus.
+  Eldre rapportkøer med `ukjent`, `mangler` eller ufullstendig mapping kan
+  importeres som PENDING/EXCLUDE, men stoppes ved godkjenning, promotering
+  og frysing. Bygg køen på nytt med mapping for å kunne godkjenne dem. Tvetydige
   rader kan ikke få positiv/negativ fasit ved import; i ReviewQueue må
   operatøren eksplisitt bekrefte riktig strekk. API og promotering håndhever
   dette også. EXCLUDE er fortsatt mulig uten bekreftelse.
@@ -62,3 +65,15 @@ bootstrap-tester (27). Node API-tester i dette avgrensede miljøet brukte en
 lokal test-hook som avviser alle PDF-kall; npm PDF-avhengighetene manglet.
 Ingen PDF-kall ble gjort i disse testene. Fullt npm-bygg/full regresjonspakke,
 ekte Windows-data, faktiske 15 kandidater og GPU/trening er ikke kjørt.
+
+## Regresjonsrettelse etter Windows-kjøring
+
+Caspers fullkjøring: 230 bestått, 2 feil, 2 subtester bestått.
+Begge feilene gjaldt eldre køer som eksplisitt leverer `ukjent`.
+Manifestbygger og API bevarer nå slike uavklarte rader uten å gi dem
+treningsstatus. Import tillater kun PENDING/EXCLUDE; server, UI og Python
+avviser godkjenning/frysing av uavklarte rapportposter, også med manuelt
+bekreftelsesflagg. SHA-kontroll og sperren for tvetydige koblinger består.
+Lokalt 18 Python unittest-tester og 7 målrettede Node-tester bestått
+(samme lokale PDF-hook). Full training/tests må kjøres igjen på Windows:
+pytest/OpenCV er ikke installert i dette miljøet.

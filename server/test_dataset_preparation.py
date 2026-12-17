@@ -262,3 +262,17 @@ class VideoIdentityTests(unittest.TestCase):
                 entries[0].update(fields)
                 with self.assertRaises(DatasetPreparationError):
                     prepare_tk_re_dataset(entries, Path(tmp))
+
+    def test_unresolved_report_video_is_rejected_even_with_confirmation(self):
+        for status in ("ukjent", "mangler", "entydig", "tvetydig"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                entries = valid_entries()
+                entries[0].update(video_link_status=status, report_group="RPT-0001", video_link_confirmed=True)
+                with self.assertRaisesRegex(DatasetPreparationError, "videoidentitet"):
+                    prepare_tk_re_dataset(entries, Path(tmp))
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = valid_entries()
+            entries[0].update(video_link_status="ukjent", video_id="V-0000000000000001",
+                              video_sha256="a"*64, video_link_confirmed=True)
+            with self.assertRaisesRegex(DatasetPreparationError, "uavklart videoidentitet"):
+                prepare_tk_re_dataset(entries, Path(tmp))

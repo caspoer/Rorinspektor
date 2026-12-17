@@ -9,11 +9,21 @@ export function normalizeVideoIdentity(row = {}) {
   const reportGroup = text('reportGroup', 'report_group')
   if (videoId && !/^V-[0-9A-F]{16}$/.test(videoId)) throw new Error('Ugyldig VideoID.')
   if (videoSha256 && !/^[0-9a-f]{64}$/.test(videoSha256)) throw new Error('Ugyldig video-SHA-256.')
-  if (videoLinkStatus && !['entydig', 'tvetydig'].includes(videoLinkStatus)) throw new Error('Ugyldig eller manglende videokobling.')
+  if (videoLinkStatus && !['entydig', 'tvetydig', 'ukjent', 'mangler'].includes(videoLinkStatus)) throw new Error('Ugyldig eller manglende videokobling.')
   if (reportGroup && !/^RPT-[A-Z0-9-]+$/i.test(reportGroup)) throw new Error('Ugyldig pseudonymisert rapportgruppe.')
   if (videoLinkNotes.length > 1000 || reportGroup.length > 160) throw new Error('Videoidentitet har for langt tekstfelt.')
-  if ((reportGroup || videoLinkStatus) && (!videoId || !videoSha256 || !videoLinkStatus)) throw new Error('Rapportposten mangler full videoidentitet.')
+  if (reportGroup && !videoLinkStatus) throw new Error('Rapportposten mangler full videoidentitet.')
   return { videoId, videoSha256, videoLinkStatus, videoLinkNotes, reportGroup }
+}
+
+// Legacy report rows may be inspected or excluded, but cannot become labels
+// until the source has been mapped and the report queue rebuilt.
+export function unresolvedVideoLink(row) {
+  const status = row.videoLinkStatus ?? row.video_link_status ?? ''
+  const report = row.reportGroup ?? row.report_group ?? ''
+  const id = row.videoId ?? row.video_id ?? ''
+  const sha = row.videoSha256 ?? row.video_sha256 ?? ''
+  return Boolean(report || status) && (!['entydig', 'tvetydig'].includes(status) || !id || !sha)
 }
 
 export const videoIdentityKeys = identity => [
@@ -63,7 +73,9 @@ export function assertVideoSplit(rows) {
   const seen = new Map()
   let missing = 0
   for (const row of rows) {
-    const keys = videoIdentityKeys(normalizeVideoIdentity(row))
+    const identity = normalizeVideoIdentity(row)
+    if (unresolvedVideoLink(identity)) throw new Error('Uavklart videoidentitet kan ikke fryses.')
+    const keys = videoIdentityKeys(identity)
     if (!keys.length) missing++
     if (!['train', 'val', 'test'].includes(row.split)) throw new Error('Mangler gyldig datasplitt.')
     for (const key of keys) {

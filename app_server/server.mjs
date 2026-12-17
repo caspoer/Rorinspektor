@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { clearSessionCookie, newSessionToken, normalizeEmail, parseCookies, passwordRecord, sessionCookie, tokenHash, verifyPassword } from './auth.mjs'
 import { json, nowIso, openDatabase, parseJson } from './db.mjs'
-import { normalizeVideoIdentity, videoSplitGroups, assertVideoSplit } from './video_identity.mjs'
+import { normalizeVideoIdentity, unresolvedVideoLink, videoSplitGroups, assertVideoSplit } from './video_identity.mjs'
 import { approvalChecklistComplete, REPORT_REVIEW_CHECKLIST_VERSION, REPORT_SCHEMA_VERSION, validateReportSnapshot } from '../src/lib/reportSnapshot.js'
 import { buildPdfBytes, reportPdfFilename, snapshotToPdfData } from '../src/lib/exportPdf.js'
 
@@ -1496,6 +1496,7 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        if (unresolvedVideoLink(identity) && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)) throw new HttpError(400, 'Uavklart videoidentitet; kun PENDING/EXCLUDE.')
         if (identity.videoLinkStatus === 'tvetydig' && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)) throw new HttpError(400, 'Tvetydig video må vurderes i appen etter import.')
         const suggestedDecision = normalizeSuggestedDecision(body.suggestedDecision, allowedDecisions, validated.decision)
         const boxRule = optionalText(body.boxRule, 4000)
@@ -1645,6 +1646,7 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        if (unresolvedVideoLink(existing) && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)) throw new HttpError(400, 'Uavklart videoidentitet; bygg rapportkøen på nytt med video-mapping.')
         const videoLinkConfirmed = existing.video_link_status === 'tvetydig' && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)
         if (videoLinkConfirmed && body.videoLinkConfirmed !== true) throw new HttpError(400, 'Bekreft at bildet tilhører rapportens rørstrekk.')
         const suggestedDecision = validated.decision === 'PENDING'
@@ -1669,6 +1671,7 @@ export function createAppServer({
           JOIN review_queues q ON q.id=i.review_queue_id WHERE i.id=?`).get(params.itemId)
         if (!item) throw new HttpError(404, 'Vurderingsposten finnes ikke.')
         if (item.invalidated_reason) throw new HttpError(409, 'Vurderingsposten er ugyldiggjort.')
+        if (unresolvedVideoLink(item)) throw new HttpError(409, 'Uavklart videoidentitet kan ikke promoteres.')
         if (item.video_link_status === 'tvetydig' && !item.video_link_confirmed) throw new HttpError(409, 'Tvetydig videokobling er ikke bekreftet.')
         if (item.queue_status !== 'active') throw new HttpError(409, 'En arkivert vurderingskø kan ikke promoteres.')
         const queue = db.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(item.review_queue_id)
@@ -1891,6 +1894,7 @@ export function createAppServer({
         }
         const validated = validateDatasetAnnotations(body, taxonomyClassMap)
         let identity = checkedVideoIdentity(body)
+        if (unresolvedVideoLink(identity) && validated.reviewStatus === 'approved') throw new HttpError(400, 'Uavklart videoidentitet kan ikke godkjennes.')
         if (identity.videoLinkStatus === 'tvetydig' && validated.reviewStatus === 'approved' && body.videoLinkConfirmed !== true) throw new HttpError(400, 'Tvetydig videokobling må bekreftes.')
         const clientEntryId = optionalText(body.clientEntryId, 160) || randomUUID()
         const existing = db.prepare('SELECT * FROM dataset_items WHERE dataset_version_id = ? AND client_entry_id = ?').get(dataset.id, clientEntryId)
@@ -1898,7 +1902,7 @@ export function createAppServer({
         const sourceImagePath = optionalText(body.sourceImagePath, 2000) || `file:${file.id}`
         if (existing) {
           const previous = checkedVideoIdentity(existing, 409)
-          if (previous.videoId || previous.videoSha256) {
+          if (previous.videoId || previous.videoSha256 || previous.videoLinkStatus || previous.reportGroup) {
             if ((identity.videoId && identity.videoId !== previous.videoId)
               || (identity.videoSha256 && identity.videoSha256 !== previous.videoSha256)
               || (identity.reportGroup && identity.reportGroup !== previous.reportGroup)
@@ -1906,6 +1910,7 @@ export function createAppServer({
               throw new HttpError(409, 'Eksisterende videoidentitet kan ikke overskrives.')
             }
             identity = previous
+            if (unresolvedVideoLink(previous) && validated.reviewStatus === 'approved') throw new HttpError(400, 'Uavklart videoidentitet kan ikke godkjennes.')
             if (previous.videoLinkStatus === 'tvetydig' && validated.reviewStatus === 'approved'
               && body.videoLinkConfirmed !== true && !existing.video_link_confirmed) throw new HttpError(400, 'Tvetydig videokobling må bekreftes.')
           }

@@ -147,6 +147,8 @@ def _video_identity(entry: Any) -> tuple[str, str]:
         raise DatasetPreparationError("ugyldig VideoID")
     if sha and not re.fullmatch(r"[a-f0-9]{64}", sha):
         raise DatasetPreparationError("ugyldig video-SHA-256")
+    if status in ("ukjent", "mangler"):
+        raise DatasetPreparationError("uavklart videoidentitet kan ikke brukes i datasett")
     if status and status not in ("entydig", "tvetydig"):
         raise DatasetPreparationError("ugyldig eller manglende videokobling")
     if (status or report) and (not video_id or not sha or not status):

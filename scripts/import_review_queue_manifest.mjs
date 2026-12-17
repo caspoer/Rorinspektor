@@ -3,7 +3,7 @@ import { createReadStream, existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { normalizeVideoIdentity, videoSplitGroups } from '../app_server/video_identity.mjs'
+import { normalizeVideoIdentity, unresolvedVideoLink, videoSplitGroups } from '../app_server/video_identity.mjs'
 
 const VALID_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
 const ALLOWED_FINAL_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
@@ -107,6 +107,7 @@ export async function prepareManifest(manifestPath) {
       throw new Error(`${reviewId}: suggestedDecision kan ikke avvike fra en endelig beslutning.`)
     }
     const identity = normalizeVideoIdentity(item)
+    if (unresolvedVideoLink(identity) && !['PENDING', 'EXCLUDE'].includes(decision)) throw new Error(`${reviewId}: Uavklart videoidentitet; kun PENDING/EXCLUDE.`)
     if (identity.videoLinkStatus === 'tvetydig' && !['PENDING', 'EXCLUDE'].includes(decision)) throw new Error(`${reviewId}: tvetydig video må vurderes i appen.`)
     items.push({
       reviewId,
