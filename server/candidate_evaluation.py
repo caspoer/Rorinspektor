@@ -53,10 +53,16 @@ def normalise_box(value: Sequence[Any]) -> tuple[float, float, float, float]:
     cx, cy, width, height = (_number(item, "bokskoordinat") for item in value)
     if not (0 < width <= 1 and 0 < height <= 1):
         raise CandidateEvaluationError("boksbredde og -høyde må være i intervallet (0, 1]")
-    if not (0 <= cx - width / 2 and cx + width / 2 <= 1
-            and 0 <= cy - height / 2 and cy + height / 2 <= 1):
+    x1, x2 = cx - width / 2, cx + width / 2
+    y1, y2 = cy - height / 2, cy + height / 2
+    # Float32 predictions and six-decimal YOLO labels can cross an edge by a
+    # fraction of a pixel. Keep the box strict beyond this rounding tolerance.
+    tolerance = 1e-6
+    if x1 < -tolerance or x2 > 1 + tolerance or y1 < -tolerance or y2 > 1 + tolerance:
         raise CandidateEvaluationError("boksen går utenfor bildet")
-    return cx, cy, width, height
+    x1, x2 = max(0.0, x1), min(1.0, x2)
+    y1, y2 = max(0.0, y1), min(1.0, y2)
+    return (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1
 
 
 def _xyxy(box: Sequence[Any]) -> tuple[float, float, float, float]:
@@ -235,28 +241,68 @@ def select_validation_threshold(
     if not 0 < diagnostic_threshold < 1:
         raise CandidateEvaluationError("diagnostisk terskel må være i intervallet (0, 1)")
     class_count = len(class_map)
-    confidences = {
-        item["confidence"]
-        for record in records
-        for item in _predictions(str(record.get("image_id") or ""), validation_predictions, class_count)
-        if item["confidence"] > diagnostic_threshold
-    }
-    candidates = sorted(confidences | {1.0})
-    scored = [evaluate_at_threshold(records, validation_predictions, threshold, class_map) for threshold in candidates]
-    best = max(
-        scored,
-        key=lambda item: (
-            item["macro_f1"],
-            item["macro_recall"],
-            item["macro_precision"],
-            item["threshold"],
-        ),
-    )
+    prepared = {}
+    events = defaultdict(set)
+    for record in records:
+        image_id = str(record.get("image_id") or "").strip()
+        group = str(record.get("group") or "").strip()
+        if not image_id or image_id in prepared:
+            raise CandidateEvaluationError("hvert evalueringsbilde må ha en unik image_id")
+        if not group:
+            raise CandidateEvaluationError(f"evalueringsbildet {image_id} mangler inspeksjonsgruppe")
+        truth = _ground_truth(record, class_count)
+        predictions = _predictions(image_id, validation_predictions, class_count)
+        prepared[image_id] = (truth, predictions)
+        for prediction in predictions:
+            if prediction["confidence"] > diagnostic_threshold:
+                events[prediction["confidence"]].add(image_id)
+
+    def contribution(truth, predictions, threshold):
+        matches, unmatched_truth, unmatched_predictions = _match_image(truth, predictions, threshold)
+        counts = defaultdict(int)
+        for truth_index, _, _ in matches:
+            counts[(truth[truth_index]["class_id"], "tp")] += 1
+        for truth_index in unmatched_truth:
+            counts[(truth[truth_index]["class_id"], "fn")] += 1
+        for prediction_index in unmatched_predictions:
+            counts[(predictions[prediction_index]["class_id"], "fp")] += 1
+        return counts
+
+    candidates = sorted(events.keys() | {1.0}, reverse=True)
+    current = {}
+    totals = defaultdict(int)
+    best = None
+    best_key = None
+    for threshold in candidates:
+        changed = prepared.keys() if threshold == 1.0 else events[threshold]
+        for image_id in changed:
+            for key, count in current.get(image_id, {}).items():
+                totals[key] -= count
+            updated = contribution(*prepared[image_id], threshold)
+            current[image_id] = updated
+            for key, count in updated.items():
+                totals[key] += count
+        precision_values = []
+        recall_values = []
+        f1_values = []
+        for class_id in class_map:
+            tp, fp, fn = (totals[(class_id, key)] for key in ("tp", "fp", "fn"))
+            precision = tp / (tp + fp) if tp + fp else 0.0
+            recall = tp / (tp + fn) if tp + fn else 0.0
+            f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+            precision_values.append(precision)
+            recall_values.append(recall)
+            f1_values.append(f1)
+        score = (sum(f1_values) / class_count, sum(recall_values) / class_count,
+                 sum(precision_values) / class_count, threshold)
+        if best_key is None or score > best_key:
+            best_key = score
+            best = threshold
     return ThresholdSelection(
-        threshold=best["threshold"],
-        macro_f1=best["macro_f1"],
-        macro_precision=best["macro_precision"],
-        macro_recall=best["macro_recall"],
+        threshold=best,
+        macro_f1=best_key[0],
+        macro_precision=best_key[2],
+        macro_recall=best_key[1],
         candidates_evaluated=len(candidates),
     )
 
@@ -432,6 +478,8 @@ def predict_records(
                 class_id = int(class_value)
                 if class_id not in class_map:
                     raise CandidateEvaluationError(f"modellen predikerte ukjent klasse-ID {class_id}")
+                if box[2] <= 0 or box[3] <= 0:
+                    continue  # Clipped zero-area predictions cannot match any ground truth.
                 predictions.append({
                     "class_id": class_id,
                     "confidence": float(confidence),
