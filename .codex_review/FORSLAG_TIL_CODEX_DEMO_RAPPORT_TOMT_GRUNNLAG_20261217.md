@@ -50,7 +50,7 @@ Samme endring i begge filene. Diffen er laget mot `demo_full_report.py` på `041
  print("\n=== TASK A: modellens egne funn per bilde ===")
  model_findings = []
 +undersokt = 0  # bilder som finnes og er sendt til modellen
-+tolket = 0     # modellsvar som var gyldig JSON
++tolket = 0     # modellsvar med en gyldig observasjoner-liste
  for f in job_findings:
      src_rel = f.get("video_frame") or f.get("image")
      img_path = findings_root / src_rel
@@ -61,7 +61,7 @@ Samme endring i begge filene. Diffen er laget mot `demo_full_report.py` på `041
      img = Image.open(img_path).convert("RGB")
      raw = generate(TASK_A_PROMPT, image=img)
      print(f"\n[{f['posisjon_m']}m, fasit={f['kode']}] -> {raw.strip()}")
-@@ -74,13 +82,20 @@
+@@ -74,13 +82,25 @@
      if m:
          try:
              parsed = json.loads(m.group(0))
@@ -73,8 +73,13 @@ Samme endring i begge filene. Diffen er laget mot `demo_full_report.py` på `041
 -
 -print(f"\n{len(model_findings)} funn hentet ut fra modellens egne svar")
 +            continue
++        observasjoner = parsed.get("observasjoner")
++        if not isinstance(observasjoner, list) or not all(isinstance(o, dict) for o in observasjoner):
++            # {} eller feil form er ingen vurdering. En tom liste er modellens «ingen avvik».
++            print("Svaret mangler en gyldig observasjoner-liste og telles ikke som tolket.")
++            continue
 +        tolket += 1
-+        for obs in parsed.get("observasjoner", []):
++        for obs in observasjoner:
 +            obs["avstand"] = f["posisjon_m"]
 +            model_findings.append(obs)
 +
@@ -93,8 +98,11 @@ Samme endring i begge filene. Diffen er laget mot `demo_full_report.py` på `041
 Designvalg:
 
 - Sjekk 1 stopper før modellen lastes, slik Copilot foreslo. Det sparer GPU-tid og nedlasting.
-- `tolket` teller gyldige JSON-svar. Et gyldig `{"observasjoner": []}` er modellens egen vurdering
-  «ingen avvik» og skal fortsatt gi rapport.
+- `tolket` teller bare svar med en `observasjoner`-liste der hvert element er et objekt. Et gyldig
+  `{"observasjoner": []}` er modellens egen vurdering «ingen avvik» og skal fortsatt gi rapport.
+  `{}`, `{"observasjoner": "ingen"}` og lister med tekst i stedet for objekter er ingen vurdering og
+  telles ikke. Uten denne kontrollen ville `{}` gitt «Ingen avvik registrert» (Copilot-funn på PR #22,
+  `discussion_r4967315008`), og `["BAB"]` ville stoppet skriptet med `TypeError` på `obs["avstand"]`.
 - Ved delvis dekning skrives bare en advarsel (se beslutning 1).
 - Feilmeldingene skriver ikke ut adressen. Den eksisterende linjen 27 gjør det, lokalt i konsollen.
 
@@ -109,6 +117,9 @@ Kjørt i en midlertidig katalog utenfor repoet, med stubber for `torch`, `transf
 | Tom adresse (`""`) | ikke kjørt | stopper før modellen lastes, exit 1 |
 | Funn uten bildefiler | ikke kjørt | «Mangler bilde», «0 av 1 bilder vurdert», exit 1 |
 | Ingen gyldige JSON-svar | ikke kjørt | «2 av 2 bilder vurdert, 0 svar tolket», exit 1 |
+| Svar `{}` | ikke kjørt | «… telles ikke som tolket», «0 svar tolket», exit 1 |
+| Svar `{"observasjoner": "ingen"}` | ikke kjørt | «… telles ikke som tolket», «0 svar tolket», exit 1 |
+| Svar `{"observasjoner": ["BAB"]}` | ikke kjørt | «… telles ikke som tolket», «0 svar tolket», exit 1 |
 | Gyldig `{"observasjoner": []}` | ikke kjørt | Task B kjøres, exit 0 |
 | Modellen finner avvik | Task B kjøres, exit 0 | Task B kjøres, exit 0 (uendret) |
 | 1 av 2 bilder finnes | ikke kjørt | «ADVARSEL: bare 1 av 2 …», Task B kjøres, exit 0 |

@@ -137,9 +137,56 @@ temaet (brukt i samme fil).
 
 ### 3. Endring i `src/pages/Analyze.jsx` (ikke låst, men appkode)
 
-Bytt kjeden på linje 38-44 med `const aiStatus = aiProviderStatus(settings, getApiKey())` og bruk
-`aiStatus.analysis.message` i varselet på linje 136. Da kan de to sidene ikke gli fra hverandre igjen,
-og punkt 4 under «Problem» er løst.
+Alle tre stedene må endres sammen: importen, deklarasjonen på linje 38-44, og både betingelsen
+(linje 133) og teksten (linje 136) i varselet. Hvis bare deklarasjonen byttes, feiler rendringen med
+`ReferenceError: hasApiKey is not defined` (Copilot-funn på PR #22, `discussion_r4967314934`).
+Diffen er laget mot `src/pages/Analyze.jsx` på commit `d09223e`:
+
+```diff
+@@ -6,6 +6,7 @@ import { getJob } from '../lib/storage.js'
+ import { extractFrames } from '../lib/frameExtractor.js'
+ import { analyzeFrames } from '../lib/ai.js'
+ import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
++import { aiProviderStatus } from '../lib/aiProviderStatus.js'
+ import { T } from '../theme.js'
+
+ export default function Analyze() {
+@@ -35,13 +36,7 @@ export default function Analyze() {
+   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
+
+   const settings = getSettings()
+-  const hasApiKey = settings.aiProvider === 'gemini'
+-    ? !!settings.geminiApiKey
+-    : settings.aiProvider === 'yolo'
+-    ? !!settings.yoloServerUrl
+-    : settings.aiProvider === 'vlm'
+-    ? !!settings.vlmServerUrl
+-    : !!getApiKey()
++  const aiStatus = aiProviderStatus(settings, getApiKey())
+
+   const handleFile = (file) => {
+     if (!file) return
+@@ -130,10 +125,10 @@ export default function Analyze() {
+           </div>
+         </div>
+
+-        {!hasApiKey && (
++        {!aiStatus.analysis.ready && (
+           <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
+             <span style={{ fontSize: 18 }}>⚠️</span>
+-            <span>{settings.aiProvider === 'yolo' ? 'YOLO server-URL mangler.' : settings.aiProvider === 'vlm' ? 'VLM server-URL mangler.' : 'API-nøkkel mangler.'} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
++            <span>{aiStatus.analysis.message} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
+           </div>
+         )}
+```
+
+Da kan de to sidene ikke gli fra hverandre igjen, og punkt 4 under «Problem» er løst. Teksten blir
+leverandørspesifikk også for Claude og Gemini («Anthropic API-nøkkel mangler.» og «Gemini API-nøkkel
+mangler.»). I dag står det bare «API-nøkkel mangler.». En nøkkel som bare består av mellomrom regnes
+nå som manglende, slik som i `getApiKey()`.
+
+Kontrollert i en midlertidig worktree: diffen og `aiProviderStatus.js` fra punkt 1 er lagt inn,
+`grep hasApiKey` gir ingen treff, og `vite build` går gjennom. Siden er ikke åpnet i en nettleser.
 
 ### 4. Test: `src/lib/aiProviderStatus.test.mjs` og npm-skript
 

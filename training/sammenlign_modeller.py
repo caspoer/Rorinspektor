@@ -58,6 +58,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "server"))
 
 import candidate_evaluation as ce  # noqa: E402  (server/candidate_evaluation.py)
+from inference_contract import InferenceContractError, validate_model_names  # noqa: E402
 
 SCHEMA_VERSION = 1
 TAKSONOMIFIL = REPO_ROOT / "server" / "dataset_taxonomies.json"
@@ -154,6 +155,34 @@ def _last_yolo(vekter: Path) -> Any:
     return YOLO(str(vekter))
 
 
+def _vis_klassekart(names: Any) -> str:
+    """Klassekartet slik modellen oppgir det, for feilmeldinger."""
+    if isinstance(names, Mapping):
+        return repr(dict(names))
+    if isinstance(names, (list, tuple)):
+        return repr(dict(enumerate(names)))
+    return repr(names)
+
+
+def kontroller_modellens_klassekart(modell: Any, t: Mapping[str, Any]) -> dict[int, str]:
+    """Krev at modellens innebygde klassekart er nøyaktig taksonomiens.
+
+    Bruker samme strenge kontroll som serveren (server/inference_contract.py). Det finnes
+    ingen godkjent aliasliste, så en modell med andre klassenavn eller en annen
+    klasserekkefølge avvises. Ellers ville klasse-ID-ene blitt tolket med feil
+    betydning, for eksempel FP_Fornyingspunkt som TK.
+    """
+    names = getattr(modell, "names", None)
+    try:
+        validate_model_names(names, dict(t["klassekart"]))
+    except InferenceContractError as exc:
+        raise Inndatafeil(
+            f"modellens innebygde klassekart {_vis_klassekart(names)} stemmer ikke med "
+            f"{t['navn']} {dict(t['klassekart'])!r} ({exc}). Modellen kan ikke sammenlignes "
+            "på denne taksonomien uten at klassekartet er avklart.") from exc
+    return dict(t["klassekart"])
+
+
 def prediker(
     datasett: Path,
     vekter: Path,
@@ -173,6 +202,7 @@ def prediker(
     poster = last_evalueringsdata(datasett, t["klassekart"])
     fingeravtrykk = evalueringsfingeravtrykk(datasett, poster)
     modell = modellaster(vekter)
+    modellens_klassekart = kontroller_modellens_klassekart(modell, t)
     prediksjoner = {}
     for split in EVALUERINGSSPLITTER:
         try:
@@ -183,7 +213,11 @@ def prediker(
         "schemaVersion": SCHEMA_VERSION,
         "verktoy": "training/sammenlign_modeller.py",
         "navn": navn.strip(),
-        "modell": {"fil": vekter.name, "sha256": _sha256_fil(vekter)},
+        "modell": {
+            "fil": vekter.name,
+            "sha256": _sha256_fil(vekter),
+            "klassekart": {str(k): v for k, v in sorted(modellens_klassekart.items())},
+        },
         "taksonomi": taksonomi,
         "klassekart": {str(k): v for k, v in sorted(t["klassekart"].items())},
         "evalueringsfingeravtrykk": fingeravtrykk,
@@ -224,6 +258,13 @@ def _kontroller_prediksjoner(
         raise Inndatafeil(f"{rolle}: taksonomien er {data['taksonomi']}, ikke {t['navn']}")
     if {int(k): v for k, v in data["klassekart"].items()} != dict(t["klassekart"]):
         raise Inndatafeil(f"{rolle}: klassekartet stemmer ikke med {t['navn']}")
+    modellkart = data["modell"].get("klassekart") if isinstance(data["modell"], Mapping) else None
+    if not isinstance(modellkart, Mapping):
+        raise Inndatafeil(
+            f"{rolle}: prediksjonene mangler modellens innebygde klassekart, så det er ikke "
+            "kontrollert. Kjør prediker på nytt.")
+    if {int(k): v for k, v in modellkart.items()} != dict(t["klassekart"]):
+        raise Inndatafeil(f"{rolle}: modellens innebygde klassekart stemmer ikke med {t['navn']}")
     if data["evalueringsfingeravtrykk"] != fingeravtrykk:
         raise Inndatafeil(
             f"{rolle}: prediksjonene er laget på andre evalueringsdata enn datasettet nå "

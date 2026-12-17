@@ -86,13 +86,22 @@ class _Resultat:
         self.boxes = _Bokser(prediksjoner)
 
 
-class FalskModell:
-    """svar(split, klasse, indeks) -> liste med (klasse, konfidens, boks)."""
+RIKTIG_KLASSEKART = {0: "stikkledning", 1: "retningsendring"}  # fp-tk-re-v1
 
-    def __init__(self, svar: Callable[[str, int, int], list]):
+
+class FalskModell:
+    """svar(split, klasse, indeks) -> liste med (klasse, konfidens, boks).
+
+    names etterligner ultralytics: modellens innebygde klassekart.
+    """
+
+    def __init__(self, svar: Callable[[str, int, int], list], names=None):
         self.svar = svar
+        self.names = RIKTIG_KLASSEKART if names is None else names
+        self.kall = 0
 
     def predict(self, source, conf, verbose, save, stream):
+        self.kall += 1
         for sti in source:
             yield _Resultat([p for p in self.svar(*bildeinfo(sti)) if p[1] >= conf])
 
@@ -357,6 +366,62 @@ def test_prediker_overskriver_ikke_og_lagrer_modellens_sha256(tmp_path: Path) ->
     assert data["antallBilder"] == {"val": 4, "test": 4}
     with pytest.raises(sm.Inndatafeil, match="finnes allerede"):
         sm.prediker(ds, tmp_path / "a.pt", "grunnlinje", ut, modellaster=lambda _s: FalskModell(lambda *x: []))
+
+
+@pytest.mark.parametrize("names, grunn", [
+    ({0: "FP_Fornyingspunkt"}, "énklassemodell fra build_fp_dataset_v1.py"),
+    ({0: "retningsendring", 1: "stikkledning"}, "byttet rekkefølge"),
+    ({0: "stikkledning", 1: "retningsendring", 2: "rorbrudd"}, "ekstra klasse"),
+    (None, "mangler names"),
+])
+def test_prediker_avviser_modell_med_annet_klassekart(tmp_path: Path, names, grunn) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 2, RE: 2}, val={TK: 2, RE: 2})
+    vekter = tmp_path / "a.pt"
+    vekter.write_bytes(b"vekter")
+    ut = tmp_path / "a.json"
+    modell = FalskModell(treffer(lambda s, k, i: True))
+    if names is None:
+        del modell.names
+    else:
+        modell.names = names
+
+    with pytest.raises(sm.Inndatafeil, match="innebygde klassekart"):
+        sm.prediker(ds, vekter, "grunnlinje", ut, modellaster=lambda _s: modell)
+
+    assert modell.kall == 0, grunn  # avvist før prediksjon
+    assert not ut.exists(), grunn
+
+
+def test_prediker_godtar_klassekart_som_liste_og_lagrer_det(tmp_path: Path) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 2, RE: 2}, val={TK: 2, RE: 2})
+    vekter = tmp_path / "a.pt"
+    vekter.write_bytes(b"vekter")
+    ut = tmp_path / "a.json"
+    modell = FalskModell(treffer(lambda s, k, i: True), names=["stikkledning", "retningsendring"])
+
+    sm.prediker(ds, vekter, "grunnlinje", ut, modellaster=lambda _s: modell)
+
+    data = json.loads(ut.read_text(encoding="utf-8"))
+    assert data["modell"]["klassekart"] == {"0": "stikkledning", "1": "retningsendring"}
+
+
+@pytest.mark.parametrize("modellkart, melding", [
+    (None, "mangler modellens innebygde klassekart"),
+    ({"0": "FP_Fornyingspunkt"}, "modellens innebygde klassekart stemmer ikke"),
+])
+def test_sammenlign_avviser_prediksjoner_uten_kontrollert_modellkart(tmp_path: Path, modellkart, melding) -> None:
+    ds = lag_datasett(tmp_path / "ds", {TK: 30, RE: 30})
+    a = prediker(ds, tmp_path / "a.json", "grunnlinje", treffer(lambda s, k, i: True))
+    b = prediker(ds, tmp_path / "b.json", "kandidat", treffer(lambda s, k, i: True))
+    data = json.loads(b.read_text(encoding="utf-8"))
+    if modellkart is None:
+        del data["modell"]["klassekart"]
+    else:
+        data["modell"]["klassekart"] = modellkart
+    b.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(sm.Inndatafeil, match=melding):
+        sm.sammenlign(ds, a, b, bootstrap=1000)
 
 
 def test_prediksjoner_som_mangler_bilder_avvises(tmp_path: Path) -> None:
