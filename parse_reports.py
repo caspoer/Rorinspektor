@@ -51,6 +51,23 @@ def find_captions_on_page(page):
     return results
 
 
+OVER_TOLERANSE_PT = 3.0
+
+
+def image_above_caption(caption_bbox, img_infos, used_xrefs):
+    """Bildet rett over bildeteksten (vannrett overlapp, ubrukt), ellers None."""
+    cx0, cy0, cx1 = caption_bbox[0], caption_bbox[1], caption_bbox[2]
+    best = None
+    for y0, xref, ibbox in img_infos:
+        if xref in used_xrefs or ibbox.y1 > cy0 + OVER_TOLERANSE_PT:
+            continue
+        if ibbox.x1 <= cx0 or ibbox.x0 >= cx1:
+            continue
+        if best is None or ibbox.y1 > best[2].y1:
+            best = (y0, xref, ibbox)
+    return best
+
+
 def extract_report(pdf_path, out_dir):
     doc = fitz.open(pdf_path)
     address = pdf_path.stem
@@ -78,24 +95,20 @@ def extract_report(pdf_path, out_dir):
 
         captions.sort(key=lambda t: t[0][1])  # sort by y0
 
-        # Pair each caption with the nearest image below it on the page.
+        # Hver bildetekst får bildet rett OVER seg; bildeteksten står under
+        # bildet i ekte rapporter (kontrollert 17.12.2026). Samme regel som
+        # training/parse_reports.py. Markører tar også sitt bilde.
         used_xrefs = set()
         for bbox, code, pos_m, text in captions:
+            best = image_above_caption(bbox, img_infos, used_xrefs)
+            if best is not None:
+                used_xrefs.add(best[1])
             if code in MARKER_CODES:
                 markers.append({"address": address, "kode": code, "posisjon_m": float(pos_m), "text": text})
                 continue
-            caption_y = bbox[1]
-            best = None
-            for y0, xref, ibbox in img_infos:
-                if xref in used_xrefs:
-                    continue
-                dist = abs(y0 - caption_y)
-                if best is None or dist < best[0]:
-                    best = (dist, xref, ibbox)
             image_rel = None
             if best is not None:
                 _, xref, ibbox = best
-                used_xrefs.add(xref)
                 try:
                     pix = fitz.Pixmap(doc, xref)
                     if pix.n - pix.alpha >= 4:
