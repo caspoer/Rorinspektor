@@ -85,6 +85,32 @@ DEFAULT_NEAR_DUPLICATE_BITS = 6
 # OCR-lest meterstand og rapportens posisjon.
 OCR_TOLERANSE_M = 0.5
 
+# Datoen i DVR-overlegget. Formater sett i ekte bilder 17.12.2026:
+# "10-06-2026", "2026-07-08", "08.06.26". Tosifret år regnes som 20xx, og
+# "08.06.26" som dag.måned.år (norsk). Det siste er en antakelse.
+_DATO_RE = re.compile(r"(\d{1,4})[-./](\d{1,2})[-./](\d{2,4})")
+
+
+def normaliser_dato(tekst: str | None) -> str | None:
+    """Gjør en overleggsdato om til ÅÅÅÅ-MM-DD, eller None hvis den ikke kan tolkes."""
+    if not tekst:
+        return None
+    m = _DATO_RE.search(tekst)
+    if not m:
+        return None
+    a, b, c = m.groups()
+    if len(a) == 4:
+        year, month, day = int(a), int(b), int(c)
+    elif len(c) in (2, 4) and len(a) <= 2:
+        day, month, year = int(a), int(b), int(c)
+        if len(c) == 2:
+            year += 2000
+    else:
+        return None
+    if not (1 <= month <= 12 and 1 <= day <= 31 and 2000 <= year <= 2100):
+        return None
+    return f"{year:04d}-{month:02d}-{day:02d}"
+
 ALLOWED_DECISIONS = "TKx1 | TKx2 | REx1 | EXCLUDE"
 CLASS_RULES = {
     "TK": {
@@ -286,10 +312,16 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
           min_score: float | None, near_bits: int, contact_sheets: bool = True,
           classes: tuple[str, ...] = DEFAULT_CLASSES, *,
           ocr_reader: Callable[[Path], float | None] | None = None,
-          ocr_tolerance_m: float = OCR_TOLERANSE_M) -> dict:
+          ocr_tolerance_m: float = OCR_TOLERANSE_M,
+          date_reader: Callable[[Path], str | None] | None = None) -> dict:
     """Bygg køen. `ocr_reader(sti) -> meterstand | None` er påkrevd: den leser
     DVR-overlegget, og uten den finnes ingen kontroll av at bildet viser
-    riktig sted i røret."""
+    riktig sted i røret.
+
+    `date_reader(sti) -> datotekst | None` er valgfri. Når både rapportfotoet
+    og en videoframe har lesbar dato og datoene er ulike, er videoen fra en
+    annen inspeksjon, og kandidaten avvises uansett meterstand. Uleselig dato
+    avgjør ingenting; da gjelder bare meterstanden."""
     if ocr_reader is None:
         raise CandidateBuildError("OCR-kontroll av meterstanden er påkrevd; ocr_reader mangler")
     if not 0 < ocr_tolerance_m <= 2.0:
@@ -301,6 +333,15 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             value = ocr_reader(path)
             ocr_cache[path] = None if value is None else float(value)
         return ocr_cache[path]
+
+    date_cache: dict[Path, str | None] = {}
+
+    def read_date(path: Path) -> str | None:
+        if date_reader is None:
+            return None
+        if path not in date_cache:
+            date_cache[path] = normaliser_dato(date_reader(path))
+        return date_cache[path]
 
     segment_ids: dict[tuple[str, str], str] = {}
 
@@ -391,8 +432,10 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         position = float(finding.get("posisjon_m") or 0)
         photo_rel = finding.get("image")
         photo_ocr = None
+        photo_date = None
         if photo_rel and (parsed_dir / photo_rel).is_file():
             photo_ocr = read_meter(parsed_dir / photo_rel)
+            photo_date = read_date(parsed_dir / photo_rel)
             if photo_ocr is not None and abs(photo_ocr - position) > ocr_tolerance_m:
                 # Fotoet hører til et annet funn. Da var forankringen rettet mot
                 # feil sted, uansett hva videoframen viser.
@@ -400,18 +443,26 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 continue
 
         chosen, chosen_rank, ocr_values, missing_on_disk = None, 0, [], 0
+        date_rejected: list[float | None] = []
         for rank, candidate in enumerate(_video_candidates(finding), 1):
             candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
             if not candidate.get("video_frame") or not candidate_path.is_file():
                 missing_on_disk += 1
                 continue
             value = read_meter(candidate_path)
+            video_date = read_date(candidate_path)
+            if photo_date and video_date and video_date != photo_date:
+                # Annen inspeksjon (eller annet strekk filmet en annen dag).
+                date_rejected.append(value)
+                continue
             ocr_values.append(value)
             if value is not None and abs(value - position) <= ocr_tolerance_m:
                 chosen, chosen_rank = candidate, rank
                 break
         if chosen is None:
-            if not ocr_values and missing_on_disk:
+            if date_rejected and not ocr_values:
+                skip(finding, "hoppet_over_annen_inspeksjonsdato", date_rejected, photo_ocr)
+            elif not ocr_values and missing_on_disk:
                 skip(finding, "hoppet_over_videoframe_mangler_paa_disk", ocr_values, photo_ocr)
             elif None in ocr_values:
                 # Minst én kandidat kunne ikke leses. Den kan være riktig, så
@@ -588,8 +639,11 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "ocr_gate": {
             "required": True,
             "tolerance_m": ocr_tolerance_m,
+            "date_check": date_reader is not None,
             "note": ("En rad kommer bare med når DVR-overlegget i videoframen viser rapportens posisjon "
-                     "innenfor toleransen, og rapportfotoet ikke viser en annen meterstand."),
+                     "innenfor toleransen, og rapportfotoet ikke viser en annen meterstand. "
+                     "Med datokontroll avvises også videoframer der overleggsdatoen er en annen "
+                     "enn i rapportfotoet."),
         },
         "near_duplicate_max_bits": near_bits,
         "contact_sheets": sheets,
@@ -622,16 +676,18 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     return summary
 
 
-def _tesseract_reader() -> Callable[[Path], float | None]:
-    """Ekte OCR-leser for DVR-overlegget (overlegg.les_overlegg).
+def _tesseract_readers() -> tuple[Callable[[Path], float | None], Callable[[Path], str | None]]:
+    """Ekte OCR-lesere for DVR-overlegget (overlegg.les_overlegg): meterstand og dato.
 
+    Begge deler samme OCR-resultat per bilde, så hvert bilde leses én gang.
     Tesseract sjekkes ved første bilde, etter at argumentene og målmappen er
     validert. Mangler tesseract, stopper kjøringen med en tydelig melding i
     stedet for at alle bilder ser uleselige ut og køen blir tom uten forklaring.
     """
     state: dict[str, Callable[[Path], object]] = {}
+    cache: dict[Path, object] = {}
 
-    def read(path: Path) -> float | None:
+    def overlay(path: Path):
         if "les" not in state:
             try:
                 from overlegg import les_overlegg, sjekk_tesseract
@@ -639,9 +695,16 @@ def _tesseract_reader() -> Callable[[Path], float | None]:
                 raise SystemExit(f"FEIL: OCR er påkrevd, men {exc.name} mangler. Kjør: pip install pytesseract") from exc
             print(f"tesseract {sjekk_tesseract()} funnet.", file=sys.stderr)
             state["les"] = les_overlegg
-        return state["les"](path).posisjon_m
+        if path not in cache:
+            cache[path] = state["les"](path)
+        return cache[path]
 
-    return read
+    return (lambda path: overlay(path).posisjon_m), (lambda path: overlay(path).dato)
+
+
+def _tesseract_reader() -> Callable[[Path], float | None]:
+    """Bare meterstand (beholdt for eldre kall)."""
+    return _tesseract_readers()[0]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -661,6 +724,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Kommaseparerte klasser fra rapportkodene: TK, RE eller TK,RE (standard).")
     parser.add_argument("--ocr-toleranse", type=float, default=OCR_TOLERANSE_M,
                         help="Største avvik i meter mellom OCR-lest meterstand og rapportens posisjon.")
+    parser.add_argument("--uten-datokontroll", action="store_true",
+                        help="Slå av kontrollen av at overleggsdatoen i video og rapportfoto er lik.")
     parser.add_argument("--no-contact-sheets", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.near_duplicate_bits <= 63:
@@ -668,11 +733,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.min_score is not None and not -1.0 <= args.min_score <= 1.0:
         parser.error("--min-score må være mellom -1 og 1")
     try:
+        meter_reader, date_reader = _tesseract_readers()
         summary = build(args.parsed_dir, args.out, args.pseudonym_map, args.known_images,
                         args.min_score, args.near_duplicate_bits, not args.no_contact_sheets,
                         tuple(part.strip().upper() for part in args.classes.split(",") if part.strip()),
-                        ocr_reader=_tesseract_reader(),
-                        ocr_tolerance_m=args.ocr_toleranse)
+                        ocr_reader=meter_reader,
+                        ocr_tolerance_m=args.ocr_toleranse,
+                        date_reader=None if args.uten_datokontroll else date_reader)
     except CandidateBuildError as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2

@@ -427,3 +427,44 @@ def test_samme_meter_i_ulike_strekk_er_ulike_observasjoner(tmp_path):
 def imread(path):
     data = np.fromfile(str(path), dtype=np.uint8)
     return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+
+def test_normaliser_dato_formater_fra_ekte_overlegg():
+    from build_report_tk_candidates import normaliser_dato
+    assert normaliser_dato("10-06-2026") == "2026-06-10"
+    assert normaliser_dato("2026-07-08") == "2026-07-08"
+    assert normaliser_dato("08.06.26 13:17") == "2026-06-08"     # antatt dag.måned.år
+    assert normaliser_dato("") is None and normaliser_dato(None) is None
+    assert normaliser_dato("99-99-2026") is None
+    assert normaliser_dato("6,40 M") is None
+
+
+def test_annen_inspeksjonsdato_avviser_kandidat_selv_med_riktig_meter(tmp_path):
+    # Rad 009 i stikkprøven: rapportfoto 24-03-2025, video 18-03-2026.
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    dates = {"k1.jpg": "18-03-2026"}
+    photo = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))[0]["image"]
+    dates[Path(photo).name] = "24-03-2025"
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6,
+                    date_reader=lambda p: dates.get(Path(p).name))
+    assert _rows(tmp_path / "out") == []
+    assert summary["counts"]["hoppet_over_annen_inspeksjonsdato"] == 1
+    assert summary["reconciliation"]["ok"]
+    assert summary["ocr_gate"]["date_check"] is True
+
+
+def test_datokontroll_velger_kandidat_med_samme_dato(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3), ("k2.jpg", 0.7, 6.4)], photo_ocr=6.3)
+    photo = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))[0]["image"]
+    dates = {"k1.jpg": "2025-03-24", "k2.jpg": "10-06-2026", Path(photo).name: "10.06.26"}
+    build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6,
+          date_reader=lambda p: dates.get(Path(p).name))
+    rows = _rows(tmp_path / "out")
+    assert len(rows) == 1 and rows[0]["video_candidate_rank"] == "2"
+
+
+def test_uleselig_dato_avgjor_ingenting(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6,
+          date_reader=lambda p: None if Path(p).name == "k1.jpg" else "10-06-2026")
+    assert len(_rows(tmp_path / "out")) == 1
