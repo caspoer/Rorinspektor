@@ -5,6 +5,7 @@ import BottomNav from '../components/BottomNav.jsx'
 import { getJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
+import { identifyReviewFindings } from '../lib/reviewObservations.js'
 import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
 import { T } from '../theme.js'
 
@@ -69,9 +70,10 @@ export default function Analyze() {
       setPhase('analyzing')
       const batchSize = settings.aiProvider === 'vlm' ? 1 : settings.aiProvider === 'yolo' ? 10 : 5
       setBatchProgress({ cur: 0, total: Math.ceil(frames.length / batchSize) })
-      const findings = await analyzeFrames(frames, segOrJob, (cur, total) => {
+      const results = await analyzeFrames(frames, segOrJob, (cur, total) => {
         setBatchProgress({ cur, total })
       })
+      const findings = identifyReviewFindings(results)
       try {
         sessionStorage.setItem(findingsKey, JSON.stringify(findings))
       } catch {

@@ -124,6 +124,24 @@ function mapSegment(row) {
   }
 }
 
+function writeObservation(db, { jobId, segmentId, userId, observation, timestamp }) {
+  const bbox = observation.bbox || null
+  const observationStatus = ['pending', 'confirmed', 'rejected'].includes(observation.status) ? observation.status : 'pending'
+  db.prepare(`INSERT INTO observations (id, job_id, segment_id, created_by_user_id, observation_type, code, name, severity, clock_position, note, distance_m, frame_time_s, confidence, status, bbox_cx, bbox_cy, bbox_w, bbox_h, source_file_id, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET segment_id=excluded.segment_id, observation_type=excluded.observation_type, code=excluded.code,
+                name=excluded.name, severity=excluded.severity, clock_position=excluded.clock_position, note=excluded.note,
+                distance_m=excluded.distance_m, frame_time_s=excluded.frame_time_s, confidence=excluded.confidence, status=excluded.status,
+                bbox_cx=excluded.bbox_cx, bbox_cy=excluded.bbox_cy, bbox_w=excluded.bbox_w, bbox_h=excluded.bbox_h,
+                source_file_id=excluded.source_file_id, updated_at=excluded.updated_at`)
+    .run(observation.id, jobId, segmentId, userId, requireText(observation.type || observation.observation_type, 'Observasjonstype', 160),
+      optionalText(observation.kode, 40), optionalText(observation.navn, 300), numberOrNull(observation.grad), optionalText(observation.klokke, 40),
+      optionalText(observation.merknad, 4000), numberOrNull(observation.avstand), numberOrNull(observation.frameTime), numberOrNull(observation.confidence),
+      observationStatus, bbox ? numberOrNull(bbox.cx) : null, bbox ? numberOrNull(bbox.cy) : null, bbox ? numberOrNull(bbox.w) : null,
+      bbox ? numberOrNull(bbox.h) : null, optionalText(observation.sourceFileId, 160) || null,
+      optionalText(observation.createdAt, 40) || timestamp, timestamp)
+}
+
 function mapObservation(row) {
   return {
     id: row.id, jobId: row.job_id, segmentId: row.segment_id, createdByUserId: row.created_by_user_id,
@@ -1077,21 +1095,7 @@ export function createAppServer({
                 Number.isInteger(segment.sortOrder) ? segment.sortOrder : sortOrder, optionalText(segment.createdAt, 40) || timestamp, timestamp)
 
             for (const observation of Array.isArray(segment.obs) ? segment.obs : []) {
-              const bbox = observation.bbox || null
-              const observationStatus = ['pending', 'confirmed', 'rejected'].includes(observation.status) ? observation.status : 'pending'
-              db.prepare(`INSERT INTO observations (id, job_id, segment_id, created_by_user_id, observation_type, code, name, severity, clock_position, note, distance_m, frame_time_s, confidence, status, bbox_cx, bbox_cy, bbox_w, bbox_h, source_file_id, created_at, updated_at)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                          ON CONFLICT(id) DO UPDATE SET segment_id=excluded.segment_id, observation_type=excluded.observation_type, code=excluded.code,
-                            name=excluded.name, severity=excluded.severity, clock_position=excluded.clock_position, note=excluded.note,
-                            distance_m=excluded.distance_m, frame_time_s=excluded.frame_time_s, confidence=excluded.confidence, status=excluded.status,
-                            bbox_cx=excluded.bbox_cx, bbox_cy=excluded.bbox_cy, bbox_w=excluded.bbox_w, bbox_h=excluded.bbox_h,
-                            source_file_id=excluded.source_file_id, updated_at=excluded.updated_at`)
-                .run(observation.id, params.jobId, segment.id, user.id, requireText(observation.type || observation.observation_type, 'Observasjonstype', 160),
-                  optionalText(observation.kode, 40), optionalText(observation.navn, 300), numberOrNull(observation.grad), optionalText(observation.klokke, 40),
-                  optionalText(observation.merknad, 4000), numberOrNull(observation.avstand), numberOrNull(observation.frameTime), numberOrNull(observation.confidence),
-                  observationStatus, bbox ? numberOrNull(bbox.cx) : null, bbox ? numberOrNull(bbox.cy) : null, bbox ? numberOrNull(bbox.w) : null,
-                  bbox ? numberOrNull(bbox.h) : null, optionalText(observation.sourceFileId, 160) || null,
-                  optionalText(observation.createdAt, 40) || timestamp, timestamp)
+              writeObservation(db, { jobId: params.jobId, segmentId: segment.id, userId: user.id, observation, timestamp })
               observationCount += 1
             }
           }
@@ -1124,6 +1128,47 @@ export function createAppServer({
           db.exec('ROLLBACK')
           throw error
         }
+      }
+
+      params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/segments\/(?<segmentId>[^/]+)\/review-observations$/)
+      if (params && req.method === 'POST') {
+        assertMutationOrigin(req)
+        const user = authenticate(req)
+        jobRowFor(user, params.jobId)
+        const body = await readJson(req)
+        const { jobId, segmentId } = params
+        if (!Array.isArray(body?.observations) || !body.observations.length) {
+          throw new HttpError(400, 'Minst én bekreftet observasjon kreves.')
+        }
+        const timestamp = nowIso()
+        const observations = db.prepare('SELECT * FROM observations WHERE job_id=? AND segment_id=? ORDER BY rowid')
+        db.exec('BEGIN IMMEDIATE')
+        let saved
+        try {
+          if (!db.prepare('SELECT id FROM segments WHERE job_id=? AND id=?').get(jobId, segmentId)) {
+            throw new HttpError(404, 'Fant ikke rørstrekket i oppdraget.')
+          }
+          const findExisting = db.prepare('SELECT job_id, segment_id, source_file_id FROM observations WHERE id=?')
+          for (const observation of body.observations) {
+            const id = requireText(observation?.id, 'Observasjons-ID', 160)
+            if (!id.startsWith('OBS-REVIEW-') || observation.status !== 'confirmed') {
+              throw new HttpError(400, 'Bare bekreftede AI-funn kan lagres her.')
+            }
+            const existing = findExisting.get(id)
+            if (existing && (existing.job_id !== jobId || existing.segment_id !== segmentId)) {
+              throw new HttpError(409, 'Observasjonen er knyttet til et annet rørstrekk.')
+            }
+            writeObservation(db, { jobId, segmentId, userId: user.id, timestamp,
+              observation: { ...observation, id, sourceFileId: existing?.source_file_id } })
+          }
+          db.prepare('UPDATE jobs SET updated_at=? WHERE id=?').run(timestamp, jobId)
+          saved = observations.all(jobId, segmentId).map(mapObservation)
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        return sendJson(res, 200, { observations: saved }, headers)
       }
 
       params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)$/)
