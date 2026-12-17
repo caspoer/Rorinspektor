@@ -4,7 +4,8 @@ Skrevet av Claude etter Caspers føring 17.12.2026: YOLO, Qwen-VLM og OCR skal k
 hver komponent gjør det den er best på, og modelltrening krever Caspers godkjenning etter at
 kontrollportene er bestått.
 
-Ingen trening er startet. Ingen data er lest. Planen bygger bare på kode og dokumenter i git.
+Ingen trening er startet. Ingen data på Caspers PC er lest. Planen bygger bare på kode, dokumenter og
+tellefiler i git.
 
 Filer og tall gjelder `claude/kind-allen-mhgaw9` (commit `041356e`) når ikke annet står. Den grenen
 er langt foran default-grenen for ML-arbeidet.
@@ -55,6 +56,9 @@ målingene viser hva som virker.
   aldri negativt (CLAUDE.md).
 - Mål: frysepolicyen over er et minimum for å fryse, ikke nok for et testtall man kan stole på (se
   steg 5). Vedtatt mål: minst 25 positive per klasse i testsettet, fra minst 10 ulike inspeksjoner.
+  **For første modell (`fp-tk-v1`): minst 30 TK fra minst 10 ulike adressegrupper (beslutning 10).**
+- TK-negative i `fp-tk-v1`: negative under `fp-tk-re-v1`, og bilder med bare RE som er registrert
+  som vurdert for TK. Andre bilder med bare RE blir `uavklart_for_TK` (beslutning 9).
 - Hvem: Casper vurderer. Claude lager køer, kontaktark og forslag.
 
 ### Steg 2 – kontroll av etiketter, klassebalanse og duplikater
@@ -71,6 +75,9 @@ duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
 
 - Split per gruppe, aldri per bilde. Grupper som deler video (`videoSha256`) skal slås sammen før
   split. Det er planlagt i ML-009.2-unntaket for Codex i AGENTS.md, ikke gjort ennå.
+- **For `fp-tk-v1`: gruppen er en pseudonymisert adressegruppe (beslutning 11)**, slik at ingen rør
+  deles mellom splittene. Se avsnitt 3.5 i Codex-forslaget. Hva som skjer med bilder uten adresse,
+  er åpent (se avsnitt 6).
 - `training/kildelekkasje.py` kontrollerer lekkasje på tvers av datakilder med union-find over video,
   inspeksjon og bilde-SHA.
 - `server/training_contract.py` krever frosset datasett med fingeravtrykk før en treningsoppgave starter.
@@ -87,7 +94,10 @@ duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
   modell på val og test sammen med modellens SHA-256 og et fingeravtrykk av evalueringsdataene.
   `sammenlign` velger terskel per modell bare på validering, evaluerer test med samme matching som
   `server/candidate_evaluation.py`, og regner parvis bootstrap over inspeksjonsgrupper. Den stopper
-  hvis bilde, label eller split er endret etter at prediksjonene ble laget.
+  hvis bilde, label eller split er endret etter at prediksjonene ble laget. Den avviser også modeller
+  med et annet innebygd klassekart, og manifest der en gruppe står i mer enn én split.
+- Verktøyet støtter ennå ikke `fp-tk-v1` (én klasse, uten FP). Det kommer etter at Codex har lagt
+  taksonomien inn i `server/dataset_taxonomies.json` (se avsnitt 5).
 - `server/candidate_evaluation.py` lagrer bare samletall, ikke prediksjoner per bilde. Derfor lager
   verktøyet egne prediksjonsfiler.
 
@@ -95,6 +105,8 @@ duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
 
 - Per klasse: TP, FP, FN, presisjon, recall og F1 (finnes). Makro-F1 over TK og RE, ikke mikro. FP
   rapporteres i tillegg som `TK ∪ RE`.
+- **For `fp-tk-v1`: bare TK.** FP rapporteres ikke (beslutning 7). RE-tallene i datasettet
+  (forekomster og antall ulike rør) rapporteres ved siden av (beslutning 12).
 - Bomtyper finnes allerede (`wrong_structure` er forveksling TK/RE). Falske alarmer mangler
   tilsvarende inndeling.
 - Usikkerhet: med få positive testeksempler sier tallet lite. 95 % Wilson-intervall for recall 0,90:
@@ -128,8 +140,9 @@ En kandidat erstatter dagens modell bare når alt dette er oppfylt:
    (parvis, over inspeksjoner) er over 0.
 3. Ingen klasse har lavere recall enn grunnlinjen med mer enn 0,05 (beslutning 3). Et fall på
    nøyaktig 0,05 er lov.
-4. Testsettet har minst 25 positive per klasse, fra minst 10 ulike inspeksjoner. Ellers er
-   resultatet `ikke_konkluderbar`, uansett tall.
+4. Testsettet har minst 25 positive per klasse, fra minst 10 ulike inspeksjoner. For `fp-tk-v1`
+   gjelder minst 30 TK fra minst 10 ulike adressegrupper. Ellers er resultatet `ikke_konkluderbar`,
+   uansett tall.
 5. De fire godkjenningene i appen er gitt.
 
 Punkt 2, 3 og 4 kontrolleres av `training/sammenlign_modeller.py`. Punkt 1 kontrolleres for det frosne
@@ -147,7 +160,8 @@ forbedringen ikke dokumentert.
 | Lekkasje | `kildelekkasje.py` med faktisk split | 0 grupper i mer enn én split |
 | Proveniens | `training_contract.py` | frosset, fingeravtrykk stemmer |
 | Manuelle attesteringer | ML-002-portene | overlegg maskert, fysisk gruppe og hash-semantikk attestert |
-| Testsettets størrelse | rapporten fra steg 2 | minst målet i beslutning 1 |
+| Testsettets størrelse | rapporten fra steg 2 | minst målet i beslutning 1 (`fp-tk-re-v1`) eller 10 (`fp-tk-v1`) |
+| Taksonomi og splitt | Caspers godkjenning | `fp-tk-v1`, splitt og krav godkjent (beslutning 13) |
 | Nye videoer | manifest fra steg 6 | reservert og bevist utenfor alle splitter |
 
 Når alle er bestått, legger Claude fram en treningsforespørsel med datasettets fingeravtrykk, konfig,
@@ -163,12 +177,16 @@ forventet kjøretid og hva som evalueres. **Trening starter bare etter Caspers s
 
 ## 5. Neste skritt for Claude (krever ikke data eller GPU)
 
-1. **Gjort 17.12.2026:** `training/sammenlign_modeller.py` med 18 tester på syntetiske data
-   (`training/tests/test_sammenlign_modeller.py`). Ikke kjørt mot ekte modeller eller data.
+1. **Gjort 17.12.2026:** `training/sammenlign_modeller.py` med 30 tester på syntetiske data
+   (`training/tests/test_sammenlign_modeller.py`), også kontroll av klassekart og gruppelekkasje
+   etter funn fra Codex og Copilot. Ikke kjørt mot ekte modeller eller data.
 2. Inndeling av falske alarmer (bakgrunn, feil klasse, dobbeltdeteksjon, lokaliseringsfeil) som eget
    skript i `training/`, så `server/candidate_evaluation.py` ikke endres uten avtale.
 3. OCR-evaluering mot manuelt avleste overlegg (meter, rotasjon, fall), med mal for avlesning.
 4. Manifest og kontroll for settet med nye videoer (steg 6).
+5. TK-støtte i sammenligningsverktøyet: én klasse, uten FP, standardkrav 30 TK og 10 adressegrupper
+   for `fp-tk-v1`. Gjøres etter at Codex har lagt inn `fp-tk-v1`.
+6. Lokalt skript som lager adressegruppenøkler (HMAC med lokal nøkkel) på Caspers PC (beslutning 11).
 
 ## 6. Beslutninger
 
@@ -197,6 +215,7 @@ ikke. Tillegget går foran beslutning 1 og 1b for den første modellen.
 | 11 | Splitt per pseudonymisert **adressegruppe**, slik at ingen rør deles mellom splittene. |
 | 12 | RE-tallene (forekomster og antall ulike rør) rapporteres sammen med TK. |
 | 13 | Ingen trening før Casper har godkjent splitt, krav og `fp-tk-v1`. |
+| 14 | Eksisterende negative uten scope (`negative_confirmed` og `NEGATIVE`) telles først. Ingen migrering. |
 
 Endringene i låste filer står i `.codex_review/FORSLAG_TIL_CODEX_TK_FORSTE_MODELL_FP_TK_V1_20261217.md`.
 Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever omtrent 200 TK totalt.
@@ -205,6 +224,9 @@ Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever om
 
 1. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
    Anbefaling: mål først, bestem etterpå. ±15° er et foreløpig tall.
+2. **Bilder uten adresse** (for eksempel Zapit-video med bare inspeksjonskode). Anbefaling: slå
+   opp adressen i den lokale koblingstabellen på Caspers PC, og hold bilder uten treff utenfor
+   (`uten_adressegruppe`).
 
 ### Forklaring: toleranse for OCR-rotasjon
 
