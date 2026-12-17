@@ -2,12 +2,16 @@
 
 Hovedregler:
 
-* Splitten skjer på video-ID, aldri per bilde — naboframes av samme skade
-  skal ikke havne på begge sider.
+* Splitten skjer per inspeksjon, aldri per bilde eller per videofil. Gruppen
+  leses fra ``annotations/inspection_groups.csv`` (se ``inspection_groups``).
+  Grupper som deler video, slås sammen. Mangler en video gruppe, nektes
+  byggingen, eller fryseporten feiler når ``allow_video_split`` er satt.
 * Validering og test skrives én gang per datasett-ID og låses med SHA-256.
 * Fryseporten fra taksonomien evalueres og lagres i ``gate_report.json``.
-* Umerkede bilder holdes utenfor. Bare tom label-fil eller eksplisitt
-  markering i ``annotations/confirmed_negatives.txt`` gir et negativt bilde.
+* Umerkede bilder holdes utenfor. Bare eksplisitt markering i
+  ``annotations/confirmed_negatives.txt`` gir et negativt bilde. En tom
+  label-fil uten markering telles som ``emptyLabelUnconfirmed`` og holdes
+  utenfor: den skiller ikke et vurdert bilde fra et som er lagret uten bokser.
 """
 from __future__ import annotations
 
@@ -39,10 +43,12 @@ from yolo_trainer.project import (
     project_dir,
     project_manifest,
 )
+from yolo_trainer.inspection_groups import GROUPS_FILE, read_group_rows, resolve_split_groups
 from yolo_trainer.video_ingest import all_frame_entries, DUPLICATE, EXCLUDED_BLUR
 
 DATASET_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 SPLITS = ("train", "val", "test")
+EMPTY_LABEL_LIST = "empty_label_unconfirmed.txt"
 
 
 class LabelError(ValueError):
@@ -206,15 +212,16 @@ def evaluate_gate(
 def _find_cross_group_duplicates(
     selected: list[dict[str, Any]],
 ) -> list[tuple[str, list[str]]]:
-    """Finn identiske bildefiler som opptrer i flere videogrupper.
+    """Finn identiske bildefiler som opptrer i flere splittgrupper.
 
     Samme fysiske opptak lastet opp to ganger skal ikke havne på hver sin side
-    av splitten; det ville gitt lekkasje mellom train/val/test.
+    av splitten; det ville gitt lekkasje mellom train/val/test. Innen samme
+    splittgruppe havner kopiene uansett i samme splitt.
     """
     groups_by_digest: dict[str, set[str]] = {}
     for item in selected:
         digest = sha256_file(item["image"])
-        groups_by_digest.setdefault(digest, set()).add(item["video_id"])
+        groups_by_digest.setdefault(digest, set()).add(item["group"])
     return [
         (digest, sorted(groups))
         for digest, groups in groups_by_digest.items()
@@ -243,6 +250,7 @@ def build_dataset(
     train_fraction: float = 0.70,
     val_fraction: float = 0.15,
     test_fraction: float = 0.15,
+    allow_video_split: bool = False,
 ) -> dict[str, Any]:
     import yolo_trainer.config as config
 
@@ -266,9 +274,8 @@ def build_dataset(
     images_dir = source / "images"
 
     unlabeled = 0
-    excluded_unclear = 0
+    empty_unconfirmed: list[str] = []
     selected: list[dict[str, Any]] = []
-    group_of: dict[str, str] = {}
 
     for row in manifest:
         stem = row["stem"]
@@ -292,21 +299,17 @@ def build_dataset(
         if not has_label_file and not marked_negative:
             unlabeled += 1
             continue
-        if has_label_file and not boxes and not marked_negative:
-            # Tom label-fil er den dokumenterte negative-konvensjonen.
-            marked_negative = True
         if not boxes and not marked_negative:
-            excluded_unclear += 1
+            # Tom label-fil uten markering: ikke vurdert som negativ.
+            empty_unconfirmed.append(stem)
             continue
-        group = row["video_id"]
-        group_of.setdefault(group, group)
         selected.append(
             {
                 "stem": stem,
                 "image": image_path,
                 "boxes": boxes,
                 "negative": marked_negative and not boxes,
-                "video_id": group,
+                "video_id": row["video_id"],
             }
         )
 
@@ -316,6 +319,17 @@ def build_dataset(
             "Ingen merkede bilder i prosjektet. Merk minst én boks eller bekreft et negativt bilde.",
         )
 
+    video_ids = {item["video_id"] for item in selected}
+    groups_path = source / "annotations" / GROUPS_FILE
+    resolution = resolve_split_groups(
+        video_ids,
+        read_group_rows(groups_path) if groups_path.is_file() else [],
+        allow_video_fallback=allow_video_split,
+        path=groups_path,
+    )
+    for item in selected:
+        item["group"] = resolution.split_group[item["video_id"]]
+
     duplicates = _find_cross_group_duplicates(selected)
     if duplicates:
         summary = "; ".join(
@@ -323,13 +337,13 @@ def build_dataset(
         )
         raise TrainerError(
             409,
-            "Identiske bilder finnes i flere videogrupper, så splitten ville lekke: "
+            "Identiske bilder finnes i flere splittgrupper, så splitten ville lekke: "
             + summary
             + ". Fjern dupliserte videoer eller merk dem som ekskludert før bygging.",
         )
 
     assignment = _split_groups(
-        sorted(group_of),
+        sorted(set(resolution.split_group.values())),
         seed,
         train_fraction,
         val_fraction,
@@ -353,7 +367,7 @@ def build_dataset(
         (target / "labels" / split).mkdir(parents=True, exist_ok=True)
 
     for item in selected:
-        split = assignment[item["video_id"]]
+        split = assignment[item["group"]]
         image_target = target / "images" / split / item["image"].name
         label_target = target / "labels" / split / f"{item['stem']}.txt"
         shutil.copy2(item["image"], image_target)
@@ -380,6 +394,7 @@ def build_dataset(
             {
                 "split": split,
                 "video_id": item["video_id"],
+                "group": item["group"],
                 "image": image_relative,
                 "label": label_relative,
                 "imageSha256": image_hash,
@@ -402,9 +417,17 @@ def build_dataset(
     gate["taxonomyVersion"] = taxonomy["version"]
     gate["datasetID"] = resolved_id
     gate["loadedTestCount"] = split_payload["test"]["images"]
+    gate["splitGrouping"] = resolution.summary()
+    if resolution.missing:
+        gate["failures"].append(
+            f"{len(resolution.missing)} av {len(video_ids)} videoer mangler inspeksjonsgruppe i "
+            f"annotations/{GROUPS_FILE}; splitten er da per videofil, ikke per inspeksjon."
+        )
+        gate["passed"] = False
 
-    excluded = _collect_exclusions(set(group_of))
+    excluded = _collect_exclusions(video_ids)
     gate["totals"]["unlabeled"] = unlabeled
+    gate["totals"]["emptyLabelUnconfirmed"] = len(empty_unconfirmed)
     gate["totals"].update(excluded)
 
     fingerprint_payload = {
@@ -417,6 +440,7 @@ def build_dataset(
             "test": test_fraction,
         },
         "groups": assignment,
+        "videoGroups": resolution.split_group,
         "files": [
             {
                 "image": item["image"],
@@ -445,6 +469,9 @@ def build_dataset(
             "test": test_fraction,
         },
         "groups": assignment,
+        "videoGroups": resolution.split_group,
+        "groupAliases": resolution.aliases,
+        "splitGrouping": resolution.summary(),
         "splits": split_payload,
         "fingerprint": fingerprint,
     }
@@ -478,10 +505,20 @@ def build_dataset(
             },
             "totals": gate["totals"],
             "classRatio": gate["classRatio"],
-            "excludedUnclear": excluded_unclear,
+            "emptyLabelUnconfirmed": len(empty_unconfirmed),
+            "splitGrouping": resolution.summary(),
             "builtAt": now_iso(),
         },
     )
+    if empty_unconfirmed:
+        (target / EMPTY_LABEL_LIST).write_text(
+            f"# Tom label-fil uten oppføring i annotations/{CONFIRMED_NEGATIVES_FILE}.\n"
+            f"# Ikke brukt som negativ. Vurder bildet og før stemet i {CONFIRMED_NEGATIVES_FILE}\n"
+            "# hvis det er et bekreftet negativt bilde; ellers EXCLUDE eller merk funn.\n"
+            + "".join(f"{stem}\n" for stem in sorted(empty_unconfirmed)),
+            encoding="utf-8",
+            newline="\n",
+        )
 
     return {
         "datasetID": resolved_id,

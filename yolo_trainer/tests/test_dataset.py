@@ -69,10 +69,23 @@ class WorkspaceTestCase(unittest.TestCase):
             )
         return video_ids
 
-    def make_project(self, name: str = "proj", **kwargs: int) -> None:
+    def make_project(
+        self,
+        name: str = "proj",
+        groups: dict[str, str] | None = None,
+        write_groups: bool = True,
+        **kwargs: int,
+    ) -> None:
+        """Lag et merket prosjekt.
+
+        Negative bilder får tom label-fil *og* oppføring i
+        confirmed_negatives.txt, slik regelen krever. Som standard får hver
+        video sin egen inspeksjonsgruppe; ``groups`` overstyrer.
+        """
         video_ids = self.populate(**kwargs)
         create_project(name, video_ids=video_ids)
         labels = project_dir(name) / "labels"
+        negative_stems: list[str] = []
         for row in project_manifest(name):
             index = int(row["source_frame"]) // 50
             stem = row["stem"]
@@ -84,6 +97,22 @@ class WorkspaceTestCase(unittest.TestCase):
                 )
             elif index < class_boxes * 4 + negatives:
                 (labels / f"{stem}.txt").write_text("", encoding="utf-8", newline="\n")
+                negative_stems.append(stem)
+        marker = project_dir(name) / "annotations" / "confirmed_negatives.txt"
+        with marker.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write("".join(f"{stem}\n" for stem in negative_stems))
+        if write_groups:
+            mapping = groups or {video: f"INSP{number:02d}" for number, video in enumerate(video_ids)}
+            self.write_groups(name, [(video, group, "") for video, group in mapping.items()])
+
+    def write_groups(self, name: str, rows: list[tuple[str, str, str]]) -> None:
+        path = project_dir(name) / "annotations" / "inspection_groups.csv"
+        path.write_text(
+            "video_id,inspeksjonsgruppe,video_key\n"
+            + "".join(f"{video},{group},{key}\n" for video, group, key in rows),
+            encoding="utf-8",
+            newline="\n",
+        )
 
 
 class ProjectExtensionTests(WorkspaceTestCase):
@@ -193,7 +222,7 @@ class BuildDatasetTests(WorkspaceTestCase):
         stats = json.loads(
             (Path(result["path"]) / "dataset_stats.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(stats["excludedUnclear"], 0)
+        self.assertEqual(stats["emptyLabelUnconfirmed"], 0)
         for split in ("train", "val", "test"):
             self.assertEqual(result["gate"]["counts"][split]["images"], 10)
 
@@ -201,7 +230,8 @@ class BuildDatasetTests(WorkspaceTestCase):
         self.make_project()
         row = project_manifest("proj")[0]
         marker = project_dir("proj") / "annotations" / "confirmed_negatives.txt"
-        marker.write_text(row["stem"] + "\n", encoding="utf-8", newline="\n")
+        with marker.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(row["stem"] + "\n")
         self.assertIn(row["stem"], confirmed_negatives("proj"))
 
         with self.assertRaises(TrainerError) as raised:
@@ -238,6 +268,212 @@ class BuildDatasetTests(WorkspaceTestCase):
             build_dataset("proj", dataset_id="ds-few", seed=42)
         self.assertEqual(raised.exception.status_code, 409)
         self.assertIn("minst 3", raised.exception.detail)
+
+
+SHA_A = "a" * 64
+SHA_B = "b" * 64
+
+
+class NegativeRuleTests(WorkspaceTestCase):
+    def test_empty_label_without_marker_is_not_negative(self) -> None:
+        self.make_project(class_boxes=2, negatives=2)
+        marker = project_dir("proj") / "annotations" / "confirmed_negatives.txt"
+        marker.write_text("# ingen bekreftede negative\n", encoding="utf-8", newline="\n")
+
+        result = build_dataset("proj", dataset_id="ds-empty", seed=42)
+
+        totals = result["gate"]["totals"]
+        self.assertEqual(totals["negatives"], 0)
+        self.assertEqual(totals["emptyLabelUnconfirmed"], 6)
+        self.assertEqual(totals["images"], 24)
+        self.assertTrue(
+            any("negative" in failure for failure in result["gate"]["failures"]),
+            result["gate"]["failures"],
+        )
+        listed = (Path(result["path"]) / "empty_label_unconfirmed.txt").read_text(encoding="utf-8")
+        stems = [line for line in listed.splitlines() if line and not line.startswith("#")]
+        self.assertEqual(len(stems), 6)
+        files = [
+            key
+            for split in result["manifest"]["splits"].values()
+            for key in split["files"]
+        ]
+        self.assertFalse(any(stem in key for stem in stems for key in files))
+
+    def test_marked_negative_counts_with_or_without_label_file(self) -> None:
+        self.make_project(class_boxes=2, negatives=2)
+        rows = project_manifest("proj")
+        negative = next(
+            row for row in rows if int(row["source_frame"]) // 50 == 2 * 4
+        )
+        (project_dir("proj") / "labels" / f"{negative['stem']}.txt").unlink()
+
+        result = build_dataset("proj", dataset_id="ds-marked", seed=42)
+
+        self.assertEqual(result["gate"]["totals"]["negatives"], 6)
+        self.assertEqual(result["gate"]["totals"]["emptyLabelUnconfirmed"], 0)
+        self.assertFalse((Path(result["path"]) / "empty_label_unconfirmed.txt").exists())
+
+    def test_new_project_documents_the_rules(self) -> None:
+        self.populate(videos=1, class_boxes=1, negatives=1)
+        create_project("ny", video_ids=["vid0"])
+        annotations = project_dir("ny") / "annotations"
+        self.assertEqual(
+            (annotations / "inspection_groups.csv").read_text(encoding="utf-8"),
+            "video_id,inspeksjonsgruppe,video_key\n",
+        )
+        readme = (project_dir("ny") / "README.txt").read_text(encoding="utf-8")
+        self.assertIn("En tom label-fil alene er ikke nok", readme)
+        self.assertNotIn("lagre tom label-fil", readme)
+
+
+class InspectionSplitTests(WorkspaceTestCase):
+    def _files_by_video(self, result: dict) -> dict[str, set[str]]:
+        dataset = load_dataset(result["datasetID"])
+        video_groups = dataset["manifest"]["videoGroups"]
+        assignment = dataset["manifest"]["groups"]
+        return {video: {assignment[group]} for video, group in video_groups.items()}
+
+    def test_videos_from_same_inspection_share_split(self) -> None:
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
+        result = build_dataset("proj", dataset_id="ds-insp", seed=42)
+
+        self.assertTrue(result["gate"]["passed"], result["gate"]["failures"])
+        manifest = result["manifest"]
+        self.assertEqual(manifest["videoGroups"]["vid0"], "ZZ9001")
+        self.assertEqual(manifest["videoGroups"]["vid1"], "ZZ9001")
+        self.assertEqual(sorted(manifest["groups"]), ["ZZ9001", "ZZ9002", "ZZ9003"])
+        splits = self._files_by_video(result)
+        self.assertEqual(splits["vid0"], splits["vid1"])
+        grouping = result["gate"]["splitGrouping"]
+        self.assertEqual(grouping["basis"], "inspeksjon")
+        self.assertEqual(grouping["videos"], 4)
+        self.assertEqual(grouping["splitGroups"], 3)
+        self.assertEqual(grouping["videosWithoutInspectionGroup"], 0)
+
+    def test_missing_mapping_is_rejected(self) -> None:
+        self.make_project(write_groups=False)
+        with self.assertRaises(TrainerError) as raised:
+            build_dataset("proj", dataset_id="ds-nomap", seed=42)
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("3 av 3 videoer mangler inspeksjonsgruppe", raised.exception.detail)
+        self.assertFalse((config.datasets_root() / "ds-nomap" / "images").exists())
+
+    def test_partial_mapping_is_rejected(self) -> None:
+        self.make_project(groups={"vid0": "ZZ9001", "vid1": "ZZ9002"})
+        with self.assertRaises(TrainerError) as raised:
+            build_dataset("proj", dataset_id="ds-partial", seed=42)
+        self.assertIn("1 av 3 videoer", raised.exception.detail)
+
+    def test_allow_video_split_builds_but_gate_fails_and_training_is_refused(self) -> None:
+        self.make_project(write_groups=False)
+        result = build_dataset("proj", dataset_id="ds-videosplit", seed=42, allow_video_split=True)
+
+        gate = result["gate"]
+        self.assertFalse(gate["passed"])
+        self.assertTrue(any("per videofil" in failure for failure in gate["failures"]))
+        self.assertEqual(gate["splitGrouping"]["basis"], "delvis_videofil")
+        self.assertEqual(gate["splitGrouping"]["videosWithoutInspectionGroup"], 3)
+        stored = load_dataset("ds-videosplit")["gate"]
+        self.assertFalse(stored["passed"])
+
+        with self.assertRaises(TrainerError) as raised:
+            start_training({"dataset_id": "ds-videosplit"})
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_shared_video_key_merges_groups(self) -> None:
+        self.make_project(videos=4, write_groups=False)
+        self.write_groups(
+            "proj",
+            [
+                ("vid0", "ZZ9001", SHA_A),
+                ("vid1", "ZZ9009", SHA_A.upper()),
+                ("vid2", "ZZ9002", ""),
+                ("vid3", "ZZ9003", "V-0000000000000001"),
+            ],
+        )
+        result = build_dataset("proj", dataset_id="ds-key", seed=42)
+
+        manifest = result["manifest"]
+        self.assertEqual(manifest["videoGroups"]["vid1"], "ZZ9001")
+        self.assertEqual(manifest["groupAliases"]["ZZ9009"], "ZZ9001")
+        self.assertEqual(result["gate"]["splitGrouping"]["mergedGroups"], 1)
+        splits = self._files_by_video(result)
+        self.assertEqual(splits["vid0"], splits["vid1"])
+
+    def test_video_in_two_inspections_merges_them(self) -> None:
+        self.make_project(videos=4, write_groups=False)
+        self.write_groups(
+            "proj",
+            [
+                ("vid0", "ZZ9005", ""),
+                ("vid0", "ZZ9001", ""),
+                ("vid1", "ZZ9005", ""),
+                ("vid2", "ZZ9002", ""),
+                ("vid3", "ZZ9003", ""),
+            ],
+        )
+        result = build_dataset("proj", dataset_id="ds-two", seed=42)
+
+        grouping = result["gate"]["splitGrouping"]
+        self.assertEqual(grouping["videosInSeveralGroups"], 1)
+        self.assertEqual(result["manifest"]["videoGroups"]["vid1"], "ZZ9001")
+        splits = self._files_by_video(result)
+        self.assertEqual(splits["vid0"], splits["vid1"])
+
+    def test_conflicting_video_keys_are_rejected(self) -> None:
+        self.make_project(write_groups=False)
+        self.write_groups(
+            "proj",
+            [
+                ("vid0", "ZZ9001", SHA_A),
+                ("vid0", "ZZ9001", SHA_B),
+                ("vid1", "ZZ9002", ""),
+                ("vid2", "ZZ9003", ""),
+            ],
+        )
+        with self.assertRaises(TrainerError) as raised:
+            build_dataset("proj", dataset_id="ds-conflict-key", seed=42)
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("to ulike video_key", raised.exception.detail)
+
+    def test_invalid_rows_are_rejected_with_line_numbers(self) -> None:
+        self.make_project(write_groups=False)
+        self.write_groups(
+            "proj",
+            [
+                ("vid0", "ZZ9001", "ikke-en-nokkel"),
+                ("vid1", "ugyldig gruppe", ""),
+                ("vid2", "ZZ9003", ""),
+            ],
+        )
+        with self.assertRaises(TrainerError) as raised:
+            build_dataset("proj", dataset_id="ds-invalid", seed=42)
+        detail = raised.exception.detail
+        self.assertIn("linje 2", detail)
+        self.assertIn("linje 3", detail)
+        self.assertNotIn("ugyldig gruppe", detail)
+
+    def test_identical_images_within_one_inspection_are_allowed(self) -> None:
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
+        rows = project_manifest("proj")
+        first = next(row for row in rows if row["video_id"] == "vid0")
+        other = next(row for row in rows if row["video_id"] == "vid1")
+        source = project_dir("proj") / "images" / first["image"]
+        (project_dir("proj") / "images" / other["image"]).write_bytes(source.read_bytes())
+
+        result = build_dataset("proj", dataset_id="ds-same-insp", seed=42)
+        self.assertTrue(result["gate"]["passed"], result["gate"]["failures"])
+
+    def test_mapping_change_changes_fingerprint(self) -> None:
+        self.make_project(videos=4, groups={"vid0": "ZZ9001", "vid1": "ZZ9001", "vid2": "ZZ9002", "vid3": "ZZ9003"})
+        first = build_dataset("proj", dataset_id="ds-fp-1", seed=42)
+        self.write_groups(
+            "proj",
+            [("vid0", "ZZ9001", ""), ("vid1", "ZZ9004", ""), ("vid2", "ZZ9002", ""), ("vid3", "ZZ9003", "")],
+        )
+        second = build_dataset("proj", dataset_id="ds-fp-2", seed=42)
+        self.assertNotEqual(first["fingerprint"], second["fingerprint"])
 
 
 class TrainingGateTests(WorkspaceTestCase):

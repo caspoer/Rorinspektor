@@ -7,10 +7,14 @@ Konvensjoner:
 
 * ``images/<video_id>__frame_000000123.jpg`` — hardlenke til kandidatframen.
 * ``labels/<samme stem>.txt`` — YOLO-format, én linje per boks.
-* Tom label-fil = bekreftet negativt bilde.
 * Stem i ``annotations/confirmed_negatives.txt`` = bekreftet negativt bilde.
+  Dette er den eneste måten å bekrefte et negativt bilde på.
+* Tom label-fil uten markering er *ikke* negativ. Den skiller ikke et vurdert
+  bilde fra et som bare er lagret uten bokser, og holdes utenfor datasettet.
 * Mangler både label-fil og markering, er bildet *umerket* og holdes utenfor
   datasettet. Umerket bilde er aldri automatisk negativt.
+* ``annotations/inspection_groups.csv`` knytter hver video_id til en
+  inspeksjonsgruppe. Splitten går per inspeksjon (se ``inspection_groups``).
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ from yolo_trainer.config import (
     now_iso,
     projects_root,
 )
+from yolo_trainer.inspection_groups import GROUPS_FILE, KEY_COLUMN, REQUIRED_COLUMNS
 from yolo_trainer.video_ingest import CANDIDATE, all_frame_entries
 
 FOLDERS = [
@@ -49,6 +54,22 @@ CONFIRMED_NEGATIVES_FILE = "confirmed_negatives.txt"
 MANIFEST_NAME = "manifest.csv"
 PROJECT_FILE = "project.json"
 PROJECT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+NEGATIVES_HEADER = (
+    "# Ett bildestem per linje = bekreftet negativt bilde (ingen funn).\n"
+    "# Bare stem oppført her er negative. En tom label-fil alene er ikke nok.\n"
+    "# Bilder uten label-fil og uten oppføring her er umerkede og holdes utenfor datasettet.\n"
+)
+GROUPS_HEADER = ",".join((*REQUIRED_COLUMNS, KEY_COLUMN)) + "\n"
+
+
+def _write_annotation_templates(target: Path) -> None:
+    """Lag tomme maler for negative og inspeksjonsgrupper. Overskriver aldri."""
+    negatives = target / "annotations" / CONFIRMED_NEGATIVES_FILE
+    if not negatives.is_file():
+        negatives.write_text(NEGATIVES_HEADER, encoding="utf-8", newline="\n")
+    groups = target / "annotations" / GROUPS_FILE
+    if not groups.is_file():
+        groups.write_text(GROUPS_HEADER, encoding="utf-8", newline="\n")
 
 
 def project_dir(name: str) -> Path:
@@ -155,12 +176,7 @@ def create_project(
         writer.writeheader()
         writer.writerows(rows)
 
-    (target / "annotations" / CONFIRMED_NEGATIVES_FILE).write_text(
-        "# Ett bildestem per linje = bekreftet negativt bilde (ingen funn).\n"
-        "# Bilder uten label-fil og uten oppføring her er umerkede og holdes utenfor datasettet.\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    _write_annotation_templates(target)
 
     atomic_write_json(
         target / PROJECT_FILE,
@@ -184,9 +200,11 @@ def create_project(
         "- RE-boksen dekker bare den lokale retningsendringen.\n"
         "- Ikke boks dato, klokke eller metertekst.\n"
         "- Uklare bilder skal EXCLUDE — hopp over dem, ikke merk som negative.\n"
-        "- Bekreftet negativt bilde: lagre tom label-fil, eller før stemet i\n"
-        f"  annotations/{CONFIRMED_NEGATIVES_FILE}.\n"
-        "- Umerket bilde er aldri automatisk negativt.\n",
+        "- Bekreftet negativt bilde: før stemet i\n"
+        f"  annotations/{CONFIRMED_NEGATIVES_FILE}. En tom label-fil alene er ikke nok.\n"
+        "- Umerket bilde er aldri automatisk negativt.\n"
+        f"- Før hver video_id inn i annotations/{GROUPS_FILE} med inspeksjonsgruppe\n"
+        "  (og helst video_key = SHA-256 eller VideoID). Splitten går per inspeksjon.\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -286,14 +304,7 @@ def add_frames_to_project(
         added += 1
 
     _write_manifest(manifest_path, rows)
-    negatives = target / "annotations" / CONFIRMED_NEGATIVES_FILE
-    if not negatives.is_file():
-        negatives.write_text(
-            "# Ett bildestem per linje = bekreftet negativt bilde (ingen funn).\n"
-            "# Bilder uten label-fil og uten oppføring her er umerkede og holdes utenfor datasettet.\n",
-            encoding="utf-8",
-            newline="\n",
-        )
+    _write_annotation_templates(target)
     info.update(
         {
             "updatedAt": now_iso(),

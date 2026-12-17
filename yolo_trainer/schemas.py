@@ -50,6 +50,13 @@ class BuildRequest(BaseModel):
     train_fraction: float = Field(default=0.70, gt=0, lt=1)
     val_fraction: float = Field(default=0.15, gt=0, lt=1)
     test_fraction: float = Field(default=0.15, gt=0, lt=1)
+    allow_video_split: bool = Field(
+        default=False,
+        description=(
+            "Eksperiment: videoer uten inspeksjonsgruppe får egen gruppe, "
+            "og fryseporten feiler"
+        ),
+    )
 
 
 class TrainRequest(BaseModel):

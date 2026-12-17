@@ -73,6 +73,14 @@ def _build_parser() -> argparse.ArgumentParser:
     build_parser.add_argument("--train-fraction", type=float, default=0.70)
     build_parser.add_argument("--val-fraction", type=float, default=0.15)
     build_parser.add_argument("--test-fraction", type=float, default=0.15)
+    build_parser.add_argument(
+        "--allow-video-split",
+        action="store_true",
+        help=(
+            "Eksperiment: videoer uten inspeksjonsgruppe får egen gruppe. "
+            "Fryseporten feiler da, så datasettet kan ikke trenes."
+        ),
+    )
 
     gate_parser = sub.add_parser("gate", help="Vis fryseporten for et datasett")
     gate_parser.add_argument("--dataset", required=True)
@@ -181,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
                 train_fraction=args.train_fraction,
                 val_fraction=args.val_fraction,
                 test_fraction=args.test_fraction,
+                allow_video_split=args.allow_video_split,
             )
         )
         return 0
