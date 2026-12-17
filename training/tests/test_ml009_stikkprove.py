@@ -120,3 +120,24 @@ def test_sperrer(parsed, tmp_path):
     (tmp_path / "c" / "x").write_text("x")
     with pytest.raises(StikkproveError, match="ikke-tom"):
         lag(parsed, tmp_path / "c", tmp_path / "p.local.json", 24, 1)
+
+
+def test_evaluer_leser_excel_semikolon(tmp_path):
+    """Norsk Excel lagrer CSV med semikolon; vurderingen må fortsatt telles."""
+    csv_path = tmp_path / "stikkprove.csv"
+    linjer = ["sample_id;tidsestimat_metode;riktig_sted;meterstand_i_bildet;kommentar"]
+    for i in range(20):
+        svar = "nei" if i == 0 else "ja"
+        linjer.append(f"ML009-{i + 1:03d};lineaert_en_if;{svar};4,30;ok")
+    csv_path.write_text("\n".join(linjer) + "\n", encoding="utf-8-sig")
+    res = evaluer(csv_path)
+    assert res["vurdert"] == 20
+    assert res["feil_sted"] == 1
+    assert res["krav_minst_20_vurdert"] is True
+
+
+def test_evaluer_avviser_fil_uten_vurderingskolonne(tmp_path):
+    csv_path = tmp_path / "stikkprove.csv"
+    csv_path.write_text("a,b\n1,2\n", encoding="utf-8")
+    with pytest.raises(StikkproveError):
+        evaluer(csv_path)

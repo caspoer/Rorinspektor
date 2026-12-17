@@ -219,9 +219,25 @@ def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: 
     return oppsummering
 
 
+def _les_vurdering(csv_path: Path) -> list[dict]:
+    """Les stikkprove.csv med komma eller semikolon som skilletegn.
+
+    Excel med norske regionsinnstillinger lagrer CSV med semikolon. Uten
+    denne sjekken ville hele raden havne i én kolonne, alle rader telle som
+    «ikke vurdert», og en fullført vurdering se ut som en tom en.
+    """
+    tekst = csv_path.read_text(encoding="utf-8-sig")
+    forste = tekst.splitlines()[0] if tekst else ""
+    skilletegn = ";" if forste.count(";") > forste.count(",") else ","
+    rader = list(csv.DictReader(tekst.splitlines(), delimiter=skilletegn))
+    if rader and "riktig_sted" not in rader[0]:
+        raise StikkproveError(
+            f"{csv_path}: finner ikke kolonnen riktig_sted. Er filen lagret i et annet format?")
+    return rader
+
+
 def evaluer(csv_path: Path) -> dict:
-    with csv_path.open(encoding="utf-8-sig", newline="") as handle:
-        rader = list(csv.DictReader(handle))
+    rader = _les_vurdering(csv_path)
     svar = Counter()
     ugyldige = []
     for r in rader:
