@@ -1,4 +1,7 @@
-"""Lag en TK-vurderingskø fra inspeksjonsrapporter som er koblet til video.
+"""Lag en TK/RE-vurderingskø fra inspeksjonsrapporter som er koblet til video.
+
+Rapportkodene TK (tilkobling) og RE (retningsendring, bekreftet mot rapportteksten
+2026-12-17) gir kandidater med forslag TKx1 eller REx1. --classes TK begrenser til TK.
 
 Hvorfor: fp-tk-re-v1 har for få treningsklare TK-eksempler (3 mot 48 RE per
 statusrunden 2026-11-13). Rapportene inneholder hundrevis av TK-registreringer
@@ -57,21 +60,44 @@ from extract_review_video_frames import phash, sha256  # noqa: E402
 from frame_align import imread_unicode, imwrite_unicode  # noqa: E402
 from match_videos import normalize  # noqa: E402
 
-TK_CODE_RE = re.compile(r"^TK\d?(?:-|$)")
+CLASS_CODE_RES = {
+    "TK": re.compile(r"^TK\d?(?:-|$)"),
+    "RE": re.compile(r"^RE\d?(?:-|$)"),
+}
+DEFAULT_CLASSES = ("TK", "RE")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
 PSEUDONYM_RE = re.compile(r"^RPT-\d{4,}$")
 DEFAULT_NEAR_DUPLICATE_BITS = 6
 
 ALLOWED_DECISIONS = "TKx1 | TKx2 | REx1 | EXCLUDE"
-BOX_RULE = (
-    "Rapporten sier tilkobling her, men det er en svak etikett. Tell selvstendige sidegrener: "
-    "1 gren = TKx1, 2 reelle sidegrener = TKx2, hovedløp som endrer retning = REx1. "
-    "Tegn én tett boks rundt selve tilkoblingspunktet. Synes ikke tilkoblingen, eller er bildet uklart: EXCLUDE."
-)
+CLASS_RULES = {
+    "TK": {
+        "prefix": "RTK",
+        "suggested": "TKx1",
+        "task": "REVIEW_REPORT_TK",
+        "box_rule": (
+            "Rapporten sier tilkobling her, men det er en svak etikett. Tell selvstendige sidegrener: "
+            "1 gren = TKx1, 2 reelle sidegrener = TKx2, hovedløp som endrer retning = REx1. "
+            "Tegn én tett boks rundt selve tilkoblingspunktet. Synes ikke tilkoblingen, "
+            "eller er bildet uklart: EXCLUDE."
+        ),
+    },
+    "RE": {
+        "prefix": "RRE",
+        "suggested": "REx1",
+        "task": "REVIEW_REPORT_RE",
+        "box_rule": (
+            "Rapporten sier retningsendring her, men det er en svak etikett. Hovedløpet som fortsetter "
+            "gjennom en synlig retningsendring = REx1, med én boks rundt bare den lokale overgangen. "
+            "Er det i stedet en selvstendig sidegren: TKx1 (to reelle sidegrener: TKx2). "
+            "Synes ikke overgangen, eller er bildet uklart: EXCLUDE."
+        ),
+    },
+}
 
 QUEUE_FIELDS = [
     "review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
-    "report_code", "report_position_m", "report_text", "report_clock",
+    "report_class", "report_code", "report_position_m", "report_text", "report_clock",
     "video_time_s", "video_est_time_s", "match_score", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
     "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
@@ -79,7 +105,7 @@ QUEUE_FIELDS = [
 ]
 
 SKIPPED_FIELDS = [
-    "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
+    "report_class", "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
 ]
 
 
@@ -87,8 +113,17 @@ class CandidateBuildError(ValueError):
     """Inndata kan ikke brukes uten å gjette."""
 
 
+def report_class(code: str) -> str | None:
+    """TK eller RE for en rapportkode, ellers None."""
+    value = (code or "").strip().upper()
+    for name, pattern in CLASS_CODE_RES.items():
+        if pattern.match(value):
+            return name
+    return None
+
+
 def is_tk_code(code: str) -> bool:
-    return bool(TK_CODE_RE.match((code or "").strip().upper()))
+    return report_class(code) == "TK"
 
 
 def hamming_hex(a: str, b: str) -> int:
@@ -206,7 +241,11 @@ def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: 
 
 
 def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list[Path],
-          min_score: float | None, near_bits: int, contact_sheets: bool = True) -> dict:
+          min_score: float | None, near_bits: int, contact_sheets: bool = True,
+          classes: tuple[str, ...] = DEFAULT_CLASSES) -> dict:
+    unknown = set(classes) - set(CLASS_RULES)
+    if not classes or unknown:
+        raise CandidateBuildError(f"Ukjente klasser: {sorted(unknown)}; tillatt er {sorted(CLASS_RULES)}")
     parsed_dir, out_dir = parsed_dir.resolve(), out_dir.resolve()
     findings_path = parsed_dir / "findings_with_video.json"
     if not findings_path.is_file():
@@ -235,9 +274,12 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     queue_hashes: list[tuple[str, str]] = []
     per_group: Counter = Counter()
 
-    tk_findings = [f for f in findings if is_tk_code(str(f.get("kode", "")))]
+    tk_findings = [f for f in findings if report_class(str(f.get("kode", ""))) in classes]
     stats["funn_totalt"] = len(findings)
-    stats["tk_funn"] = len(tk_findings)
+    class_totals = Counter(report_class(str(f.get("kode", ""))) for f in tk_findings)
+    for name in classes:
+        stats[f"{name.lower()}_funn"] = class_totals[name]
+    class_ids: Counter = Counter()
     tk_findings.sort(key=lambda f: (normalize(str(f.get("address", ""))), float(f.get("posisjon_m") or 0)))
 
     skipped: list[dict[str, str]] = []
@@ -246,6 +288,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         stats[reason] += 1
         score_value = finding.get("match_score")
         skipped.append({
+            "report_class": report_class(str(finding.get("kode", ""))) or "",
             "inspection_group": assign_pseudonym(mapping, str(finding.get("address", ""))),
             "report_code": str(finding.get("kode", "")),
             "report_position_m": f"{float(finding.get('posisjon_m') or 0):.2f}",
@@ -287,7 +330,10 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
 
         group = assign_pseudonym(mapping, str(finding.get("address", "")))
         per_group[group] += 1
-        review_id = f"RTK-{len(rows) + 1:04d}"
+        cls = report_class(str(finding.get("kode", ""))) or ""
+        rule = CLASS_RULES[cls]
+        class_ids[cls] += 1
+        review_id = f"{rule['prefix']}-{class_ids[cls]:04d}"
         image_name = f"{group}__{review_id}{frame_path.suffix.lower() or '.jpg'}"
         shutil.copy2(frame_path, out_dir / "images" / image_name)
 
@@ -312,6 +358,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "observation_bundle": f"{group}::{position:.2f}m",
             "source_image": image_name,
             "source_path": str(out_dir / "images" / image_name),
+            "report_class": cls,
             "report_code": str(finding.get("kode", "")),
             "report_position_m": f"{position:.2f}",
             "report_text": str(finding.get("observasjon", "")),
@@ -323,10 +370,10 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "near_duplicate_of": near_name,
             "near_duplicate_bits": near_value,
             "source_boxes": "",
-            "review_task": "REVIEW_REPORT_TK",
+            "review_task": rule["task"],
             "allowed_final_decisions": ALLOWED_DECISIONS,
-            "box_rule": BOX_RULE,
-            "final_decision": "TKx1",
+            "box_rule": rule["box_rule"],
+            "final_decision": rule["suggested"],
             "final_boxes_yolo": "",
             "box_action": "",
             "review_confidence": "",
@@ -345,7 +392,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         writer.writerows(skipped)
     if len(rows) + len(skipped) != len(tk_findings):
         raise CandidateBuildError(
-            f"Avstemming feilet: {len(rows)} i køen + {len(skipped)} utelatt != {len(tk_findings)} TK-funn")
+            f"Avstemming feilet: {len(rows)} i køen + {len(skipped)} utelatt != {len(tk_findings)} kandidatfunn")
 
     sheets = render_contact_sheets(rows, out_dir) if (contact_sheets and rows) else 0
     save_pseudonyms(pseudonym_map, mapping)
@@ -355,14 +402,23 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "queue_type": "report_tk_candidates",
         "counts": dict(sorted(stats.items())),
         "reconciliation": {
-            "tk_findings": len(tk_findings), "in_queue": len(rows), "skipped": len(skipped),
+            "candidate_findings": len(tk_findings), "in_queue": len(rows), "skipped": len(skipped),
             "ok": len(rows) + len(skipped) == len(tk_findings),
+            "per_class": {
+                name: {
+                    "findings": class_totals[name],
+                    "in_queue": sum(r["report_class"] == name for r in rows),
+                    "skipped": sum(r["report_class"] == name for r in skipped),
+                }
+                for name in classes
+            },
         },
+        "classes": list(classes),
         "report_code_counts": dict(sorted(Counter(str(f.get("kode", "")) for f in findings).items(),
                                           key=lambda item: (-item[1], item[0]))),
         "report_code_counts_note": (
-            "Alle rapportkoder i findings_with_video.json. Bare TK-koder tas med i køen; "
-            "de andre vises her for å finne kandidater til RE og senere klasser."
+            "Alle rapportkoder i findings_with_video.json. Bare kodene for klassene i 'classes' tas med i køen; "
+            "de andre (f.eks. FS, RB) hører til senere taksonomier og vises bare her."
         ),
         "inspection_groups": len(per_group),
         "max_candidates_per_group": max(per_group.values()) if per_group else 0,
@@ -371,23 +427,24 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "near_duplicate_max_bits": near_bits,
         "contact_sheets": sheets,
         "important_note": (
-            "Dette er en vurderingskø, ikke treningsdata. Alle rader er forslag (TKx1) uten bokser. "
+            "Dette er en vurderingskø, ikke treningsdata. Alle rader er forslag (TKx1/REx1) uten bokser. "
             "Ingen rad er positiv før en person har bekreftet den og tegnet boksen."
         ),
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "README.md").write_text(
-        "# TK-kandidater fra inspeksjonsrapporter\n\n"
+        "# TK/RE-kandidater fra inspeksjonsrapporter\n\n"
         "Hver rad er en videoframe som training/match_videos.py har forankret mot operatørens rapportfoto "
-        "for en TK-registrering. Rapportkoden er en svak etikett.\n\n"
+        "for en TK- eller RE-registrering (report_class). Rapportkoden er en svak etikett, og forslaget "
+        "kan endres til en annen klasse.\n\n"
         "- Synlig én selvstendig sidegren: TKx1, tett boks rundt tilkoblingspunktet.\n"
         "- To reelle sidegrener: TKx2.\n"
         "- Hovedløpet endrer retning (to åpninger av samme løp): REx1.\n"
         "- Tilkoblingen synes ikke, eller bildet er uklart: EXCLUDE. Aldri NEGATIVE fra denne køen.\n"
         "- Rader med near_duplicate_of må sjekkes mot det nevnte bildet før de brukes.\n\n"
         "Kontaktarkene viser rapportfoto til venstre og videoframe til høyre.\n\n"
-        "skipped_tk_findings.csv viser hvert TK-funn som ikke kom med, med årsak. "
-        "summary.json avstemmer at kø + utelatte = alle TK-funn, og teller alle rapportkoder.\n\n"
+        "skipped_tk_findings.csv viser hvert TK/RE-funn som ikke kom med, med årsak. "
+        "summary.json avstemmer at kø + utelatte = alle TK/RE-funn, per klasse, og teller alle rapportkoder.\n\n"
         "Neste steg: scripts/build_review_queue_manifest.py --csv report_tk_review_queue.csv "
         "--image-root images --queue-version <navn> --output <manifest.json>\n",
         encoding="utf-8",
@@ -408,6 +465,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Ekstra nedre grense for match_score. Standard: bruk terskelen fra match_videos.py.")
     parser.add_argument("--near-duplicate-bits", type=int, default=DEFAULT_NEAR_DUPLICATE_BITS,
                         help="pHash-avstand (bits av 63) som flagges som mulig nærduplikat.")
+    parser.add_argument("--classes", default=",".join(DEFAULT_CLASSES),
+                        help="Kommaseparerte klasser fra rapportkodene: TK, RE eller TK,RE (standard).")
     parser.add_argument("--no-contact-sheets", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.near_duplicate_bits <= 63:
@@ -416,7 +475,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--min-score må være mellom -1 og 1")
     try:
         summary = build(args.parsed_dir, args.out, args.pseudonym_map, args.known_images,
-                        args.min_score, args.near_duplicate_bits, not args.no_contact_sheets)
+                        args.min_score, args.near_duplicate_bits, not args.no_contact_sheets,
+                        tuple(part.strip().upper() for part in args.classes.split(",") if part.strip()))
     except CandidateBuildError as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2

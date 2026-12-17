@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "training"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_report_tk_candidates import (  # noqa: E402
-    CandidateBuildError, build, is_tk_code, main,
+    CandidateBuildError, build, is_tk_code, main, report_class,
 )
 from build_review_queue_manifest import build_manifest  # noqa: E402
 
@@ -191,7 +191,9 @@ def test_avstemming_alle_tk_funn_er_gjort_rede_for(parsed, tmp_path):
     out = tmp_path / "out"
     summary = build(parsed, out, tmp_path / "map.local.json", [], 0.5, 6)
     rec = summary["reconciliation"]
-    assert rec == {"tk_findings": 8, "in_queue": 4, "skipped": 4, "ok": True}
+    assert rec["candidate_findings"] == 8 and rec["in_queue"] == 4 and rec["skipped"] == 4 and rec["ok"]
+    assert rec["per_class"]["TK"] == {"findings": 8, "in_queue": 4, "skipped": 4}
+    assert rec["per_class"]["RE"] == {"findings": 0, "in_queue": 0, "skipped": 0}
     reasons = sorted(r["reason"] for r in _skipped(out))
     assert reasons == [
         "hoppet_over_ingen_videoframe",
@@ -206,3 +208,47 @@ def test_avstemming_alle_tk_funn_er_gjort_rede_for(parsed, tmp_path):
     codes = summary["report_code_counts"]
     assert codes["TK-PG"] == 6 and codes["DF"] == 1 and codes["TKA"] == 1
     assert sum(codes.values()) == len(findings)
+
+
+def _add_re(parsed):
+    findings = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    _write(parsed / "video_frames/re1.jpg", _pattern(77))
+    _write(parsed / "images/rapport/0077.jpg", cv2.resize(_pattern(77), (160, 120)))
+    re_finding = _finding(ADDRESS_B, "RE", 11.0, "video_frames/re1.jpg", 0.88, idx=77)
+    re_finding["observasjon"] = "Retningsendring, Kl 2"
+    findings.append(re_finding)
+    findings.append(_finding(ADDRESS_A, "RE", 3.0, frame=None, idx=0))
+    findings.append(_finding(ADDRESS_A, "RØ", 4.0, "video_frames/re1.jpg", 0.9, idx=0))  # ikke RE
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings), encoding="utf-8")
+
+
+def test_re_klassekode():
+    assert report_class("RE") == "RE" and report_class("RE-90") == "RE"
+    assert report_class("RØ") is None and report_class("REX") is None and report_class("TK-PG") == "TK"
+
+
+def test_re_kandidater_faar_rex1_forslag(parsed, tmp_path):
+    _add_re(parsed)
+    out = tmp_path / "out"
+    summary = build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(out)
+    re_rows = [r for r in rows if r["report_class"] == "RE"]
+    assert [r["review_id"] for r in re_rows] == ["RRE-0001"]
+    assert re_rows[0]["final_decision"] == "REx1" and re_rows[0]["review_task"] == "REVIEW_REPORT_RE"
+    assert "NEGATIVE" not in re_rows[0]["allowed_final_decisions"]
+    assert all(r["review_id"].startswith("RTK-") for r in rows if r["report_class"] == "TK")
+    assert summary["reconciliation"]["per_class"]["RE"] == {"findings": 2, "in_queue": 1, "skipped": 1}
+    assert summary["reconciliation"]["ok"]
+    manifest = build_manifest(out / "report_tk_review_queue.csv", out / "images", "report_tk_re_test")
+    by_id = {item["reviewId"]: item for item in manifest["items"]}
+    assert by_id["RRE-0001"]["decision"] == "PENDING"
+    assert by_id["RRE-0001"]["suggestedDecision"] == "REx1"
+
+
+def test_bare_tk_naar_klasser_er_tk(parsed, tmp_path):
+    _add_re(parsed)
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6, classes=("TK",))
+    assert all(r["report_class"] == "TK" for r in _rows(tmp_path / "out"))
+    assert "re_funn" not in summary["counts"]
+    with pytest.raises(CandidateBuildError, match="Ukjente"):
+        build(parsed, tmp_path / "out2", tmp_path / "map.local.json", [], None, 6, classes=("FS",))
