@@ -17,7 +17,7 @@ IF-markør; de andre får video_frame = null i stedet for et feil bilde.
 Standardfarten brukes ikke lenger som gjetning for adresser uten IF-markør.
 
 Usage:
-    python match_videos.py --videos-dir "C:\\Users\\caspe\\Downloads" \
+    python match_videos.py --videos-dir "%USERPROFILE%\\Downloads" \
         --parsed-dir C:\\rorinspektor-training\\reports_parsed \
         --out C:\\rorinspektor-training\\reports_parsed
 """
@@ -42,7 +42,7 @@ def normalize(s):
 def find_video_for_address(address, videos_dirs):
     target = normalize(address)
     # Bulk-downloaded filenames (zapit_download.ps1) look like
-    # "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen.mp4" — DispId + address +
+    # "#AM0000_Eksempelveien 1, Sted_Strekknavn.mp4" — DispId + address +
     # video name, not just the address — so match by substring, not equality.
     exact = []
     substring = []

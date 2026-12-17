@@ -23,7 +23,7 @@ npm run accept:review-manifest -- D:\rorinspektor\.codex_review\zapit_tk_re_impo
 ```json
 {
   "mode": "isolated-acceptance",
-  "artifactRoot": "C:\\Users\\caspe\\AppData\\Local\\Temp\\ri-review-acceptance-6ToO3J",
+  "artifactRoot": "C:\\Users\\<bruker>\\AppData\\Local\\Temp\\ri-review-acceptance-6ToO3J",
   "queueVersion": "zapit_tk_re_review_queue_v2_20260820",
   "sourceCsvSha256": "0E0E27CCA33682D9A8FC06D1D416AA60D500B4ADC6233F1DADF71F1E91774B20",
   "counts": {

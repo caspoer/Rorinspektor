@@ -27,7 +27,7 @@ def _findings(n_adresser=6, per=6):
     metoder = ["lineaert_en_if", "flere_if_hele_videoen", "ingen_if_hele_videoen"]
     for a in range(n_adresser):
         for k in range(per):
-            out.append({"address": f"Bjørnveien {a}", "kode": "TK-PG", "posisjon_m": 1.0 + k,
+            out.append({"address": f"Demoøyveien {a}", "kode": "TK-PG", "posisjon_m": 1.0 + k,
                         "video_frame": f"video_frames/a{a}_{k}.jpg", "image": f"images/a{a}/{k:04d}.jpg",
                         "match_score": 0.8, "video_frame_time_s": 10.0 * k,
                         "tidsestimat_metode": metoder[a % 3], "if_markorer": a % 3,
@@ -76,9 +76,9 @@ def test_lag_og_evaluer(parsed, tmp_path):
         assert (out / r["video_frame"]).is_file() and (out / r["reference_photo"]).is_file()
         assert r["riktig_sted"] == "" and r["report_segment"] in {"S1", "S2"}
     for path in out.rglob("*"):
-        assert "Bj" not in path.name
+        assert "De" not in path.name
         if path.suffix in {".csv", ".json"}:
-            assert "Bjørnveien" not in path.read_text(encoding="utf-8-sig")
+            assert "Demoøyveien" not in path.read_text(encoding="utf-8-sig")
     assert len(list((out / "kontaktark").glob("*.jpg"))) == 4
 
     for k, r in enumerate(rader):

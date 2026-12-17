@@ -145,11 +145,11 @@ Anbefalt rekkefølge, alt med vanlige commits og uten force-push:
 
 ```bash
 # 1. Speilbackup utenfor repoet, f.eks. på ekstern disk
-git clone --mirror /mnt/c/Users/Casperer/Rorinspektor \
+git clone --mirror /mnt/c/Users/<bruker>/Rorinspektor \
   /path/til/Rorinspektor-backup-20261116.git
 
 # 2. Fersk klone for selve rewrite
-git clone /mnt/c/Users/Casperer/Rorinspektor /path/til/Rorinspektor-rewrite
+git clone /mnt/c/Users/<bruker>/Rorinspektor /path/til/Rorinspektor-rewrite
 cd /path/til/Rorinspektor-rewrite
 git remote set-url origin https://github.com/caspoer/Rorinspektor.git
 

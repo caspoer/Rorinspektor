@@ -40,7 +40,7 @@ echo FERDIG. Beste adapter: %UT%\best_lora_adapter
 echo Logg: %LOGG%
 echo.
 echo Test den paa de 12 holdt-ut rapportene med:
-echo   "%PY%" "%KODE%\test_taskb_only.py"
+echo   "%PY%" "%KODE%\test_taskb_only.py" "ADRESSE 1" "ADRESSE 2" ...
 pause
 goto :slutt
 

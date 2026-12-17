@@ -5,6 +5,7 @@ from those findings — same report style as src/lib/anthropic.js.
 """
 import json
 import re
+import sys
 import torch
 from pathlib import Path
 from PIL import Image
@@ -14,7 +15,11 @@ from peft import PeftModel
 MODEL_NAME = "Qwen/Qwen2.5-VL-3B-Instruct"
 ADAPTER = r"C:\rorinspektor-training\output_taskb_clean\final_lora_adapter"
 TASK_A_PROMPT = "Identifiser avvik i rørveggen. Svar KUN med gyldig JSON på formen {\"observasjoner\": [{\"kode\", \"grad\" (1-5), \"klokke\" (12,1-11), \"merknad\", \"confidence\" (0-100)}]}. Returner {\"observasjoner\": []} hvis ingen avvik."
-ADDRESS = "Peter Jebsens veg 109"
+# Adressen er en kundeopplysning og ligger ikke i koden. Oppgi den som
+# argument, skrevet slik den står i findings_with_video.json.
+if len(sys.argv) != 2:
+    sys.exit('Bruk: python demo_full_report.py "<adresse>"')
+ADDRESS = sys.argv[1]
 
 findings_root = Path(r"C:\rorinspektor-training\reports_parsed")
 findings = json.loads((findings_root / "findings_with_video.json").read_text(encoding="utf-8"))
@@ -93,7 +98,7 @@ def fmt(o):
 defekt_text = "\n".join(fmt(o) for o in defekter) or "Ingen avvik registrert"
 info_text = "\n".join(fmt(o) for o in info_punkter) or "Ingen"
 
-# To korte, ekte utdrag (fra Bjerkelundsveien 43 / Sørliveien 70-rapportene)
+# To korte, ekte utdrag fra to av rapportene
 # som stil-/struktur-referanse — ikke noe modellen skal kopiere direkte.
 STIL_EKSEMPEL = """Eksempel på ekte rapportstil (kun til inspirasjon for tone og struktur, ikke kopier innholdet):
 "Bunnledningen er inspisert fra utvendig kum ved Brakkeriggen og frem til vavinkum, en strekning på ca. 30 meter.

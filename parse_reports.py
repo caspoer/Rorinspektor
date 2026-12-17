@@ -8,7 +8,7 @@ CODE POSITION OBSERVATION format. We parse the caption pages (they're
 1:1 with real photos, unlike the summary table which has no images).
 
 Usage:
-    python parse_reports.py --reports-dir "C:\\Users\\caspe\\Downloads\\rapp" --out C:\\rorinspektor-training\\reports_parsed
+    python parse_reports.py --reports-dir "%USERPROFILE%\\Downloads\\rapp" --out C:\\rorinspektor-training\\reports_parsed
 """
 import argparse
 import json

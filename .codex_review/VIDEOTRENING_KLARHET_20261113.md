@@ -21,7 +21,7 @@ Ingen trening er startet. Ingen filer i OneDrive er lest eller lastet ned.
 
 1. **Pilot med rapporttekst.** Operatør skriver eller godkjenner rapporttekst for 30–50 adresser. AI-utkast gjelder bare etter menneskelig kontroll.
 2. **Lokal tilgjengelighet.** Høyreklikk mappen i OneDrive → «Behold alltid på denne enheten» for pilotutvalget, ikke hele mappen. Sjekk ledig plass på C: først.
-3. **Dekodingstest.** Åpne hver pilotvideo med `cv2` eller `ffprobe` i testmiljøet `C:\Users\Casperer\.venvs\rorinspektor-test`. Logg feil.
+3. **Dekodingstest.** Åpne hver pilotvideo med `cv2` eller `ffprobe` i testmiljøet `%USERPROFILE%\.venvs\rorinspektor-test`. Logg feil.
 4. **Gruppesplitt per inspeksjon.** Ikke per video. Samme adresse skal ikke finnes i både trening og validering.
 5. **Registrering i LLaMA-Factory.** `dataset_info.json` i `ailere/LLaMA-Factory` er utenfor repoet. Krever eksplisitt godkjenning.
 6. **Tørrkjøring av konfig.** Kontroller at konfigen er gyldig, uten å starte trening.
