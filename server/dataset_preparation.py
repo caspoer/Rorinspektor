@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import math
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,6 +100,9 @@ class ImageRecord:
     group: str
     annotations: list[Annotation]
     is_confirmed_negative: bool = False
+    video_id: str = ''
+    video_sha256: str = ''
+    original_group: str = ''
 
 
 def _value(entry: Any, name: str, default: Any = None) -> Any:
@@ -130,6 +134,73 @@ def _group(entry: Any) -> str:
     raise DatasetPreparationError(
         "mangler inspeksjonsgruppe (group_id/inspection_group/source_file)"
     )
+
+
+def _video_identity(entry: Any) -> tuple[str, str]:
+    def field(snake, camel):
+        return str(_value(entry, snake) or _value(entry, camel) or "").strip()
+    video_id = field("video_id", "videoId").upper()
+    sha = field("video_sha256", "videoSha256").lower()
+    status = field("video_link_status", "videoLinkStatus")
+    report = field("report_group", "reportGroup")
+    if video_id and not re.fullmatch(r"V-[A-F0-9]{16}", video_id):
+        raise DatasetPreparationError("ugyldig VideoID")
+    if sha and not re.fullmatch(r"[a-f0-9]{64}", sha):
+        raise DatasetPreparationError("ugyldig video-SHA-256")
+    if status and status not in ("entydig", "tvetydig"):
+        raise DatasetPreparationError("ugyldig eller manglende videokobling")
+    if (status or report) and (not video_id or not sha or not status):
+        raise DatasetPreparationError("rapportpost mangler full videoidentitet")
+    if status == "tvetydig" and _value(entry, "video_link_confirmed", _value(entry, "videoLinkConfirmed", False)) is not True:
+        raise DatasetPreparationError("tvetydig videokobling mangler operatørbekreftelse")
+    return video_id, sha
+
+
+def _video_keys(record: ImageRecord) -> list[str]:
+    return ([f"sha:{record.video_sha256}"] if record.video_sha256 else []) + (
+        [f"id:{record.video_id}"] if record.video_id else []
+    )
+
+
+def _merge_video_groups(records: list[ImageRecord]) -> dict[str, str]:
+    """Transitive grouping, matching app_server/video_identity.mjs."""
+    parent = {r.group: r.group for r in records}
+    owner: dict[str, str] = {}
+    ids: dict[str, str] = {}
+    shas: dict[str, str] = {}
+
+    def find(group):
+        while parent[group] != group:
+            parent[group] = parent[parent[group]]
+            group = parent[group]
+        return group
+
+    for record in records:
+        vid, sha = record.video_id, record.video_sha256
+        if vid and sha:
+            if ids.get(vid, sha) != sha or shas.get(sha, vid) != vid:
+                raise DatasetPreparationError("VideoID og SHA-256 er ikke 1:1")
+            ids[vid], shas[sha] = sha, vid
+        for key in _video_keys(record):
+            first = owner.setdefault(key, record.group)
+            a, b = find(first), find(record.group)
+            if a != b:
+                small, large = sorted((a, b))
+                parent[large] = small
+    aliases = {group: find(group) for group in sorted(parent)}
+    for record in records:
+        record.original_group = record.group
+        record.group = aliases[record.group]
+    return aliases
+
+
+def _assert_video_split(by_split: dict[str, list[ImageRecord]]) -> None:
+    seen: dict[str, str] = {}
+    for split, records in by_split.items():
+        for record in records:
+            for key in _video_keys(record):
+                if seen.setdefault(key, split) != split:
+                    raise DatasetPreparationError("videolekkasje mellom datasplitter")
 
 
 def _normalise_bbox(entry: Any, image: Image.Image) -> tuple[float, float, float, float]:
@@ -179,25 +250,32 @@ def _build_records(entries: Iterable[Any], training_classes: tuple[str, ...]) ->
             skipped["ikke_verifisert"] += 1
             continue
 
+        if class_name == 'normal' and _value(entry, 'negative_confirmed', False) is not True:
+            skipped['normal_ikke_eksplisitt_bekreftet'] += 1
+            continue
+
         try:
+            video_id, video_sha256 = _video_identity(entry)
             payload, image = _data_image(entry)
             digest = hashlib.sha256(payload).hexdigest()
             group = _group(entry)
             record = records.get(digest)
             if record is None:
-                record = ImageRecord(digest=digest, image=image, group=group, annotations=[])
+                record = ImageRecord(digest=digest, image=image, group=group, annotations=[],
+                                     video_id=video_id, video_sha256=video_sha256)
                 records[digest] = record
             elif record.group != group:
                 raise DatasetPreparationError(
                     f"identisk bilde er registrert i to grupper: {record.group!r} og {group!r}"
                 )
 
+            if ((record.video_id and video_id and record.video_id != video_id)
+                    or (record.video_sha256 and video_sha256 and record.video_sha256 != video_sha256)):
+                raise DatasetPreparationError("samme bilde har motstridende videoidentitet")
+            record.video_id = record.video_id or video_id
+            record.video_sha256 = record.video_sha256 or video_sha256
+
             if class_name == "normal":
-                if _value(entry, "negative_confirmed", False) is not True:
-                    skipped["normal_ikke_eksplisitt_bekreftet"] += 1
-                    if not record.annotations:
-                        records.pop(digest, None)
-                    continue
                 if record.annotations:
                     raise DatasetPreparationError("samme bilde er både normal og positivt funn")
                 record.is_confirmed_negative = True
@@ -322,10 +400,13 @@ def prepare_detection_dataset(
         )
 
     records, skipped, unsupported = _build_records(entries, training_classes)
+    aliases = _merge_video_groups(records)
     class_counts, by_split = _validate_distribution(
         records, minimum_class_boxes, maximum_class_ratio,
         minimum_confirmed_negatives, seed, training_classes,
     )
+
+    _assert_video_split(by_split)
 
     for split in SPLITS:
         (root / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -357,6 +438,9 @@ def prepare_detection_dataset(
                 "image": image_path.relative_to(root).as_posix(),
                 "sha256": record.digest,
                 "group": record.group,
+                "inspection_group": record.original_group,
+                "video_id": record.video_id,
+                "video_sha256": record.video_sha256,
                 "split": split,
                 "box_count": len(record.annotations),
                 "classes": ";".join(annotation.class_name for annotation in record.annotations),
@@ -391,6 +475,11 @@ def prepare_detection_dataset(
         "taxonomy_version": taxonomy_version,
         "split_seed": seed,
         "split_policy": "sha256(seed:inspection_group) 70/15/15",
+        "group_aliases": aliases,
+        "video_identity": {
+            "imagesWithIdentity": sum(bool(_video_keys(r)) for r in records),
+            "imagesWithoutIdentity": sum(not _video_keys(r) for r in records),
+        },
         "classes": list(training_classes),
         "class_map": {str(index): name for index, name in enumerate(training_classes)},
         "evaluation_key_by_class": taxonomy["evaluationKeyByClass"],
@@ -463,6 +552,11 @@ def validate_frozen_manifest(summary: dict[str, Any], manifest: dict[str, Any], 
         raise DatasetPreparationError("splitmanifestets normalbilder samsvarer ikke med eksporten")
     if manifest.get("groupSplit") != summary.get("group_split"):
         raise DatasetPreparationError("splitmanifestets inspeksjonsgrupper samsvarer ikke med eksporten")
+
+    # Legacy frozen manifests may omit video metadata only when no identity exists.
+    if (manifest.get("videoIdentity") is not None or summary.get("video_identity", {}).get("imagesWithIdentity", 0)):
+        if manifest.get("videoIdentity") != summary.get("video_identity") or manifest.get("groupAliases") != summary.get("group_aliases"):
+            raise DatasetPreparationError("splitmanifestets videoidentitet samsvarer ikke med eksporten")
 
     manifest_splits = manifest.get("splits") or {}
     for split in SPLITS:

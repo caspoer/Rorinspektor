@@ -3,6 +3,7 @@ import { createReadStream, existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { normalizeVideoIdentity, videoSplitGroups } from '../app_server/video_identity.mjs'
 
 const VALID_DECISIONS = new Set(['PENDING', 'TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
 const ALLOWED_FINAL_DECISIONS = new Set(['TKx1', 'TKx2', 'REx1', 'NEGATIVE', 'EXCLUDE'])
@@ -105,8 +106,11 @@ export async function prepareManifest(manifestPath) {
     if (decision !== 'PENDING' && suggestedDecision && suggestedDecision !== decision) {
       throw new Error(`${reviewId}: suggestedDecision kan ikke avvike fra en endelig beslutning.`)
     }
+    const identity = normalizeVideoIdentity(item)
+    if (identity.videoLinkStatus === 'tvetydig' && !['PENDING', 'EXCLUDE'].includes(decision)) throw new Error(`${reviewId}: tvetydig video må vurderes i appen.`)
     items.push({
       reviewId,
+      ...identity,
       inspectionGroup: requireText(item.inspectionGroup, `${reviewId}: inspectionGroup`),
       observationBundle: String(item.observationBundle || '').trim(),
       sourceImagePath,
@@ -120,6 +124,7 @@ export async function prepareManifest(manifestPath) {
     })
   }
 
+  videoSplitGroups(items.map(item => ({ ...item, group: item.inspectionGroup })))
   const counts = {
     itemCount: items.length,
     pendingCount: items.filter(item => item.decision === 'PENDING').length,
@@ -190,7 +195,7 @@ async function verifyExistingCutover(client, queue, manifest) {
   const manifestById = new Map(manifest.items.map(item => [item.reviewId, item]))
   for (const item of exported.items || []) {
     const expected = manifestById.get(item.reviewId)
-    if (!expected || item.sourceImageSha256 !== expected.sourceImageSha256 || item.inspectionGroup !== expected.inspectionGroup) {
+    if (!expected || item.sourceImageSha256 !== expected.sourceImageSha256 || item.inspectionGroup !== expected.inspectionGroup || JSON.stringify(normalizeVideoIdentity(item)) !== JSON.stringify(normalizeVideoIdentity(expected))) {
       throw new Error(`Eksisterende cutover-kø avviker ved ${item.reviewId}.`)
     }
   }

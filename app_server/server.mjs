@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { clearSessionCookie, newSessionToken, normalizeEmail, parseCookies, passwordRecord, sessionCookie, tokenHash, verifyPassword } from './auth.mjs'
 import { json, nowIso, openDatabase, parseJson } from './db.mjs'
+import { normalizeVideoIdentity, videoSplitGroups, assertVideoSplit } from './video_identity.mjs'
 import { approvalChecklistComplete, REPORT_REVIEW_CHECKLIST_VERSION, REPORT_SCHEMA_VERSION, validateReportSnapshot } from '../src/lib/reportSnapshot.js'
 import { buildPdfBytes, reportPdfFilename, snapshotToPdfData } from '../src/lib/exportPdf.js'
 
@@ -184,6 +185,23 @@ function mapDataset(row) {
   }
 }
 
+function checkedVideoIdentity(row, status = 400) {
+  try { return normalizeVideoIdentity(row) } catch (error) { throw new HttpError(status, error.message) }
+}
+
+function mapVideoIdentity(row) {
+  return {
+    videoId: row.video_id || '', videoSha256: row.video_sha256 || '',
+    videoLinkStatus: row.video_link_status || '', videoLinkNotes: row.video_link_notes || '',
+    reportGroup: row.report_group || '', videoLinkConfirmed: Boolean(row.video_link_confirmed),
+    invalidatedReason: row.invalidated_reason || '',
+  }
+}
+
+function videoValues(identity) {
+  return [identity.videoId, identity.videoSha256, identity.videoLinkStatus, identity.videoLinkNotes, identity.reportGroup]
+}
+
 function mapDatasetItem(row) {
   if (!row) return null
   return {
@@ -193,6 +211,7 @@ function mapDatasetItem(row) {
     imageFileId: row.image_file_id,
     imageUrl: row.image_file_id ? `/api/files/${encodeURIComponent(row.image_file_id)}` : null,
     inspectionGroup: row.inspection_group,
+    ...mapVideoIdentity(row),
     sourceImagePath: row.source_image_path,
     sourceLabelPath: row.source_label_path,
     imageSha256: row.image_sha256,
@@ -319,6 +338,7 @@ function mapReviewQueueItem(row) {
     imageFileId: row.image_file_id,
     imageUrl: `/api/files/${encodeURIComponent(row.image_file_id)}`,
     inspectionGroup: row.inspection_group,
+    ...mapVideoIdentity(row),
     observationBundle: row.observation_bundle,
     sourceImagePath: row.source_image_path,
     sourceImageSha256: row.source_image_sha256,
@@ -603,14 +623,20 @@ function frozenDatasetManifest(dataset, items) {
   if (!sameClassMap(parseJson(dataset.class_map_json, {}), taxonomyClassMap)) {
     throw new HttpError(409, 'Datasettets klassekart samsvarer ikke med den versjonerte taksonomien.')
   }
-  const pending = items.filter(item => item.review_status === 'pending')
+  const pending = items.filter(item => !item.invalidated_reason && item.review_status === 'pending')
   if (pending.length) throw new HttpError(409, `${pending.length} datasettbilder mangler endelig gjennomgang.`)
-  const approved = items.filter(item => item.review_status === 'approved')
+  const approved = items.filter(item => !item.invalidated_reason && item.review_status === 'approved')
+  if (approved.some(item => item.video_link_status === 'tvetydig' && !item.video_link_confirmed)) throw new HttpError(409, 'Tvetydig videokobling mangler operatørbekreftelse.')
+  let aliases, videoIdentity
+  try {
+    aliases = videoSplitGroups(approved)
+    videoIdentity = assertVideoSplit(approved.map(item => ({ ...item, split: splitForInspectionGroup(aliases.get(item.inspection_group), dataset.split_seed) })))
+  } catch (error) { throw new HttpError(409, error.message) }
   const emptyClassCounts = () => Object.fromEntries(Object.values(taxonomyClassMap).map(className => [className, 0]))
   const classCounts = emptyClassCounts()
   let confirmedNegatives = 0
   const digestFacts = new Map()
-  const groupSplit = {}
+  const groupSplit = Object.create(null)
   const splitStats = Object.fromEntries(['train', 'val', 'test'].map(split => [split, {
     images: 0, groups: new Set(), negatives: 0, classes: emptyClassCounts(),
   }]))
@@ -626,11 +652,12 @@ function frozenDatasetManifest(dataset, items) {
     }
     digestFacts.set(item.image_sha256, { group: item.inspection_group, negative: isNegative })
 
-    const split = splitForInspectionGroup(item.inspection_group, dataset.split_seed)
-    groupSplit[item.inspection_group] = split
+    const group = aliases.get(item.inspection_group)
+    const split = splitForInspectionGroup(group, dataset.split_seed)
+    groupSplit[group] = split
     const stats = splitStats[split]
     stats.images += 1
-    stats.groups.add(item.inspection_group)
+    stats.groups.add(group)
     if (isNegative) {
       confirmedNegatives += 1
       stats.negatives += 1
@@ -670,6 +697,8 @@ function frozenDatasetManifest(dataset, items) {
     freezePolicy: { ...freezePolicy },
     classCounts,
     confirmedNegatives,
+    groupAliases: Object.fromEntries(aliases),
+    videoIdentity,
     groupSplit: Object.fromEntries(Object.entries(groupSplit).sort(([a], [b]) => a.localeCompare(b))),
     splits: Object.fromEntries(Object.entries(splitStats).map(([split, stats]) => [split, {
       images: stats.images,
@@ -1456,6 +1485,7 @@ export function createAppServer({
         if (queue.cutover_at) throw new HttpError(409, 'Importen er avsluttet. Nye poster kan ikke legges til etter cutover.')
         const body = await readJson(req)
         const reviewId = requireText(body.reviewId, 'Review-ID', 160)
+        const identity = checkedVideoIdentity(body)
         const imageFile = db.prepare('SELECT * FROM files WHERE id=?').get(requireText(body.imageFileId, 'Bildefil-ID', 160))
         if (!imageFile || imageFile.kind !== 'dataset_image') throw new HttpError(400, 'Købildet må være lastet opp som dataset_image.')
         if (imageFile.owner_user_id !== user.id && user.role !== 'admin') throw new HttpError(403, 'Købildet tilhører en annen bruker.')
@@ -1466,6 +1496,7 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        if (identity.videoLinkStatus === 'tvetydig' && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)) throw new HttpError(400, 'Tvetydig video må vurderes i appen etter import.')
         const suggestedDecision = normalizeSuggestedDecision(body.suggestedDecision, allowedDecisions, validated.decision)
         const boxRule = optionalText(body.boxRule, 4000)
         const reviewerNote = optionalText(body.reviewerNote, 4000)
@@ -1489,6 +1520,8 @@ export function createAppServer({
             && (existing.suggested_decision || '') === suggestedDecision
             && JSON.stringify(parseJson(existing.annotations_json, [])) === JSON.stringify(validated.annotations)
             && existing.reviewer_note === reviewerNote
+            && JSON.stringify(videoValues(mapVideoIdentity(existing))) === JSON.stringify(videoValues(identity))
+            && !existing.invalidated_reason
           if (!same) throw new HttpError(409, `Review-ID ${reviewId} finnes allerede med annet kildegrunnlag.`)
           return sendJson(res, 200, { item: mapReviewQueueItem(existing), idempotent: true }, headers)
         }
@@ -1503,12 +1536,12 @@ export function createAppServer({
         db.prepare(`INSERT INTO review_queue_items
           (id, review_queue_id, review_id, image_file_id, inspection_group, observation_bundle, source_image_path,
            source_image_sha256, allowed_decisions_json, box_rule, decision, suggested_decision, annotations_json, reviewer_note,
-           reviewed_by_user_id, reviewed_at, revision, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`)
+           reviewed_by_user_id, reviewed_at, revision, created_at, updated_at, video_id, video_sha256, video_link_status, video_link_notes, report_group)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`)
           .run(id, queue.id, reviewId, immutable.imageFileId, immutable.inspectionGroup, immutable.observationBundle,
             immutable.sourceImagePath, immutable.sourceImageSha256, json(allowedDecisions, []), boxRule,
             validated.decision, suggestedDecision, json(validated.annotations, []), reviewerNote,
-            reviewed ? user.id : null, reviewed, timestamp, timestamp)
+            reviewed ? user.id : null, reviewed, timestamp, timestamp, ...videoValues(identity))
         return sendJson(res, 201, { item: mapReviewQueueItem(db.prepare('SELECT * FROM review_queue_items WHERE id=?').get(id)), idempotent: false }, headers)
       }
 
@@ -1597,6 +1630,7 @@ export function createAppServer({
         const existing = db.prepare(`SELECT i.*, q.status AS queue_status FROM review_queue_items i
           JOIN review_queues q ON q.id=i.review_queue_id WHERE i.id=?`).get(params.itemId)
         if (!existing) throw new HttpError(404, 'Vurderingsposten finnes ikke.')
+        if (existing.invalidated_reason) throw new HttpError(409, 'Vurderingsposten er ugyldiggjort.')
         if (existing.queue_status !== 'active') throw new HttpError(409, 'En arkivert vurderingskø kan ikke endres.')
         const queue = db.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(existing.review_queue_id)
         if (!queue?.cutover_at) throw new HttpError(409, 'Vurderingskøen er ikke aktivert gjennom kontrollert cutover.')
@@ -1611,15 +1645,17 @@ export function createAppServer({
         if (validated.decision !== 'PENDING' && !allowedDecisions.includes(validated.decision)) {
           throw new HttpError(400, 'Beslutningen er ikke tillatt for denne køposten.')
         }
+        const videoLinkConfirmed = existing.video_link_status === 'tvetydig' && REVIEW_PROMOTABLE_DECISIONS.has(validated.decision)
+        if (videoLinkConfirmed && body.videoLinkConfirmed !== true) throw new HttpError(400, 'Bekreft at bildet tilhører rapportens rørstrekk.')
         const suggestedDecision = validated.decision === 'PENDING'
           ? normalizeSuggestedDecision(body.suggestedDecision === undefined ? existing.suggested_decision : body.suggestedDecision, allowedDecisions, validated.decision)
           : ''
         const timestamp = nowIso()
         const reviewedAt = validated.decision === 'PENDING' ? null : timestamp
         const changed = db.prepare(`UPDATE review_queue_items SET decision=?, suggested_decision=?, annotations_json=?, reviewer_note=?,
-          reviewed_by_user_id=?, reviewed_at=?, revision=revision+1, updated_at=? WHERE id=? AND revision=?`)
+          reviewed_by_user_id=?, reviewed_at=?, video_link_confirmed=?, revision=revision+1, updated_at=? WHERE id=? AND revision=?`)
           .run(validated.decision, suggestedDecision, json(validated.annotations, []), optionalText(body.reviewerNote, 4000),
-            reviewedAt ? user.id : null, reviewedAt, timestamp, existing.id, expectedRevision)
+            reviewedAt ? user.id : null, reviewedAt, videoLinkConfirmed ? 1 : 0, timestamp, existing.id, expectedRevision)
         if (changed.changes !== 1) throw new HttpError(409, 'Vurderingsposten ble endret av en annen bruker. Last inn siste revisjon før du lagrer.')
         return sendJson(res, 200, { item: mapReviewQueueItem(db.prepare('SELECT * FROM review_queue_items WHERE id=?').get(existing.id)) }, headers)
       }
@@ -1632,6 +1668,8 @@ export function createAppServer({
         const item = db.prepare(`SELECT i.*, q.status AS queue_status FROM review_queue_items i
           JOIN review_queues q ON q.id=i.review_queue_id WHERE i.id=?`).get(params.itemId)
         if (!item) throw new HttpError(404, 'Vurderingsposten finnes ikke.')
+        if (item.invalidated_reason) throw new HttpError(409, 'Vurderingsposten er ugyldiggjort.')
+        if (item.video_link_status === 'tvetydig' && !item.video_link_confirmed) throw new HttpError(409, 'Tvetydig videokobling er ikke bekreftet.')
         if (item.queue_status !== 'active') throw new HttpError(409, 'En arkivert vurderingskø kan ikke promoteres.')
         const queue = db.prepare('SELECT cutover_at FROM review_queues WHERE id=?').get(item.review_queue_id)
         if (!queue?.cutover_at) throw new HttpError(409, 'Vurderingskøen er ikke aktivert gjennom kontrollert cutover.')
@@ -1678,10 +1716,10 @@ export function createAppServer({
         try {
           db.prepare(`INSERT INTO dataset_items
             (id, dataset_version_id, image_file_id, client_entry_id, inspection_group, source_image_path,
-             source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, '', ?, NULL, ?, 'approved', ?, ?)`)
+             source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at, video_id, video_sha256, video_link_status, video_link_notes, report_group, video_link_confirmed)
+             VALUES (?, ?, ?, ?, ?, ?, '', ?, NULL, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?)`)
             .run(datasetItemId, dataset.id, file.id, item.review_id, item.inspection_group, item.source_image_path,
-              item.source_image_sha256, isNegative ? 1 : 0, json(enrichedAnnotations, []), timestamp)
+              item.source_image_sha256, isNegative ? 1 : 0, json(enrichedAnnotations, []), timestamp, ...videoValues(checkedVideoIdentity(item, 409)), item.video_link_confirmed)
           db.prepare(`UPDATE review_queue_items SET promoted_dataset_item_id=?, revision=revision+1, updated_at=? WHERE id=?`)
             .run(datasetItemId, timestamp, item.id)
           db.exec('COMMIT')
@@ -1770,7 +1808,7 @@ export function createAppServer({
         if (!Number.isSafeInteger(Number(dataset.training_seed))) throw new HttpError(409, 'Datasettet mangler gyldig treningsseed.')
         const items = db.prepare('SELECT * FROM dataset_items WHERE dataset_version_id = ? ORDER BY id').all(dataset.id)
         const manifest = frozenDatasetManifest(dataset, items)
-        for (const item of items.filter(candidate => candidate.review_status === 'approved')) {
+        for (const item of items.filter(candidate => !candidate.invalidated_reason && candidate.review_status === 'approved')) {
           if (!item.image_file_id) throw new HttpError(409, `Datasettbildet ${item.client_entry_id || item.id} mangler serverfil.`)
           const file = db.prepare('SELECT * FROM files WHERE id=?').get(item.image_file_id)
           if (!file || file.kind !== 'dataset_image' || file.sha256 !== item.image_sha256) {
@@ -1796,6 +1834,7 @@ export function createAppServer({
           items: items.map(item => ({
             clientEntryId: item.client_entry_id,
             inspectionGroup: item.inspection_group,
+            ...mapVideoIdentity(item),
             sourceImagePath: item.source_image_path,
             imageSha256: item.image_sha256,
             reviewStatus: item.review_status,
@@ -1809,7 +1848,7 @@ export function createAppServer({
         try {
           const setSplit = db.prepare('UPDATE dataset_items SET split = ? WHERE id = ?')
           for (const item of items) {
-            const split = item.review_status === 'approved' ? splitForInspectionGroup(item.inspection_group, dataset.split_seed) : null
+            const split = item.review_status === 'approved' && !item.invalidated_reason ? manifest.groupSplit[manifest.groupAliases[item.inspection_group]] : null
             setSplit.run(split, item.id)
           }
           db.prepare("UPDATE dataset_versions SET source_fingerprint=?, class_map_json=?, split_manifest_json=?, status='frozen' WHERE id=?")
@@ -1851,21 +1890,36 @@ export function createAppServer({
           throw new HttpError(409, 'Datasettets klassekart samsvarer ikke med den versjonerte taksonomien.')
         }
         const validated = validateDatasetAnnotations(body, taxonomyClassMap)
+        let identity = checkedVideoIdentity(body)
+        if (identity.videoLinkStatus === 'tvetydig' && validated.reviewStatus === 'approved' && body.videoLinkConfirmed !== true) throw new HttpError(400, 'Tvetydig videokobling må bekreftes.')
         const clientEntryId = optionalText(body.clientEntryId, 160) || randomUUID()
         const existing = db.prepare('SELECT * FROM dataset_items WHERE dataset_version_id = ? AND client_entry_id = ?').get(dataset.id, clientEntryId)
         const id = existing?.id || randomUUID()
         const sourceImagePath = optionalText(body.sourceImagePath, 2000) || `file:${file.id}`
         if (existing) {
+          const previous = checkedVideoIdentity(existing, 409)
+          if (previous.videoId || previous.videoSha256) {
+            if ((identity.videoId && identity.videoId !== previous.videoId)
+              || (identity.videoSha256 && identity.videoSha256 !== previous.videoSha256)
+              || (identity.reportGroup && identity.reportGroup !== previous.reportGroup)
+              || (identity.videoLinkStatus && identity.videoLinkStatus !== previous.videoLinkStatus)) {
+              throw new HttpError(409, 'Eksisterende videoidentitet kan ikke overskrives.')
+            }
+            identity = previous
+            if (previous.videoLinkStatus === 'tvetydig' && validated.reviewStatus === 'approved'
+              && body.videoLinkConfirmed !== true && !existing.video_link_confirmed) throw new HttpError(400, 'Tvetydig videokobling må bekreftes.')
+          }
+          if (existing.invalidated_reason) throw new HttpError(409, 'Datasettposten er ugyldiggjort.')
           const promotedSource = db.prepare('SELECT review_id FROM review_queue_items WHERE promoted_dataset_item_id=?').get(existing.id)
           if (promotedSource) throw new HttpError(409, `Datasettposten er låst fordi den er promotert fra vurderingskøen som ${promotedSource.review_id}.`)
-          db.prepare(`UPDATE dataset_items SET image_file_id=?, inspection_group=?, source_image_path=?, source_label_path=?, image_sha256=?, split=?, is_negative=?, review_status=?, annotations_json=? WHERE id=?`)
+          db.prepare(`UPDATE dataset_items SET image_file_id=?, inspection_group=?, source_image_path=?, source_label_path=?, image_sha256=?, split=?, is_negative=?, review_status=?, annotations_json=?, video_id=?, video_sha256=?, video_link_status=?, video_link_notes=?, report_group=?, video_link_confirmed=? WHERE id=?`)
             .run(file.id, requireText(body.inspectionGroup, 'Inspeksjonsgruppe', 300), sourceImagePath, optionalText(body.sourceLabelPath, 2000),
-              file.sha256, split, validated.isNegative ? 1 : 0, validated.reviewStatus, json(validated.annotations, []), id)
+              file.sha256, split, validated.isNegative ? 1 : 0, validated.reviewStatus, json(validated.annotations, []), ...videoValues(identity), body.videoLinkConfirmed === true || existing.video_link_confirmed ? 1 : 0, id)
         } else {
-          db.prepare(`INSERT INTO dataset_items (id, dataset_version_id, image_file_id, client_entry_id, inspection_group, source_image_path, source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          db.prepare(`INSERT INTO dataset_items (id, dataset_version_id, image_file_id, client_entry_id, inspection_group, source_image_path, source_label_path, image_sha256, split, is_negative, review_status, annotations_json, created_at, video_id, video_sha256, video_link_status, video_link_notes, report_group, video_link_confirmed)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
             .run(id, dataset.id, file.id, clientEntryId, requireText(body.inspectionGroup, 'Inspeksjonsgruppe', 300), sourceImagePath,
-              optionalText(body.sourceLabelPath, 2000), file.sha256, split, validated.isNegative ? 1 : 0, validated.reviewStatus, json(validated.annotations, []), nowIso())
+              optionalText(body.sourceLabelPath, 2000), file.sha256, split, validated.isNegative ? 1 : 0, validated.reviewStatus, json(validated.annotations, []), nowIso(), ...videoValues(identity), body.videoLinkConfirmed === true ? 1 : 0)
         }
         const item = db.prepare('SELECT * FROM dataset_items WHERE id = ?').get(id)
         return sendJson(res, existing ? 200 : 201, { item: mapDatasetItem(item) }, headers)

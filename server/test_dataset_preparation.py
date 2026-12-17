@@ -220,3 +220,45 @@ class DatasetPreparationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoIdentityTests(unittest.TestCase):
+    def test_transitive_video_aliases_merge_before_split(self):
+        entries = valid_entries()
+        train = next(e["group_id"] for e in entries if split_for_group(e["group_id"], 20260820) == "train")
+        alias = group_for("test", 20260820, "zz-alias")
+        second_alias = group_for("val", 20260820, "zz-second")
+        entries[0].update(video_id="V-0000000000000001", video_sha256="a"*64)
+        entries[1].update(group_id=alias, video_sha256="a"*64)
+        entries[2].update(group_id=alias, video_id="V-0000000000000002", video_sha256="b"*64)
+        entries[3].update(group_id=second_alias, video_id="V-0000000000000002")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary = prepare_tk_re_dataset(entries, root)
+            self.assertEqual(summary["group_aliases"][alias], train)
+            self.assertEqual(summary["group_aliases"][second_alias], train)
+            self.assertEqual(summary["video_identity"], {"imagesWithIdentity": 4, "imagesWithoutIdentity": 56})
+            with (root / "split_manifest.csv").open(newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual({r["split"] for r in rows if r["video_id"] or r["video_sha256"]}, {"train"})
+
+    def test_conflicting_video_id_fails_before_export(self):
+        entries = valid_entries()
+        entries[0].update(video_id="V-0000000000000001", video_sha256="a"*64)
+        entries[1].update(video_id="V-0000000000000001", video_sha256="b"*64)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(DatasetPreparationError, "1:1"):
+                prepare_tk_re_dataset(entries, root)
+            self.assertFalse((root / "split_manifest.csv").exists())
+
+    def test_report_missing_identity_or_unconfirmed_ambiguity_fails(self):
+        for fields in [
+            {"report_group":"RPT-001", "video_link_status":"entydig"},
+            {"report_group":"RPT-001", "video_link_status":"tvetydig", "video_id":"V-0000000000000001", "video_sha256":"a"*64},
+        ]:
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as tmp:
+                entries = valid_entries()
+                entries[0].update(fields)
+                with self.assertRaises(DatasetPreparationError):
+                    prepare_tk_re_dataset(entries, Path(tmp))

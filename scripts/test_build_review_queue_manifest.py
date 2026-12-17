@@ -172,3 +172,16 @@ class BuildReviewQueueManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoManifestTests(unittest.TestCase):
+    def test_report_identity_preserved(self):
+        from scripts.build_review_queue_manifest import video_identity_fields
+        values = {'video_id':'V-0000000000000001','video_sha256':'A'*64,'video_link_status':'tvetydig','report_group':'RPT-001','video_link_notes':'flere_videoer'}
+        fields = video_identity_fields(values, 'SYN-1', 'PENDING')
+        self.assertEqual(fields['videoSha256'], 'a'*64)
+        self.assertEqual(fields['videoLinkNotes'], 'flere_videoer')
+        with self.assertRaises(ManifestBuildError):
+            video_identity_fields(values, 'SYN-1', 'TKx1')
+        with self.assertRaises(ManifestBuildError):
+            video_identity_fields({'report_group':'RPT-001'}, 'SYN-2', 'PENDING')
