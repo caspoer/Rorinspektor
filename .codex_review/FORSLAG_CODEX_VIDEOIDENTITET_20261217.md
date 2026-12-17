@@ -50,6 +50,30 @@ Forslag:
 - Skriv i datasettmanifestet hvor mange poster som mangler videoidentitet. For
   ML-009.2-data skal tallet være 0.
 
+### Tillegg 17.12.2026: kobling via inspeksjonskode skjer lokalt
+
+Samme inspeksjon har ulike gruppenavn i kildene: inspeksjonskoden i eldre
+datasett og Zapit-køen, `G-`-grupper i videobatchene og `RPT-`-grupper i
+rapportkøen. Koblingen mellom en inspeksjonskode og en RPT-gruppe finnes bare via
+originalnavnene i den lokale koblingstabellen (`video_mapping.local.csv`), som
+ikke skal inn i appen. Serveren kan derfor slå sammen på video (`videoSha256`).
+Identiske bilder stopper den allerede («identisk bilde er registrert i to
+grupper»). Kobling via inspeksjonskode kan serveren ikke gjøre alene.
+
+Derfor:
+
+- Serveren slår sammen på video og stopper ved videolekkasje (punktene over).
+- Før et datasett fryses, kjøres `training/kildelekkasje.py` lokalt med
+  serverens `split_manifest.csv` som `--kilde` sammen med de andre kildene. Den
+  kobler grupper via video, inspeksjonskode og bilde og avslutter med exit 1 ved
+  lekkasje. `training/ml009_2_lokal_validering.py` kjører den som porten
+  `ingen_lekkasje_mellom_splitter`.
+- Finner den lekkasje, bestemmer Casper hvilken split komponenten skal ha.
+  Gruppenavnene står i `komponenter.local.csv`. Se beslutning 2 i
+  `ML009_2_LOKAL_VALIDERING_20261217.md`.
+
+Unntaket i `AGENTS.md` (ML-009.2) gir Codex lov til å endre filene i punkt 1–4.
+
 `training/video_identity.py` er ren stdlib og kan importeres direkte, eller
 kopieres hvis serveren ikke skal avhenge av `training/`.
 
