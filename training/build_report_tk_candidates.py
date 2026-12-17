@@ -29,7 +29,11 @@ Datareglene som håndheves her:
       posisjon innenfor --ocr-toleranse. Blant kandidatene fra
       match_videos.py velges den beste som består. Viser rapportfotoet selv
       en annen meterstand, er fotoet feilparet med funnet, og funnet tas ikke
-      med. Uleselig overlegg gir heller ingen rad. Bakgrunn: 17.08 viste bare
+      med. Uleselig overlegg gir ingen rad i køen, men går til en egen
+      manuell kontrollkø (manual_ocr_check.csv) der en person leser
+      meterstanden. Funn som ligger lenger inn enn sitt eget rørstrekk er
+      langt (posisjon_utenfor_strekk fra match_videos.py) tas ikke med.
+      Bakgrunn: 17.08 viste bare
       4 av 24 lesbare frames meterstanden rapporten oppga, og
       parse_reports.py kan pare funn med feil foto.
     - Eksakte duplikater (SHA-256) mot eksisterende bilder hoppes over.
@@ -77,9 +81,9 @@ DEFAULT_CLASSES = ("TK", "RE")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
 PSEUDONYM_RE = re.compile(r"^RPT-\d{4,}$")
 DEFAULT_NEAR_DUPLICATE_BITS = 6
-# Samme toleranse som training/reparer_kobling.py: DVR-telleren går i steg på
-# 0,1 m, og operatøren markerer mens kameraet beveger seg.
-OCR_TOLERANSE_M = 0.35
+# Godkjenningskrav ML-009 (Casper 17.12.2026): maksimalt avvik ±0,5 m mellom
+# OCR-lest meterstand og rapportens posisjon.
+OCR_TOLERANSE_M = 0.5
 
 ALLOWED_DECISIONS = "TKx1 | TKx2 | REx1 | EXCLUDE"
 CLASS_RULES = {
@@ -109,7 +113,7 @@ CLASS_RULES = {
 
 QUEUE_FIELDS = [
     "review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
-    "report_class", "report_code", "report_position_m", "report_text", "report_clock",
+    "report_class", "report_segment", "report_code", "report_position_m", "report_text", "report_clock",
     "video_time_s", "video_est_time_s", "match_score", "video_candidate_rank",
     "ocr_video_position_m", "ocr_report_photo_position_m", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
@@ -120,6 +124,14 @@ QUEUE_FIELDS = [
 SKIPPED_FIELDS = [
     "report_class", "inspection_group", "report_code", "report_position_m", "reason", "match_score", "has_report_photo",
     "ocr_video_positions_m", "ocr_report_photo_position_m",
+]
+
+
+MANUAL_FIELDS = [
+    "review_id", "inspection_group", "report_segment", "report_class", "report_code", "report_position_m",
+    "report_text", "candidate_images", "candidate_scores", "ocr_video_positions_m",
+    "ocr_report_photo_position_m", "reference_photo", "reason",
+    "manual_position_m", "chosen_candidate", "reviewer_note",
 ]
 
 
@@ -290,6 +302,18 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             ocr_cache[path] = None if value is None else float(value)
         return ocr_cache[path]
 
+    segment_ids: dict[tuple[str, str], str] = {}
+
+    def segment_label(group: str, finding: dict) -> str:
+        """Stabil, adressefri etikett for rørstrekket (S1, S2 ...) innen gruppen."""
+        name = finding.get("strekk_overskrift")
+        if not name:
+            return ""
+        key = (group, str(name))
+        if key not in segment_ids:
+            segment_ids[key] = f"S{sum(1 for g, _n in segment_ids if g == group) + 1}"
+        return segment_ids[key]
+
     unknown = set(classes) - set(CLASS_RULES)
     if not classes or unknown:
         raise CandidateBuildError(f"Ukjente klasser: {sorted(unknown)}; tillatt er {sorted(CLASS_RULES)}")
@@ -314,6 +338,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "images").mkdir()
     (out_dir / "reference").mkdir()
+    manual_dir = out_dir / "manual_ocr_check"
+    manual_rows: list[dict[str, str]] = []
 
     stats: Counter = Counter()
     rows: list[dict[str, str]] = []
@@ -358,6 +384,9 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         if score is None:
             skip(finding, "hoppet_over_uten_fotoforankring")
             continue
+        if finding.get("posisjon_utenfor_strekk"):
+            skip(finding, "hoppet_over_posisjon_utenfor_eget_strekk")
+            continue
 
         position = float(finding.get("posisjon_m") or 0)
         photo_rel = finding.get("image")
@@ -383,12 +412,47 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 break
         if chosen is None:
             if not ocr_values and missing_on_disk:
-                reason = "hoppet_over_videoframe_mangler_paa_disk"
-            elif any(v is not None for v in ocr_values):
-                reason = "hoppet_over_ocr_meterstand_avviker"
+                skip(finding, "hoppet_over_videoframe_mangler_paa_disk", ocr_values, photo_ocr)
+            elif None in ocr_values:
+                # Minst én kandidat kunne ikke leses. Den kan være riktig, så
+                # funnet går til manuell kontroll i stedet for å forsvinne.
+                stats["til_manuell_ocr_kontroll"] += 1
+                group = assign_pseudonym(mapping, str(finding.get("address", "")))
+                review_id = f"MOCR-{len(manual_rows) + 1:04d}"
+                manual_dir.mkdir(exist_ok=True)
+                images = []
+                readable = [c for c in _video_candidates(finding)
+                            if c.get("video_frame") and (parsed_dir / str(c["video_frame"])).is_file()]
+                for rank, candidate in enumerate(readable, 1):
+                    src = parsed_dir / str(candidate["video_frame"])
+                    name = f"{group}__{review_id}_k{rank}{src.suffix.lower() or '.jpg'}"
+                    shutil.copy2(src, manual_dir / name)
+                    images.append(name)
+                reference = ""
+                if photo_rel and (parsed_dir / photo_rel).is_file():
+                    reference = f"{group}__{review_id}_rapportfoto{Path(photo_rel).suffix.lower() or '.jpg'}"
+                    shutil.copy2(parsed_dir / photo_rel, manual_dir / reference)
+                manual_rows.append({
+                    "review_id": review_id,
+                    "inspection_group": group,
+                    "report_segment": segment_label(group, finding),
+                    "report_class": report_class(str(finding.get("kode", ""))) or "",
+                    "report_code": str(finding.get("kode", "")),
+                    "report_position_m": f"{position:.2f}",
+                    "report_text": str(finding.get("observasjon", "")),
+                    "candidate_images": ";".join(images),
+                    "candidate_scores": ";".join(
+                        "" if c.get("score") is None else f"{float(c['score']):.4f}" for c in readable),
+                    "ocr_video_positions_m": ";".join("uleselig" if v is None else f"{v:.2f}" for v in ocr_values),
+                    "ocr_report_photo_position_m": _fmt_m(photo_ocr),
+                    "reference_photo": reference,
+                    "reason": "OCR kunne ikke lese meterstanden i minst én kandidat",
+                    "manual_position_m": "",
+                    "chosen_candidate": "",
+                    "reviewer_note": "",
+                })
             else:
-                reason = "hoppet_over_ocr_uleselig"
-            skip(finding, reason, ocr_values, photo_ocr)
+                skip(finding, "hoppet_over_ocr_meterstand_avviker", ocr_values, photo_ocr)
             continue
         score = chosen.get("score")
         if score is None:
@@ -438,7 +502,11 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         rows.append({
             "review_id": review_id,
             "inspection_group": group,
-            "observation_bundle": f"{group}::{position:.2f}m",
+            # Med strekk i nøkkelen blir to funn på samme meter i ulike strekk
+            # ikke slått sammen til én observasjon.
+            "observation_bundle": (f"{group}::{segment_label(group, finding)}::{position:.2f}m"
+                                   if segment_label(group, finding) else f"{group}::{position:.2f}m"),
+            "report_segment": segment_label(group, finding),
             "source_image": image_name,
             "source_path": str(out_dir / "images" / image_name),
             "report_class": cls,
@@ -476,9 +544,14 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         writer = csv.DictWriter(handle, fieldnames=SKIPPED_FIELDS)
         writer.writeheader()
         writer.writerows(skipped)
-    if len(rows) + len(skipped) != len(tk_findings):
+    with (out_dir / "manual_ocr_check.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=MANUAL_FIELDS)
+        writer.writeheader()
+        writer.writerows(manual_rows)
+    if len(rows) + len(skipped) + len(manual_rows) != len(tk_findings):
         raise CandidateBuildError(
-            f"Avstemming feilet: {len(rows)} i køen + {len(skipped)} utelatt != {len(tk_findings)} kandidatfunn")
+            f"Avstemming feilet: {len(rows)} i køen + {len(skipped)} utelatt + {len(manual_rows)} til manuell "
+            f"OCR-kontroll != {len(tk_findings)} kandidatfunn")
 
     sheets = render_contact_sheets(rows, out_dir) if (contact_sheets and rows) else 0
     save_pseudonyms(pseudonym_map, mapping)
@@ -489,12 +562,14 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "counts": dict(sorted(stats.items())),
         "reconciliation": {
             "candidate_findings": len(tk_findings), "in_queue": len(rows), "skipped": len(skipped),
-            "ok": len(rows) + len(skipped) == len(tk_findings),
+            "manual_ocr_check": len(manual_rows),
+            "ok": len(rows) + len(skipped) + len(manual_rows) == len(tk_findings),
             "per_class": {
                 name: {
                     "findings": class_totals[name],
                     "in_queue": sum(r["report_class"] == name for r in rows),
                     "skipped": sum(r["report_class"] == name for r in skipped),
+                    "manual_ocr_check": sum(r["report_class"] == name for r in manual_rows),
                 }
                 for name in classes
             },

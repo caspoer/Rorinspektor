@@ -62,7 +62,8 @@ def normalize(s):
     return s
 
 
-def find_video_for_address(address, videos_dirs):
+def find_videos_for_address(address, videos_dirs):
+    """Alle videoer som matcher adressen (eksakt navn foran delstreng)."""
     target = normalize(address)
     # Bulk-downloaded filenames (zapit_download.ps1) look like
     # "#AM0154_Hoslegata 9, Bekkestua_Ednatunnelen.mp4" — DispId + address +
@@ -80,11 +81,36 @@ def find_video_for_address(address, videos_dirs):
                 exact.append(f)
             elif len(target) >= 6 and target in stem_norm:
                 substring.append(f)
-    candidates = exact or substring
+    return exact or substring
+
+
+def find_video_for_address(address, videos_dirs):
+    candidates = find_videos_for_address(address, videos_dirs)
     if not candidates:
         return None
     # Prefer the largest file among duplicates (more likely the complete download).
     return max(candidates, key=lambda f: f.stat().st_size)
+
+
+def velg_video(kandidater, strekk_overskrift):
+    """Velg video for et funn. Returnerer (video | None, begrunnelse).
+
+    Har adressen flere videoer, og nøyaktig én av dem har rørstrekkets navn
+    (fra "Foto fra <strekk>" i rapporten) i filnavnet, brukes den. Ellers
+    brukes den største filen, som før, og valget merkes som usikkert slik at
+    det synes i dataene. Om filnavnene faktisk inneholder strekknavnet er
+    ikke kontrollert mot ekte data.
+    """
+    if not kandidater:
+        return None, "ingen_video"
+    if len(kandidater) == 1:
+        return kandidater[0], "eneste_video"
+    strekk = normalize(strekk_overskrift or "")
+    if len(strekk) >= 4:
+        treff = [v for v in kandidater if strekk in normalize(v.stem)]
+        if len(treff) == 1:
+            return treff[0], "strekknavn_i_filnavn"
+    return max(kandidater, key=lambda f: f.stat().st_size), "storste_av_flere_usikker"
 
 
 def get_video_duration(video_path):
@@ -102,6 +128,16 @@ def get_video_duration(video_path):
 TIDSESTIMAT_LINEAERT = "lineaert_en_if"
 TIDSESTIMAT_INGEN_IF = "ingen_if_hele_videoen"
 TIDSESTIMAT_FLERE_IF = "flere_if_hele_videoen"
+
+
+def if_per_strekk(markers):
+    """IF-lengder per (adresse, strekk_overskrift). Krever at parse_reports.py
+    har registrert strekk_overskrift; ellers er strekket None."""
+    ut = defaultdict(list)
+    for m in markers:
+        if m.get("kode") == "IF":
+            ut[(m["address"], m.get("strekk_overskrift"))].append(float(m["posisjon_m"]))
+    return dict(ut)
 
 
 def tidsestimat_per_adresse(markers):
@@ -173,6 +209,8 @@ def main():
                     help="Antall adskilte kandidatframes som lagres per funn, for OCR-kontrollen.")
     ap.add_argument("--min-separation", type=float, default=10.0,
                     help="Minste avstand i sekunder mellom to kandidater for samme funn.")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="Tillat å skrive over findings_with_video.json i --out. Standard: nekt.")
     ap.add_argument("--no-align", action="store_true",
                     help="Skru av bildeforankringen og bruk kun den gamle lineære utregningen "
                          "(til sammenlikning — ikke anbefalt for produksjon).")
@@ -184,34 +222,26 @@ def main():
     findings = json.loads((parsed_dir / "findings.json").read_text(encoding="utf-8"))
     markers = json.loads((parsed_dir / "markers.json").read_text(encoding="utf-8"))
     estimat_for = tidsestimat_per_adresse(markers)
+    strekk_if = if_per_strekk(markers)
 
     out_dir = Path(args.out)
+    if (out_dir / "findings_with_video.json").exists() and not args.overwrite:
+        ap.error(f"{out_dir / 'findings_with_video.json'} finnes allerede. Velg en ny --out-mappe "
+                 "(kopier parsed-mappen først) eller bruk --overwrite.")
     frames_dir = out_dir / "video_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
-    addresses = sorted({f["address"] for f in findings})
-    video_for = {}
-    hastighet_for = {}
-    for addr in addresses:
-        video = find_video_for_address(addr, args.videos_dir)
-        video_for[addr] = video
-        if video is None:
+    videos_for_addr = {}
+    for addr in sorted({f["address"] for f in findings}):
+        videos_for_addr[addr] = find_videos_for_address(addr, args.videos_dir)
+        if not videos_for_addr[addr]:
             print(f"ADVARSEL: fant ingen video for '{addr}'")
-            continue
-        duration = get_video_duration(video)
-        info = estimat_for.get(addr, {"if_posisjoner": [], "metode": TIDSESTIMAT_INGEN_IF})
-        if info["metode"] == TIDSESTIMAT_LINEAERT and duration:
-            hastighet = info["if_posisjoner"][0] / duration
-            print(f"{addr}: video={video.name} ({duration:.1f}s), én IF@{info['if_posisjoner'][0]}m "
-                  f"-> hastighet={hastighet:.4f} m/s (sentrum i søkevinduet)")
-        else:
-            # Ingen gyldig fart: søk hele videoen. Ingen standardfart-gjetning.
-            hastighet = None
-            print(f"{addr}: video={video.name}, {len(info['if_posisjoner'])} IF-markører "
-                  f"-> intet lineært estimat, søker hele videoen")
-        hastighet_for[addr] = hastighet
+        elif len(videos_for_addr[addr]) > 1:
+            print(f"MERK: {len(videos_for_addr[addr])} videoer for '{addr}': "
+                  + ", ".join(v.name for v in videos_for_addr[addr]))
 
-    by_addr = defaultdict(list)
+    stats = Counter()
+    by_video = defaultdict(list)
     for indeks, f in enumerate(findings):
         info = estimat_for.get(f["address"], {"if_posisjoner": [], "metode": TIDSESTIMAT_INGEN_IF})
         f["video_frame"] = None
@@ -221,15 +251,38 @@ def main():
         f["video_frame_kandidater"] = []
         f["if_markorer"] = len(info["if_posisjoner"])
         f["tidsestimat_metode"] = info["metode"]
-        if video_for.get(f["address"]) is not None:
-            by_addr[f["address"]].append((indeks, f))
+        # Lengden på funnets eget strekk (fra IF-markøren i samme strekk).
+        # Et funn lenger inn enn strekket er langt tyder på feil kobling.
+        lengder = strekk_if.get((f["address"], f.get("strekk_overskrift")), [])
+        f["strekk_lengde_m"] = lengder[0] if len(lengder) == 1 else None
+        f["posisjon_utenfor_strekk"] = bool(
+            f["strekk_lengde_m"] is not None and f["posisjon_m"] > f["strekk_lengde_m"] + 0.5)
+        if f["posisjon_utenfor_strekk"]:
+            stats["posisjon_utenfor_strekk"] += 1
+        video, valg = velg_video(videos_for_addr.get(f["address"], []), f.get("strekk_overskrift"))
+        f["video_fil"] = video.name if video else None
+        f["video_valg"] = valg
+        stats[f"video_{valg}"] += 1
+        if video is not None:
+            by_video[(f["address"], video)].append((indeks, f))
 
-    stats = Counter()
+    # Lineært estimat bare når adressen har én IF-markør OG alle funnene
+    # bruker samme video. Ellers søkes hele videoen.
+    videos_per_addr = Counter(addr for addr, _video in by_video)
     all_scores = []
 
-    for addr, addr_findings in by_addr.items():
-        video = video_for[addr]
-        hastighet = hastighet_for[addr]
+    for (addr, video), addr_findings in by_video.items():
+        duration = get_video_duration(video)
+        info = estimat_for.get(addr, {"if_posisjoner": [], "metode": TIDSESTIMAT_INGEN_IF})
+        if info["metode"] == TIDSESTIMAT_LINEAERT and duration and videos_per_addr[addr] == 1:
+            hastighet = info["if_posisjoner"][0] / duration
+            print(f"{addr}: video={video.name} ({duration:.1f}s), én IF@{info['if_posisjoner'][0]}m "
+                  f"-> hastighet={hastighet:.4f} m/s (sentrum i søkevinduet)")
+        else:
+            # Ingen gyldig fart: søk hele videoen. Ingen standardfart-gjetning.
+            hastighet = None
+            print(f"{addr}: video={video.name}, {len(info['if_posisjoner'])} IF-markører, "
+                  f"{videos_per_addr[addr]} video(er) -> intet lineært estimat, søker hele videoen")
 
         targets = []
         for _indeks, f in addr_findings:

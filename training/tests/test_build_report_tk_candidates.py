@@ -217,8 +217,8 @@ def test_avstemming_alle_tk_funn_er_gjort_rede_for(parsed, tmp_path):
     summary = build(parsed, out, tmp_path / "map.local.json", [], 0.5, 6)
     rec = summary["reconciliation"]
     assert rec["candidate_findings"] == 8 and rec["in_queue"] == 4 and rec["skipped"] == 4 and rec["ok"]
-    assert rec["per_class"]["TK"] == {"findings": 8, "in_queue": 4, "skipped": 4}
-    assert rec["per_class"]["RE"] == {"findings": 0, "in_queue": 0, "skipped": 0}
+    assert rec["per_class"]["TK"] == {"findings": 8, "in_queue": 4, "skipped": 4, "manual_ocr_check": 0}
+    assert rec["per_class"]["RE"] == {"findings": 0, "in_queue": 0, "skipped": 0, "manual_ocr_check": 0}
     reasons = sorted(r["reason"] for r in _skipped(out))
     assert reasons == [
         "hoppet_over_ingen_videoframe",
@@ -264,7 +264,8 @@ def test_re_kandidater_faar_rex1_forslag(parsed, tmp_path):
     assert re_rows[0]["final_decision"] == "REx1" and re_rows[0]["review_task"] == "REVIEW_REPORT_RE"
     assert "NEGATIVE" not in re_rows[0]["allowed_final_decisions"]
     assert all(r["review_id"].startswith("RTK-") for r in rows if r["report_class"] == "TK")
-    assert summary["reconciliation"]["per_class"]["RE"] == {"findings": 2, "in_queue": 1, "skipped": 1}
+    assert summary["reconciliation"]["per_class"]["RE"] == {
+        "findings": 2, "in_queue": 1, "skipped": 1, "manual_ocr_check": 0}
     assert summary["reconciliation"]["ok"]
     manifest = build_manifest(out / "report_tk_review_queue.csv", out / "images", "report_tk_re_test")
     by_id = {item["reviewId"]: item for item in manifest["items"]}
@@ -319,12 +320,34 @@ def test_ocr_avvik_gir_ingen_rad(tmp_path):
     assert summary["reconciliation"]["ok"]
 
 
-def test_uleselig_overlegg_gir_ingen_rad(tmp_path):
+def _manual(out):
+    with (out / "manual_ocr_check.csv").open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_uleselig_overlegg_gaar_til_manuell_kontroll(tmp_path):
     parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, None), ("k2.jpg", 0.7, None)], photo_ocr=None)
+    out = tmp_path / "out"
+    summary = build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    assert _rows(out) == [] and _skipped(out) == []
+    assert summary["counts"]["til_manuell_ocr_kontroll"] == 1
+    rec = summary["reconciliation"]
+    assert rec["manual_ocr_check"] == 1 and rec["ok"]
+    row = _manual(out)[0]
+    assert row["review_id"] == "MOCR-0001" and row["ocr_video_positions_m"] == "uleselig;uleselig"
+    assert row["manual_position_m"] == "" and row["chosen_candidate"] == ""
+    images = row["candidate_images"].split(";")
+    assert len(images) == 2 and all((out / "manual_ocr_check" / name).is_file() for name in images)
+    assert (out / "manual_ocr_check" / row["reference_photo"]).is_file()
+    text = (out / "manual_ocr_check.csv").read_text(encoding="utf-8-sig")
+    assert "Bjørnveien" not in text
+
+
+def test_en_uleselig_og_en_avvikende_kandidat_gaar_til_manuell(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 2.1), ("k2.jpg", 0.7, None)], photo_ocr=6.3)
     summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
-    assert _rows(tmp_path / "out") == []
-    assert summary["counts"]["hoppet_over_ocr_uleselig"] == 1
-    assert _skipped(tmp_path / "out")[0]["ocr_video_positions_m"] == "uleselig;uleselig"
+    assert summary["counts"]["til_manuell_ocr_kontroll"] == 1
+    assert _manual(tmp_path / "out")[0]["ocr_video_positions_m"] == "2.10;uleselig"
 
 
 def test_ocr_velger_kandidat_med_riktig_meterstand(tmp_path):
@@ -351,7 +374,7 @@ def test_min_score_gjelder_valgt_kandidat(tmp_path):
 
 def test_feilparet_rapportfoto_gir_ingen_rad(tmp_path):
     # Videoframen viser riktig meter, men rapportfotoet viser et annet funn.
-    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=5.8)
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=5.7)
     summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
     assert _rows(tmp_path / "out") == []
     assert summary["counts"]["hoppet_over_rapportfoto_viser_annen_meterstand"] == 1
@@ -362,15 +385,43 @@ def test_uleselig_rapportfoto_stopper_ikke_riktig_videoframe(tmp_path):
     summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
     rows = _rows(tmp_path / "out")
     assert len(rows) == 1 and rows[0]["ocr_report_photo_position_m"] == ""
-    assert summary["ocr_gate"] == {**summary["ocr_gate"], "required": True, "tolerance_m": 0.35}
+    assert summary["ocr_gate"] == {**summary["ocr_gate"], "required": True, "tolerance_m": 0.5}
 
 
-def test_toleransegrensen(tmp_path):
-    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.66)], photo_ocr=None)
+def test_toleransegrensen_er_en_halv_meter(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.8)], photo_ocr=None)       # 0,50 m: innenfor
     build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
-    assert _rows(tmp_path / "out") == []
-    build(parsed, tmp_path / "out2", tmp_path / "map.local.json", [], None, 6, ocr_tolerance_m=0.5)
-    assert len(_rows(tmp_path / "out2")) == 1
+    assert len(_rows(tmp_path / "out")) == 1
+    FAKE_OCR["k1.jpg"] = 6.85                                                              # 0,55 m: utenfor
+    build(parsed, tmp_path / "out2", tmp_path / "map.local.json", [], None, 6)
+    assert _rows(tmp_path / "out2") == []
+
+
+def test_posisjon_utenfor_eget_strekk_tas_ikke_med(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    findings = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    findings[0]["posisjon_utenfor_strekk"] = True
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings), encoding="utf-8")
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    assert summary["counts"]["hoppet_over_posisjon_utenfor_eget_strekk"] == 1
+
+
+def test_samme_meter_i_ulike_strekk_er_ulike_observasjoner(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    findings = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    _write(parsed / "video_frames/k9.jpg", _pattern(999))
+    FAKE_OCR["k9.jpg"] = 6.3
+    other = dict(findings[0], video_frame="video_frames/k9.jpg",
+                 video_frame_kandidater=[{"video_frame": "video_frames/k9.jpg", "score": 0.8, "time_s": 90.0}])
+    findings[0]["strekk_overskrift"] = "Kum 1 - Kum 2 (Bjørnveien)"
+    other["strekk_overskrift"] = "Kum 2 - Kum 3 (Bjørnveien)"
+    (parsed / "findings_with_video.json").write_text(json.dumps(findings + [other]), encoding="utf-8")
+    out = tmp_path / "out"
+    build(parsed, out, tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(out)
+    assert sorted(r["report_segment"] for r in rows) == ["S1", "S2"]
+    assert len({r["observation_bundle"] for r in rows}) == 2
+    assert "Bjørnveien" not in (out / "report_tk_review_queue.csv").read_text(encoding="utf-8-sig")
 
 
 def imread(path):

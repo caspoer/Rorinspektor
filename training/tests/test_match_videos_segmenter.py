@@ -12,9 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training"))
 
+import pytest  # noqa: E402
+
 from match_videos import (  # noqa: E402
     TIDSESTIMAT_FLERE_IF, TIDSESTIMAT_INGEN_IF, TIDSESTIMAT_LINEAERT,
-    frame_filnavn, tidsestimat_per_adresse,
+    frame_filnavn, if_per_strekk, tidsestimat_per_adresse, velg_video,
 )
 
 
@@ -117,3 +119,89 @@ def test_ende_til_ende_flere_strekk(tmp_path, monkeypatch):
         assert abs(round(f["video_frame_time_s"] * fps) - sant) <= 2
         assert f["video_frame_kandidater"][0]["video_frame"] == f["video_frame"]
         assert all((parsed / k["video_frame"]).is_file() for k in f["video_frame_kandidater"])
+
+
+def test_if_per_strekk():
+    markers = [dict(_m("A", "IF", 9.0), strekk_overskrift="Kum 1 - Kum 2"),
+               dict(_m("A", "IF", 14.5), strekk_overskrift="Kum 2 - Kum 3"),
+               _m("B", "IF", 7.0)]
+    assert if_per_strekk(markers) == {("A", "Kum 1 - Kum 2"): [9.0], ("A", "Kum 2 - Kum 3"): [14.5],
+                                      ("B", None): [7.0]}
+
+
+def test_velg_video(tmp_path):
+    a = tmp_path / "#AM0001_Testveien 1_Kum 1 - Kum 2.mp4"
+    b = tmp_path / "#AM0001_Testveien 1_Kum 2 - Kum 3.mp4"
+    a.write_bytes(b"x" * 10)
+    b.write_bytes(b"x" * 20)
+    assert velg_video([], "Kum 1 - Kum 2") == (None, "ingen_video")
+    assert velg_video([a], None) == (a, "eneste_video")
+    assert velg_video([a, b], "Kum 1 - Kum 2") == (a, "strekknavn_i_filnavn")
+    assert velg_video([a, b], None) == (b, "storste_av_flere_usikker")
+    assert velg_video([a, b], "Kum") == (b, "storste_av_flere_usikker"), "for kort navn til å skille"
+
+
+def _make_case(tmp_path, markers_extra=()):
+    import json
+
+    import cv2
+    import numpy as np
+
+    from frame_align import imwrite_unicode
+
+    def frame(i):
+        rng = np.random.default_rng(1000 + i // 5)
+        base = rng.integers(0, 255, size=(30, 40, 3), dtype=np.uint8)
+        img = cv2.resize(base, (320, 240), interpolation=cv2.INTER_NEAREST)
+        cv2.putText(img, str(i), (10, 220), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 255), 4)
+        return img
+
+    videos = tmp_path / "videoer"
+    videos.mkdir()
+    writer = cv2.VideoWriter(str(videos / "#AM0001_Sørliveien 70.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+                             25, (320, 240))
+    assert writer.isOpened()
+    for i in range(600):
+        writer.write(frame(i))
+    writer.release()
+
+    parsed = tmp_path / "parsed"
+    (parsed / "images/Sørliveien_70").mkdir(parents=True)
+    findings = []
+    for n, (sant, strekk, pos) in enumerate(((120, "Kum 1 - Kum 2", 6.3), (480, "Kum 2 - Kum 3", 6.3),
+                                             (300, "Kum 1 - Kum 2", 12.0))):
+        thumb = cv2.resize(frame(sant), (160, 120), interpolation=cv2.INTER_AREA)
+        rel = f"images/Sørliveien_70/{n + 1:04d}.jpg"
+        assert imwrite_unicode(parsed / rel, thumb)
+        findings.append({"address": "Sørliveien 70", "page": 4 + n, "posisjon_m": pos, "kode": "TK-PG",
+                         "observasjon": "Tilkopling", "gradering": None, "klokke_fra": 2, "klokke_til": 3,
+                         "image": rel, "strekk_overskrift": strekk})
+    markers = [{"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 9.0, "text": "",
+                "strekk_overskrift": "Kum 1 - Kum 2"},
+               {"address": "Sørliveien 70", "kode": "IF", "posisjon_m": 14.5, "text": "",
+                "strekk_overskrift": "Kum 2 - Kum 3"}, *markers_extra]
+    (parsed / "findings.json").write_text(json.dumps(findings, ensure_ascii=False), encoding="utf-8")
+    (parsed / "markers.json").write_text(json.dumps(markers, ensure_ascii=False), encoding="utf-8")
+    return videos, parsed
+
+
+def test_posisjon_utenfor_strekk_og_overskrivingsvern(tmp_path, monkeypatch):
+    import json
+
+    import match_videos
+
+    videos, parsed = _make_case(tmp_path)
+    argv = ["match_videos.py", "--videos-dir", str(videos), "--parsed-dir", str(parsed),
+            "--out", str(parsed), "--stride", "1", "--min-score", "0.5"]
+    monkeypatch.setattr(sys, "argv", argv)
+    match_videos.main()
+    result = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))
+    # 12,0 m i et strekk som er 9,0 m langt: koblingen kan ikke stemme.
+    assert [f["posisjon_utenfor_strekk"] for f in result] == [False, False, True]
+    assert [f["strekk_lengde_m"] for f in result] == [9.0, 14.5, 9.0]
+    assert all(f["video_valg"] == "eneste_video" and f["video_fil"] for f in result)
+
+    before = (parsed / "findings_with_video.json").read_bytes()
+    with pytest.raises(SystemExit):
+        match_videos.main()
+    assert (parsed / "findings_with_video.json").read_bytes() == before, "eksisterende fil skal ikke røres"
