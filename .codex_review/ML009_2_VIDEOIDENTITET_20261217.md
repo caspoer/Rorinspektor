@@ -128,6 +128,8 @@ De 2 hoppede testene krever PyMuPDF/pytesseract og ble hoppet over også før.
 
 ## Kjøreplan på Caspers PC (ML-009-validering)
 
+Erstattet av én samlet kommando: se `ML009_2_LOKAL_VALIDERING_20261217.md` (`training/ml009_2_lokal_validering.py`). Stegene under er de samme, men kjøres der for hånd.
+
 Alle utmapper er nye. Ingen kommando skriver over originaldata, og skriptene
 nekter å skrive i en ikke-tom mappe.
 

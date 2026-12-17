@@ -1,0 +1,334 @@
+"""Tester for training/ml009_2_lokal_validering.py. Alle data er syntetiske.
+
+Kjør fra repo-roten:  python -m pytest training/tests/test_ml009_2_lokal_validering.py -q
+
+PDF-lesing (PyMuPDF), videoavspilling og tesseract finnes ikke i testmiljøet.
+Stegene parse_reports og match_videos er derfor erstattet av ferdige filer, og
+build_report_tk_candidates kjøres i prosessen med en falsk OCR. Verifisering,
+manifest, lekkasjekontroll og stikkprøver kjører den ekte koden.
+
+Oppsett: 16 rapporter med 6 funn hver. Per rapport: funn 0 uleselig OCR
+(manuell kontroll), funn 1 feil meterstand (avvist), funn 2–4 godkjent,
+funn 5 er ikke TK/RE.
+"""
+import contextlib
+import csv
+import hashlib
+import io
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "training"))
+
+import ml009_2_lokal_validering as lv  # noqa: E402
+from build_report_tk_candidates import build  # noqa: E402
+from kildelekkasje import split_for_group  # noqa: E402
+from ml009_stikkprove import main as stikkprove_main  # noqa: E402
+from video_identity import INVENTAR_KOLONNER, MAPPING_KOLONNER  # noqa: E402
+from video_identity import main as video_identity_main  # noqa: E402
+
+RAPPORTER, PER = 16, 6
+SPLIT_FRO = 42
+OCR: dict[str, float | None] = {}
+
+
+def _ps_csv(path: Path, header, rows):
+    lines = [",".join(f'"{h}"' for h in header)] + [",".join(f'"{r[h]}"' for h in header) for r in rows]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8"))
+    return path
+
+
+def _bilde(path: Path, seed: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    img = cv2.resize(rng.integers(0, 255, size=(30, 40, 3), dtype=np.uint8), (320, 240),
+                     interpolation=cv2.INTER_NEAREST)
+    ok, buf = cv2.imencode(".jpg", img)
+    assert ok
+    path.write_bytes(buf.tobytes())
+
+
+def _adresse(a: int) -> str:
+    return f"Prøvegata {a:02d}"
+
+
+def _kode(a: int) -> str:
+    return f"ZZ{9100 + a}"
+
+
+@pytest.fixture
+def miljo(tmp_path, monkeypatch):
+    OCR.clear()
+    videoer = []
+    for a in range(RAPPORTER):
+        innhold = f"syntetisk video {a}".encode()
+        vid = f"V-{a + 1:016X}"
+        sti = tmp_path / "videoer" / f"{vid}.mp4"
+        sti.parent.mkdir(parents=True, exist_ok=True)
+        sti.write_bytes(innhold)
+        navn = f"#{_kode(a)}_{_adresse(a)}.mp4"
+        videoer.append({"VideoID": vid, "SHA256": hashlib.sha256(innhold).hexdigest().upper(),
+                        "OriginalName": navn, "OriginalPath": str(tmp_path / "onedrive" / navn),
+                        "PseudonymizedPath": str(sti), "Bytes": len(innhold)})
+    mapping = _ps_csv(tmp_path / "data" / "video_mapping.local.csv", MAPPING_KOLONNER, videoer)
+    inventar_rader = []
+    for v in videoer:
+        inventar_rader.append({"Name": Path(v["PseudonymizedPath"]).name, "Path": v["PseudonymizedPath"],
+                               "Bytes": v["Bytes"], "SHA256": v["SHA256"]})
+        inventar_rader.append({"Name": v["OriginalName"], "Path": v["OriginalPath"], "Bytes": v["Bytes"],
+                               "SHA256": v["SHA256"]})
+    inventar = _ps_csv(tmp_path / "data" / "video_inventory_sha256.csv", INVENTAR_KOLONNER, inventar_rader)
+    unikt = _ps_csv(tmp_path / "data" / "video_inventory_unique.csv", INVENTAR_KOLONNER, inventar_rader[::2])
+    rapporter = tmp_path / "pdf"
+    rapporter.mkdir()
+    for a in range(RAPPORTER):
+        (rapporter / f"{_adresse(a)}.pdf").write_bytes(b"%PDF-1.4 syntetisk\n")
+    kjente = tmp_path / "kjente_bilder"
+    _bilde(kjente / "kjent.jpg", 99999)
+
+    # Ferdige resultater for parse_reports og match_videos.
+    funn = []
+    for a in range(RAPPORTER):
+        for k in range(PER):
+            pos = 1.0 + k
+            frame, foto = f"video_frames/{a}_{k}.jpg", f"images/{a}/p{a}_{k}.jpg"
+            OCR[f"{a}_{k}.jpg"] = None if k == 0 else (pos + 3 if k == 1 else pos)
+            v = videoer[a]
+            funn.append({
+                "address": _adresse(a), "kode": "DF" if k == 5 else "TK-PG", "posisjon_m": pos,
+                "observasjon": "syntetisk", "image": foto, "video_frame": frame, "match_score": 0.8,
+                "video_frame_time_s": 2.0 * k, "tidsestimat_metode": "lineaert_en_if", "if_markorer": 1,
+                "video_valg": "eneste_video", "video_id": v["VideoID"], "video_sha256": v["SHA256"].lower(),
+                "video_kobling_status": "entydig", "video_kobling_merknader": [],
+                "video_frame_kandidater": [{"video_frame": frame, "score": 0.8, "time_s": 2.0 * k,
+                                            "video_id": v["VideoID"], "video_sha256": v["SHA256"].lower()}],
+            })
+    oppsummering = {"identitetskilde": "koblingstabell", "funn": len(funn), "rapporter": RAPPORTER,
+                    "rapporter_uten_video": 0, "unike_videoer_i_koblingstabell": RAPPORTER,
+                    "unike_videoer_koblet_til_rapport": RAPPORTER, "videoer_utilgjengelige": 0,
+                    "funn_med_videoframe": len(funn), "videokobling": {"entydig": len(funn)},
+                    "tvetydighetsarsaker": {}, "behandlingstid_s": 1.5}
+    kall: list[str] = []
+    hooks: dict = {}
+
+    def falsk_kommando(argv, logg):
+        skript = "pytest" if argv[0] == "-m" else Path(argv[0]).name
+        kall.append(skript)
+        if skript in hooks:
+            return hooks[skript](argv, logg)
+        ut = io.StringIO()
+        with contextlib.redirect_stdout(ut):
+            if skript == "video_identity.py":
+                kode = video_identity_main(argv[1:])
+            elif skript == "parse_reports.py":
+                out = Path(argv[argv.index("--out") + 1])
+                for i, f in enumerate(funn):
+                    _bilde(out / f["image"], 500 + i)
+                (out / "findings.json").write_text(json.dumps(
+                    [{k: f[k] for k in ("address", "kode", "posisjon_m", "image")} for f in funn],
+                    ensure_ascii=False), encoding="utf-8")
+                kode = 0
+            elif skript == "match_videos.py":
+                out = Path(argv[argv.index("--out") + 1])
+                for i, f in enumerate(funn):
+                    _bilde(out / f["video_frame"], i)
+                (out / "findings_with_video.json").write_text(json.dumps(funn, ensure_ascii=False),
+                                                              encoding="utf-8")
+                (out / "match_videos_oppsummering.json").write_text(json.dumps(hooks.get(
+                    "oppsummering", oppsummering), ensure_ascii=False), encoding="utf-8")
+                kode = 0
+            elif skript == "build_report_tk_candidates.py":
+                verdi = {argv[i]: argv[i + 1] for i in range(1, len(argv) - 1) if argv[i].startswith("--")}
+                kjente_mapper = [Path(argv[i + 1]) for i in range(len(argv)) if argv[i] == "--known-images"]
+                build(Path(verdi["--parsed-dir"]), Path(verdi["--out"]), Path(verdi["--pseudonym-map"]),
+                      kjente_mapper, None, 6, ocr_reader=lambda p: OCR.get(Path(p).name),
+                      date_reader=lambda p: "2026-01-01",
+                      require_video_identity="--krev-videoidentitet" in argv)
+                kode = 0
+            elif skript == "ml009_stikkprove.py":
+                kode = stikkprove_main(argv[1:])
+            else:
+                print("31 passed in 1.00s")
+                kode = 0
+        logg.write_text(ut.getvalue(), encoding="utf-8")
+        return kode, ut.getvalue()
+
+    monkeypatch.setattr(lv, "kjor_kommando", falsk_kommando)
+    monkeypatch.setattr(lv, "finnes_modul", lambda navn: True)
+    monkeypatch.setattr(lv, "tesseract_versjon", lambda: "5.3.0")
+    frosset = _ps_csv(tmp_path / "frosset.csv", ["group", "split"],
+                      [{"group": _kode(0), "split": split_for_group("RPT-0001", SPLIT_FRO)}])
+    argv = ["kjor", "--koblingstabell", str(mapping), "--inventar", str(inventar), "--unikt-inventar", str(unikt),
+            "--rapporter", str(rapporter), "--pseudonym-map", str(tmp_path / "data" / "rapporter.local.json"),
+            "--known-images", str(kjente), "--forvent-unike", str(RAPPORTER), "--kilde", f"frosset={frosset}",
+            "--split-fro", str(SPLIT_FRO), "--kjor-tester", "--ut", str(tmp_path / "ut")]
+    yield {"argv": argv, "ut": tmp_path / "ut", "kall": kall, "hooks": hooks, "rapporter": rapporter,
+           "oppsummering": oppsummering, "tmp": tmp_path}
+    OCR.clear()
+
+
+def _rapport(ut: Path, navn: str = lv.RAPPORT_JSON) -> dict:
+    return json.loads((ut / navn).read_text(encoding="utf-8"))
+
+
+def _fyll(sti: Path, svar) -> None:
+    with sti.open(encoding="utf-8-sig", newline="") as h:
+        rader = list(csv.DictReader(h))
+    for i, r in enumerate(rader):
+        r["riktig_sted"] = svar(i, r)
+    with sti.open("w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, fieldnames=list(rader[0]))
+        w.writeheader()
+        w.writerows(rader)
+
+
+def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
+    assert lv.main(miljo["argv"]) == 0, capsys.readouterr()
+    ut = miljo["ut"]
+    rapport = _rapport(ut)
+    porter = {k: v["status"] for k, v in rapport["porter"].items()}
+    venter = {"stikkprove_minst_24_vurdert", "minst_95_prosent_riktig_blant_godkjente"}
+    assert {k for k, v in porter.items() if v == lv.VENTER} == venter
+    assert all(v == lv.BESTATT for k, v in porter.items() if k not in venter), porter
+    assert [s["steg"] for s in rapport["steg"]] == [
+        "verifiser", "parse_reports", "match_videos", "ko", "manifest", "kildelekkasje",
+        "stikkprove_for", "stikkprove_etter", "tester"]
+    assert all(s["status"] == "ok" for s in rapport["steg"])
+
+    res = rapport["resultater"]
+    tk = RAPPORTER * 5
+    assert (res["tk_re_funn"], res["ocr_godkjente_kandidater"], res["avviste_meterstander"],
+            res["uleselige_meterstander_til_manuell_kontroll"], res["datoavvik"]) == (
+        tk, RAPPORTER * 3, RAPPORTER, RAPPORTER, 0)
+    assert res["kandidater"]["TK"] == RAPPORTER * 3 and res["kandidater"]["uavklart_pending"] == RAPPORTER * 4
+    assert res["per_inspeksjonsgruppe_i_koen"] == {"grupper": RAPPORTER, "rader_min": 3, "rader_median": 3,
+                                                   "rader_maks": 3}
+    assert res["rapportkoder_per_familie"] == {"TK": tk, "RE": 0, "RB": 0, "FS": 0}
+    assert rapport["manifest"]["beslutninger"] == {"PENDING": RAPPORTER * 3}
+    # Hver RPT-gruppe står både i køen og i manuell OCR-kontroll; bare RPT-0001 er koblet til den frosne gruppen.
+    assert rapport["kildelekkasje"]["ok"] and rapport["kildelekkasje"]["komponenter_med_flere_grupper"] == 1
+    assert rapport["kildelekkasje"]["komponenter_med_grupper_fra_flere_kilder"] == RAPPORTER
+    assert rapport["verifisering"]["inventar"]["unike_videoer"] == RAPPORTER
+    assert rapport["originaldata"]["ok"] and rapport["originaldata"]["filer"] > RAPPORTER * 2
+    assert rapport["stikkprover"]["for_ocr"]["utvalg"] == 24
+    assert rapport["stikkprover"]["etter_ocr"]["utvalg"] == 24
+
+    # Delbar: ingen adresser, inspeksjonskoder, originalnavn eller stier.
+    for navn in (lv.RAPPORT_JSON, lv.RAPPORT_MD):
+        tekst = (ut / navn).read_text(encoding="utf-8")
+        for forbudt in ("Prøvegata", "ZZ91", str(miljo["tmp"])):
+            assert forbudt not in tekst, (navn, forbudt)
+    assert not list(ut.glob("valideringsrapport*.local.*"))
+    assert all(p.name.endswith(".local.log") for p in (ut / "logger").iterdir())
+
+
+def test_evaluer_avgjor_stikkprovekravene(miljo, capsys):
+    assert lv.main(miljo["argv"]) == 0
+    ut = miljo["ut"]
+    svar = {"godkjent": "ja", "avvist": "nei", "manuell_ocr": "uklart", "ikke_tk_re": "ja"}
+    _fyll(ut / lv.MAPPER["stikkprove_for"] / "stikkprove.csv", lambda i, r: svar[r["ocr_utfall"].split(":")[0]])
+    _fyll(ut / lv.MAPPER["stikkprove_etter"] / "stikkprove.csv", lambda i, r: "ja")
+    assert lv.main(["evaluer", "--ut", str(ut), "--tidligere-treffprosent", "58.3"]) == 0, capsys.readouterr()
+    endelig = _rapport(ut, "valideringsrapport_endelig.json")
+    assert endelig["porter"]["stikkprove_minst_24_vurdert"]["status"] == lv.BESTATT
+    assert endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]["status"] == lv.BESTATT
+    tp = endelig["evaluering"]["treffprosent"]
+    assert tp["etter_ocr"] == 1.0 and tp["tidligere_oppgitt"] == pytest.approx(0.583)
+    assert tp["for_ocr_tk_re"] < 1.0
+    assert "Prøvegata" not in (ut / "valideringsrapport_endelig.md").read_text(encoding="utf-8")
+
+    # To feil blant 24 godkjente gir under 95 %.
+    _fyll(ut / lv.MAPPER["stikkprove_etter"] / "stikkprove.csv", lambda i, r: "nei" if i < 2 else "ja")
+    for p in ut.glob("valideringsrapport_endelig*"):
+        p.unlink()
+    assert lv.main(["evaluer", "--ut", str(ut)]) == 1
+    endelig = _rapport(ut, "valideringsrapport_endelig.json")
+    assert endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]["status"] == lv.IKKE_BESTATT
+    capsys.readouterr()
+
+
+def test_forhandssjekk_uten_tesseract_kjorer_ingenting(miljo, monkeypatch, capsys):
+    monkeypatch.setattr(lv, "tesseract_versjon", lambda: "FEIL: tesseract mangler")
+    assert lv.main(miljo["argv"]) == 2
+    assert miljo["kall"] == [] and not miljo["ut"].exists()
+    assert "tesseract" in capsys.readouterr().out
+
+
+def test_ut_i_arbeidstreet_nektes(miljo, capsys):
+    argv = list(miljo["argv"])
+    ut = ROOT / "ml009_2_test_ut_skal_ikke_lages"
+    argv[argv.index("--ut") + 1] = str(ut)
+    assert lv.main(argv) == 2
+    assert not ut.exists() and miljo["kall"] == []
+    assert "git-arbeidstreet" in capsys.readouterr().out
+
+
+def test_lekkasje_mot_frosset_split_gir_ikke_bestatt(miljo, capsys):
+    argv = list(miljo["argv"])
+    annen = next(s for s in ("train", "val", "test") if s != split_for_group("RPT-0001", SPLIT_FRO))
+    frosset = _ps_csv(miljo["tmp"] / "frosset_annen.csv", ["group", "split"], [{"group": _kode(0), "split": annen}])
+    argv[argv.index(next(a for a in argv if a.startswith("frosset=")))] = f"frosset={frosset}"
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    assert rapport["porter"]["ingen_lekkasje_mellom_splitter"]["status"] == lv.IKKE_BESTATT
+    assert rapport["kildelekkasje"]["lekkasje"]["komponenter"] == 1
+    lekk = (miljo["ut"] / lv.MAPPER["kildelekkasje"] / "lekkasjer.local.csv").read_text(encoding="utf-8-sig")
+    assert _kode(0) in lekk and "RPT-0001" in lekk
+    capsys.readouterr()
+
+
+def test_uten_split_fro_konkluderer_ikke_lekkasjeporten(miljo, capsys):
+    argv = list(miljo["argv"])
+    i = argv.index("--split-fro")
+    del argv[i:i + 2]
+    assert lv.main(argv) == 1
+    port = _rapport(miljo["ut"])["porter"]["ingen_lekkasje_mellom_splitter"]
+    assert port["status"] == lv.IKKE_KONKLUDERT and "--split-fro" in port["grunnlag"]
+    capsys.readouterr()
+
+
+def test_endret_originaldata_oppdages(miljo, capsys):
+    pdf = next(miljo["rapporter"].glob("*.pdf"))
+    original = lv.kjor_kommando
+
+    def endre_og_kjor(argv, logg):
+        miljo["hooks"].pop("parse_reports.py")
+        with pdf.open("ab") as h:
+            h.write(b"% endret\n")
+        return original(argv, logg)
+
+    miljo["hooks"]["parse_reports.py"] = endre_og_kjor
+    assert lv.main(miljo["argv"]) == 1
+    rapport = _rapport(miljo["ut"])
+    assert rapport["porter"]["originaldata_uendret"]["status"] == lv.IKKE_BESTATT
+    assert rapport["originaldata"]["endret"] == 1
+    capsys.readouterr()
+
+
+def test_adresse_i_rapporten_gjor_den_lokal(miljo, capsys):
+    lekk = dict(miljo["oppsummering"], tvetydighetsarsaker={_adresse(3): 1})
+    miljo["hooks"]["oppsummering"] = lekk
+    assert lv.main(miljo["argv"]) == 1
+    ut = miljo["ut"]
+    assert not (ut / lv.RAPPORT_JSON).exists() and not (ut / lv.RAPPORT_MD).exists()
+    rapport = _rapport(ut, "valideringsrapport.local.json")
+    assert rapport["porter"]["ingen_kundeopplysninger_i_rapporten"]["status"] == lv.IKKE_BESTATT
+    capsys.readouterr()
+
+
+def test_feilende_steg_hopper_over_avhengige_steg(miljo, capsys):
+    miljo["hooks"]["parse_reports.py"] = lambda argv, logg: (logg.write_text("feil", encoding="utf-8"), (2, ""))[1]
+    assert lv.main(miljo["argv"]) == 1
+    status = {s["steg"]: s["status"] for s in _rapport(miljo["ut"])["steg"]}
+    assert status["parse_reports"] == "feil"
+    for steg in ("match_videos", "ko", "manifest", "kildelekkasje", "stikkprove_for", "stikkprove_etter"):
+        assert status[steg] == "hoppet_over"
+    assert "build_report_tk_candidates.py" not in miljo["kall"]
+    capsys.readouterr()
