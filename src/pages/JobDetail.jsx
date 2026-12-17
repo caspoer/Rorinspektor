@@ -8,6 +8,7 @@ import {
   INSPEKSJONSMETODER, INSPEKSJONSFORMAL, LENGDEREFERANSER, RORFORMER,
 } from '../constants/observations.js'
 import { T } from '../theme.js'
+import { buildSegmentDraft } from '../lib/segmentAutofill.js'
 
 const inputStyle = {
   width: '100%', padding: '11px 14px', boxSizing: 'border-box',
@@ -26,7 +27,7 @@ function Field({ label, children }) {
 }
 
 function SegmentForm({ initial, onSave, onCancel }) {
-  const [form, setForm] = useState(initial || {
+  const [form, setForm] = useState(() => initial ? { ...initial, ...buildSegmentDraft(initial).patch } : {
     navn: '', fraKum: '', tilKum: '', retning: 'Medstrøms', ledId: '',
     dim: '150', material: 'Plast', avrenning: '', rorBruk: '', forarbeid: '',
     kameratype: '', lengde: '', hastighet: '0.10', standard: 'Norsk Vann 234/2018',
@@ -35,6 +36,12 @@ function SegmentForm({ initial, onSave, onCancel }) {
     lagringsmedium: 'Digital video', lagringsreferanse: '', generellKommentar: '',
   })
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const [draftApplied, setDraftApplied] = useState(() => !!initial && Object.keys(buildSegmentDraft(initial).patch).length > 0)
+  const draft = buildSegmentDraft(form)
+  const autofill = () => {
+    setForm(previous => ({ ...previous, ...buildSegmentDraft(previous).patch }))
+    setDraftApplied(true)
+  }
 
   const sel = (k, opts) => (
     <select value={form[k] || ''} onChange={e => set(k, e.target.value)} style={{ ...inputStyle, cursor: 'pointer', marginBottom: 12 }}>
@@ -45,6 +52,15 @@ function SegmentForm({ initial, onSave, onCancel }) {
 
   return (
     <div style={{ background: '#F8FAFC', borderRadius: 12, padding: 16, marginTop: 12 }}>
+      <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 10, padding: 12, marginBottom: 14 }}>
+        <button type="button" onClick={autofill} style={{ ...inputStyle, marginBottom: 6, background: T.accent, color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+          Fyll ut fra analyse
+        </button>
+        <div role="status" style={{ fontSize: 12, color: T.textMuted, lineHeight: 1.5 }}>
+          {draftApplied ? 'Utkast oppdatert. Kontroller før lagring.' : 'Bruker bekreftede observasjoner og oppgitte fakta. Eksisterende tekst beholdes.'}
+          {draft.missing.length > 0 && <div style={{ marginTop: 4 }}>Mangler grunnlag: {draft.missing.join(', ')}.</div>}
+        </div>
+      </div>
       <Field label="Navn på segment">
         <input style={inputStyle} value={form.navn} onChange={e => set('navn', e.target.value)} placeholder="Fra sluk bad" />
       </Field>
@@ -84,7 +100,7 @@ function SegmentForm({ initial, onSave, onCancel }) {
         <input style={inputStyle} value={form.lagringsreferanse || ''} onChange={e => set('lagringsreferanse', e.target.value)} placeholder="Filnavn eller mediereferanse" />
       </Field>
       <Field label="Generell segmentkommentar">
-        <textarea style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} value={form.generellKommentar || ''} onChange={e => set('generellKommentar', e.target.value)} />
+        <textarea style={{ ...inputStyle, minHeight: 180, resize: 'vertical' }} value={form.generellKommentar || ''} onChange={e => set('generellKommentar', e.target.value)} />
       </Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Field label="Lengde (m)"><input style={{ ...inputStyle, marginBottom: 0 }} type="number" value={form.lengde} onChange={e => set('lengde', e.target.value)} placeholder="50" /></Field>

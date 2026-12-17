@@ -5,10 +5,15 @@ import BottomNav from '../components/BottomNav.jsx'
 import { getJob, saveReviewJob, saveToDataset } from '../lib/storage.js'
 import { OBSERVATIONS, SEVERITY, KLOKKE_POSISJONER } from '../constants/observations.js'
 import { T } from '../theme.js'
+import { requiresPositionReview, parseReviewedDistance } from '../lib/livePosition.js'
 import { readReviewFindings, reviewTarget, saveConfirmedReview } from '../lib/reviewObservations.js'
 
 function FindingCard({ f, onUpdate }) {
   const obs = OBSERVATIONS.find(o => o.id === f.type || o.kode === f.kode)
+  const needsPosition = requiresPositionReview(f)
+  const distanceText = f.distanceDraft ?? (f.avstand == null ? '' : String(f.avstand))
+  const distanceValue = parseReviewedDistance(distanceText)
+  const canConfirm = !needsPosition || distanceValue !== null
   const needsClassification = f.type === 'observasjon' && f.kode === 'OBS'
   const sevInfo = SEVERITY.find(s => s.grad === f.grad)
   const statusStyle = {
@@ -25,7 +30,7 @@ function FindingCard({ f, onUpdate }) {
       opacity: f.status === 'rejected' ? 0.6 : 1,
     }}>
       <div style={{ display: 'flex', gap: 0 }}>
-        {f.frameBase64 && (
+        {f.frameBase64 && !needsPosition && (
           <img src={`data:image/jpeg;base64,${f.frameBase64}`} alt="Frame" style={{ width: 110, height: 110, objectFit: 'cover', flexShrink: 0 }} />
         )}
         <div style={{ padding: '12px 14px', flex: 1, minWidth: 0 }}>
@@ -35,7 +40,7 @@ function FindingCard({ f, onUpdate }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.navn}</div>
                 <div style={{ fontSize: 11, color: statusStyle.border, fontWeight: 700, fontFamily: T.font }}>
-                  {f.kode} · {f.avstand}m · AI: {f.confidence}%
+                  {f.kode} · {f.avstand == null ? 'Posisjon ukjent' : `${f.avstand} m`} · AI-score: {f.confidence}
                 </div>
               </div>
             </div>
@@ -47,6 +52,26 @@ function FindingCard({ f, onUpdate }) {
       </div>
 
       <div style={{ padding: '0 14px 14px' }}>
+        {needsPosition && (
+          <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: T.input, border: `1px solid ${T.border}` }}>
+            {f.frameBase64 && <img src={`data:image/jpeg;base64,${f.frameBase64}`} alt="Inspeksjonsfoto med DVR-overlegg" style={{ width: '100%', maxHeight: 360, objectFit: 'contain', display: 'block', marginBottom: 8 }} />}
+            <div style={{ fontSize: 12, color: T.textBody }}>
+              DVR: {f.ocrMeter == null ? 'Uleselig eller usikker' : `${f.ocrMeter} m`}
+              {f.ocrDate && ` · ${f.ocrDate}`}
+            </div>
+            <label style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, display: 'block', marginTop: 8 }}>
+              Posisjon fra valgt lengdereferanse (m)
+              <input type="text" inputMode="decimal" value={distanceText} onChange={e => onUpdate({
+                distanceDraft: e.target.value, avstand: parseReviewedDistance(e.target.value), status: 'pending', positionChecked: false,
+              })} style={{ width: '100%', boxSizing: 'border-box', marginTop: 4, padding: 8, border: `1px solid ${T.inputBorder}`, borderRadius: 6, fontSize: 14 }} />
+            </label>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 6 }}>
+              {f.ocrMeter != null && f.ocrMeter < 0
+                ? 'Negativ DVR-verdi: avklar nullpunkt og retning før rapportposisjonen fylles inn. Ikke fjern minustegnet automatisk.'
+                : 'Sjekk DVR-overlegget før du bekrefter. Uleselig posisjon må fylles inn manuelt eller utelates.'}
+            </div>
+          </div>
+        )}
         {needsClassification && (
           <div style={{ marginBottom: 12, padding: '10px', borderRadius: 8, background: '#FFF7ED', border: '1px solid #FED7AA' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#9A3412', marginBottom: 7 }}>VELG OBSERVASJONSTYPE FØR BEKREFTELSE</div>
@@ -113,8 +138,8 @@ function FindingCard({ f, onUpdate }) {
           <button onClick={() => onUpdate({ status: 'normal' })} style={{ flex: 1, padding: '9px 6px', border: '1.5px solid #059669', borderRadius: 8, background: f.status === 'normal' ? '#ECFDF5' : 'transparent', color: '#059669', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
             ~ Normalt
           </button>
-          <button disabled={needsClassification} onClick={() => onUpdate({ status: 'confirmed' })} style={{ flex: 2, padding: '9px 6px', border: 'none', borderRadius: 8, background: f.status === 'confirmed' ? 'linear-gradient(135deg, #065F46, #059669)' : T.input, color: f.status === 'confirmed' ? '#fff' : T.textBody, fontSize: 12, fontWeight: 700, cursor: needsClassification ? 'not-allowed' : 'pointer', opacity: needsClassification ? 0.55 : 1, fontFamily: T.fontSans }}>
-            {needsClassification ? 'Velg type først' : '✓ Bekreft'}
+          <button disabled={needsClassification || !canConfirm} onClick={() => onUpdate({ status: 'confirmed', ...(needsPosition ? { avstand: distanceValue, positionChecked: true } : {}) })} style={{ flex: 2, padding: '9px 6px', border: 'none', borderRadius: 8, background: f.status === 'confirmed' ? 'linear-gradient(135deg, #065F46, #059669)' : T.input, color: f.status === 'confirmed' ? '#fff' : T.textBody, fontSize: 12, fontWeight: 700, cursor: needsClassification || !canConfirm ? 'not-allowed' : 'pointer', opacity: needsClassification || !canConfirm ? 0.55 : 1, fontFamily: T.fontSans }}>
+            {needsClassification ? 'Velg type først' : !canConfirm ? 'Angi posisjon' : needsPosition ? '✓ Bekreft posisjon og funn' : '✓ Bekreft'}
           </button>
         </div>
       </div>
@@ -210,7 +235,7 @@ export default function Review() {
         <div style={{ maxWidth: 560, margin: '0 auto', padding: '60px 16px', textAlign: 'center' }}>
           <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
           <div style={{ fontSize: 16, fontWeight: 700, color: T.success, marginBottom: 8 }}>Ingen avvik funnet</div>
-          <div style={{ fontSize: 13, color: T.textMuted, marginBottom: 32 }}>AI fant ingen registrerbare avvik i videoen</div>
+          <div style={{ fontSize: 13, color: T.textMuted, marginBottom: 32 }}>AI foreslo ingen observasjoner i de analyserte bildene. Dette bekrefter ikke at røret er feilfritt.</div>
           <button onClick={() => navigate(reportPath)}
             style={{ padding: '16px 32px', background: 'linear-gradient(135deg,#1D4ED8,#2563EB)', color: '#fff', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans }}>
             Se rapport →
