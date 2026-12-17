@@ -5,8 +5,10 @@ bilde: group_id, så inspection_group, så source_file. Splitten er
 sha256("frø:gruppe") 70/15/15. Kildene bruker ulike gruppenavn for samme
 inspeksjon:
 
-  - eldre datasett og Zapit-køen: inspeksjonskoden (to bokstaver og fire
-    siffer), f.eks. tk_re_group_split_v3 og build_zapit_review_queue.py
+  - eldre datasett: inspeksjonskoden (to bokstaver og fire siffer), f.eks.
+    tk_re_group_split_v3
+  - Zapit-køen: inspeksjonskoden med # foran, slik den står først i
+    bildenavnet (build_zapit_review_queue.py::inspection_group)
   - videovurderingsbatcher: G-grupper fra pseudonymize_zapit_media.py
     (review_inventory.csv: media_id = VideoID, group_id = G-gruppe)
   - rapportkøen: RPT-grupper fra build_report_tk_candidates.py
@@ -19,9 +21,9 @@ Koblinger (union-find):
   gruppe – video       når en rad har video_sha256, video_id, media_id eller
                        candidate_video_ids. VideoID slås opp til SHA-256 i
                        koblingstabellen, så samme innhold er én node.
-  gruppe – inspeksjon  når gruppenavnet selv er en inspeksjonskode
-                       (^[A-Z]{2}\\d{4}$), eller raden har kolonnen
-                       inspeksjonskode / original_group.
+  gruppe – inspeksjon  når gruppenavnet selv er en inspeksjonskode, med
+                       eller uten # foran (^#?[A-Z]{2}\\d{4}$), eller raden har
+                       kolonnen inspeksjonskode / original_group.
   video – inspeksjon   fra koblingstabellen: koden i originalnavnet (#AB1234).
   gruppe – bilde       når raden har image_sha256, source_image_sha256 eller
                        sha256 (bildets fingeravtrykk, som i split_manifest.csv).
@@ -36,6 +38,10 @@ Resultatet er ok bare når ingen komponent har mer enn én split, og alle
 grupper har en split. Uten --fro og uten split-kolonne kan kontrollen ikke
 konkludere, og den svarer da ikke ok.
 
+Krevde kilder (--krev-kilde NAVN, kan gjentas): kontrollen er bare så god som
+kildene den får. En kilde som er krevd, men ikke gitt eller uten grupper, gjør
+resultatet ikke ok. Bruk det for alle kilder som skal inn i et frosset datasett.
+
 Personvern: oppsummeringen har bare tall. Gruppenavn (inspeksjonskoder,
 G- og RPT-grupper) skrives bare til komponenter.local.csv og lekkasjer.local.csv,
 som er gitignorert. Feilmeldinger viser radnummer og kolonne, ikke verdier.
@@ -49,6 +55,9 @@ Bruk (Windows):
         --kilde videobatch=<sti>\\zapit_review_inventory_<tid>.csv ^
         --kilde zapit=<sti>\\zapit_tk_re_review_queue.csv ^
         --kilde frosset=<sti>\\tk_re_group_split_v3_20260819.csv ^
+        --kilde server=<datasett>\\split_manifest.csv ^
+        --krev-kilde videobatch --krev-kilde zapit --krev-kilde frosset ^
+        --krev-kilde server ^
         --fro <serverens split-frø> ^
         --ut C:\\rorinspektor-training\\kildelekkasje_<dato>
 """
@@ -77,12 +86,18 @@ GRUPPE_KOLONNER = ("group_id", "inspection_group", "group", "gruppe", "source_fi
 VIDEO_KOLONNER = ("video_sha256", "video_id", "media_id", "candidate_video_ids")
 BILDE_KOLONNER = ("image_sha256", "source_image_sha256", "sha256")
 KODE_KOLONNER = ("inspeksjonskode", "original_group")
-GRUPPE_SOM_KODE_RE = re.compile(r"^[A-Z]{2}\d{4}$", re.IGNORECASE)
+GRUPPE_SOM_KODE_RE = re.compile(r"^#?([A-Z]{2}\d{4})$", re.IGNORECASE)
 KILDENAVN_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 
 class KildeFeil(ValueError):
     """Inndata kan ikke brukes uten å gjette."""
+
+
+def inspeksjonskode_fra(verdi: str) -> str | None:
+    """Inspeksjonskoden i et gruppenavn, med eller uten # foran, ellers None."""
+    m = GRUPPE_SOM_KODE_RE.match(verdi.strip())
+    return m.group(1).upper() if m else None
 
 
 def split_for_group(group: str, seed: int) -> str:
@@ -172,13 +187,20 @@ def les_kilde(navn: str, sti: Path) -> tuple[list[dict[str, str]], dict[str, lis
 
 
 def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingstabell | None = None,
-                      fro: int | None = None) -> tuple[dict, list[dict[str, str]]]:
-    """Returner (oppsummering uten navn, detaljrader med gruppenavn)."""
+                      fro: int | None = None, krevde: tuple[str, ...] | list[str] = ()
+                      ) -> tuple[dict, list[dict[str, str]]]:
+    """Returner (oppsummering uten navn, detaljrader med gruppenavn).
+
+    `krevde` er kildenavn som må være gitt og ha minst én gruppe.
+    """
     if not kilder:
         raise KildeFeil("Minst én kilde må gis")
     navn_brukt = [n for n, _ in kilder]
     if len(set(navn_brukt)) != len(navn_brukt):
         raise KildeFeil("Hver kilde må ha et eget navn")
+    for navn in krevde:
+        if not KILDENAVN_RE.match(navn):
+            raise KildeFeil("Et krevd kildenavn kan bare ha bokstaver, tall, _ og - (maks 40)")
 
     uf = _UnionFind()
     grupper: dict[str, _Gruppe] = {}
@@ -207,14 +229,16 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
             node = ("g", gruppe)
             uf.legg_til(node)
 
-            if GRUPPE_SOM_KODE_RE.match(gruppe):
-                uf.slaa_sammen(node, ("k", gruppe.upper()))
+            kode = inspeksjonskode_fra(gruppe)
+            if kode:
+                uf.slaa_sammen(node, ("k", kode))
                 g.koblet_via.add("inspeksjonskode")
             for k in kol["kode"]:
                 if rad.get(k):
-                    if not GRUPPE_SOM_KODE_RE.match(rad[k]):
+                    kode = inspeksjonskode_fra(rad[k])
+                    if not kode:
                         raise KildeFeil(f"{kildenavn}: rad {radnr}: {k} er ikke en inspeksjonskode")
-                    uf.slaa_sammen(node, ("k", rad[k].upper()))
+                    uf.slaa_sammen(node, ("k", kode))
                     g.koblet_via.add("inspeksjonskode")
 
             har_video = False
@@ -311,6 +335,8 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
 
     uten_split = sum(1 for k in splitkilde.values() if k == "mangler")
     rader_uten_gruppe = sum(k["rader_uten_gruppe"] for k in per_kilde.values())
+    krevd_mangler = sorted(set(krevde) - set(per_kilde))
+    krevd_uten_grupper = sorted(n for n in set(krevde) & set(per_kilde) if per_kilde[n]["grupper"] == 0)
     oppsummering = {
         "kilder": per_kilde,
         "koblingstabell": {"brukt": koblingstabell is not None,
@@ -341,7 +367,10 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
             "splittkombinasjoner": dict(sorted(splittkombinasjoner.items())),
         },
         "rader_uten_gruppe": rader_uten_gruppe,
-        "ok": lekk_komp == 0 and uten_split == 0 and rader_uten_gruppe == 0,
+        "krevde_kilder": {"krevd": sorted(set(krevde)), "mangler": krevd_mangler,
+                          "uten_grupper": krevd_uten_grupper},
+        "ok": (lekk_komp == 0 and uten_split == 0 and rader_uten_gruppe == 0
+               and not krevd_mangler and not krevd_uten_grupper),
         "merk": ("Forventet split forutsetter at gruppenavnet brukes uendret som group_id/inspection_group "
                  "i serveren. En stor komponent betyr at mange grupper må splittes sammen; da kan 70/15/15 "
                  "bli skjev. Gruppenavn står bare i de lokale CSV-filene."),
@@ -385,12 +414,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="video_mapping.local.csv: VideoID -> SHA-256 og inspeksjonskoder")
     parser.add_argument("--fro", type=int, default=None,
                         help="Serverens split-frø. Gir forventet split for grupper uten split-kolonne.")
+    parser.add_argument("--krev-kilde", action="append", default=[], metavar="NAVN",
+                        help="Kilde som må være gitt og ha grupper, ellers ikke ok. Gjentas.")
     parser.add_argument("--ut", type=Path, default=None,
                         help="Ny, tom mappe for oppsummering og lokale detaljfiler")
     args = parser.parse_args(argv)
     try:
         tabell = les_koblingstabell(args.koblingstabell) if args.koblingstabell else None
-        oppsummering, detaljer = kontroller_kilder(args.kilde, tabell, args.fro)
+        oppsummering, detaljer = kontroller_kilder(args.kilde, tabell, args.fro, args.krev_kilde)
         if args.ut:
             skriv_resultat(args.ut, oppsummering, detaljer)
     except (KildeFeil, VideoIdentitetFeil) as exc:
@@ -398,8 +429,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(json.dumps(oppsummering, ensure_ascii=False, indent=2))
     if not oppsummering["ok"]:
-        print("IKKE OK: samme video eller inspeksjon står i flere splitter, eller grupper mangler split.",
-              file=sys.stderr)
+        print("IKKE OK: samme video eller inspeksjon står i flere splitter, grupper mangler split, "
+              "eller en krevd kilde mangler.", file=sys.stderr)
         return 1
     return 0
 

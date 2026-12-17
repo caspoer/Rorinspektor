@@ -397,6 +397,25 @@ def test_uten_split_fro_konkluderer_ikke_lekkasjeporten(miljo, capsys):
     capsys.readouterr()
 
 
+def test_krevd_kilde_som_ikke_er_gitt_stopper_for_kjoring(miljo, capsys):
+    argv = [*miljo["argv"], "--krev-kilde", "zapit"]
+    assert lv.main(argv) == 2
+    assert miljo["kall"] == [] and not miljo["ut"].exists()
+    assert "--krev-kilde zapit er ikke gitt som --kilde" in capsys.readouterr().out
+
+
+def test_krevd_kilde_uten_grupper_gir_ikke_bestatt_lekkasjeport(miljo, capsys):
+    tom = _ps_csv(miljo["tmp"] / "zapit_tom.csv", ["review_id", "inspection_group"], [])
+    argv = [*miljo["argv"], "--kilde", f"zapit={tom}", "--krev-kilde", "zapit", "--krev-kilde", "frosset"]
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["ingen_lekkasje_mellom_splitter"]
+    assert port["status"] == lv.IKKE_BESTATT and "zapit" in port["grunnlag"]
+    assert rapport["kildelekkasje"]["krevde_kilder"]["uten_grupper"] == ["zapit"]
+    assert rapport["parametre"]["krevde_kilder"] == ["frosset", "zapit"]
+    capsys.readouterr()
+
+
 def test_endret_originaldata_oppdages(miljo, capsys):
     pdf = next(miljo["rapporter"].glob("*.pdf"))
     original = lv.kjor_kommando

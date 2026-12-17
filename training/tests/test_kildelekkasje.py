@@ -212,3 +212,73 @@ def test_cli_exit_koder_og_lokale_filer(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--kilde", f"ugyldig navn={a}"])
     capsys.readouterr()
+
+
+def zapitko(tmp_path: Path, rader):
+    """Zapit-køen: inspection_group er første del av bildenavnet, med # foran."""
+    return ps_csv(tmp_path / "zapit_tk_re_review_queue.csv", ["review_id", "inspection_group", "split"],
+                  [{"review_id": f"ZAP-{i:04d}", "inspection_group": g, "split": s}
+                   for i, (g, s) in enumerate(rader, 1)])
+
+
+@pytest.mark.parametrize("zapitgruppe", ["#ZZ9001", "#zz9001", "ZZ9001"])
+def test_zapit_gruppe_med_hash_kobles_til_samme_inspeksjon(tmp_path, zapitgruppe):
+    a = frosset(tmp_path, [("ZZ9001", "train")])
+    z = zapitko(tmp_path, [(zapitgruppe, "test")])
+    opp, detaljer = kontroller_kilder([("frosset", a), ("zapit", z)])
+    assert opp["lekkasje"]["komponenter"] == 1
+    assert not opp["ok"]
+    assert len({r["komponent"] for r in detaljer}) == 1
+
+
+def test_zapit_gruppe_som_ikke_er_kode_kobles_ikke(tmp_path):
+    a = frosset(tmp_path, [("ZZ9001", "train")])
+    z = zapitko(tmp_path, [("#ZZ90011", "test"), ("#Z9001", "test")])
+    opp, _ = kontroller_kilder([("frosset", a), ("zapit", z)])
+    assert opp["lekkasje"]["komponenter"] == 0
+    assert opp["komponenter"] == 3
+
+
+def test_kodekolonne_med_hash_godtas(tmp_path):
+    a = frosset(tmp_path, [("ZZ9001", "train")])
+    b = ps_csv(tmp_path / "b.csv", ["group", "inspeksjonskode", "split"],
+               [{"group": "G-0000000000000001", "inspeksjonskode": "#ZZ9001", "split": "val"}])
+    opp, _ = kontroller_kilder([("frosset", a), ("b", b)])
+    assert opp["lekkasje"]["komponenter"] == 1
+
+
+def test_split_manifest_fra_serveren_med_videoidentitet(tmp_path):
+    """Kolonnene server/dataset_preparation.py skriver når videoidentitet er med (PR #20)."""
+    felt = ["image", "sha256", "group", "inspection_group", "video_id", "video_sha256", "split",
+            "box_count", "classes", "confirmed_negative"]
+    server = ps_csv(tmp_path / "split_manifest.csv", felt, [
+        {"image": "images/train/a.jpg", "sha256": "a" * 64, "group": "G-0000000000000001",
+         "inspection_group": "G-0000000000000001", "video_id": vid(3), "video_sha256": sha(3),
+         "split": "train", "box_count": 1, "classes": "stikkledning", "confirmed_negative": "False"},
+    ])
+    ko = rapportko(tmp_path, [("RPT-0001", vid(3), "")])
+    fro = fro_der("RPT-0001", ikke="train")
+    opp, _ = kontroller_kilder([("server", server), ("rapportko", ko)], koblingstabell(tmp_path), fro=fro)
+    assert opp["kilder"]["server"]["kolonner"]["video"] == ["video_sha256", "video_id"]
+    assert opp["lekkasje"]["komponenter"] == 1
+
+
+def test_krevd_kilde_som_mangler_eller_er_tom_gir_ikke_ok(tmp_path):
+    a = frosset(tmp_path, [("ZZ9001", "train")])
+    tom = zapitko(tmp_path, [])
+    opp, _ = kontroller_kilder([("frosset", a), ("zapit", tom)], krevde=["frosset", "zapit", "server"])
+    assert opp["krevde_kilder"] == {"krevd": ["frosset", "server", "zapit"], "mangler": ["server"],
+                                    "uten_grupper": ["zapit"]}
+    assert opp["lekkasje"]["komponenter"] == 0
+    assert not opp["ok"]
+    opp, _ = kontroller_kilder([("frosset", a)], krevde=["frosset"])
+    assert opp["ok"] and opp["krevde_kilder"]["mangler"] == []
+    with pytest.raises(KildeFeil, match="krevd kildenavn"):
+        kontroller_kilder([("frosset", a)], krevde=["ugyldig navn"])
+
+
+def test_cli_krev_kilde(tmp_path, capsys):
+    a = frosset(tmp_path, [("ZZ9001", "train")])
+    assert main(["--kilde", f"frosset={a}", "--krev-kilde", "frosset"]) == 0
+    assert main(["--kilde", f"frosset={a}", "--krev-kilde", "frosset", "--krev-kilde", "zapit"]) == 1
+    assert "krevd kilde" in capsys.readouterr().err
