@@ -54,7 +54,7 @@ målingene viser hva som virker.
 - Regel: bare `CONFIRMED_NEGATIVE` teller som negativ. Uklart bilde blir `EXCLUDE`. Umerket bilde er
   aldri negativt (CLAUDE.md).
 - Mål: frysepolicyen over er et minimum for å fryse, ikke nok for et testtall man kan stole på (se
-  steg 5). Forslag til mål står i beslutning 1.
+  steg 5). Vedtatt mål: minst 25 positive per klasse i testsettet (beslutning 1).
 - Hvem: Casper vurderer. Claude lager køer, kontaktark og forslag.
 
 ### Steg 2 – kontroll av etiketter, klassebalanse og duplikater
@@ -83,8 +83,13 @@ duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
 - Kandidater: ny YOLO på det frosne settet. Eventuelt YOLO + VLM-andrevurdering (hypotesen i avsnitt 1).
   ML-002/ML-004 (DINOv2 og ResNet-50 på bildenivå) er referanser for klassifisering, ikke detektorer.
 - Samme split, samme fingeravtrykk, samme terskelregel (bare validering), samme maskering.
-- **Mangler:** et verktøy som sammenligner to evalueringer parvis på samme inspeksjoner og gir en
-  konklusjon med usikkerhet. Se neste skritt for Claude.
+- Verktøy: `training/sammenlign_modeller.py` (17.12.2026). `prediker` lagrer prediksjonene til én
+  modell på val og test sammen med modellens SHA-256 og et fingeravtrykk av evalueringsdataene.
+  `sammenlign` velger terskel per modell bare på validering, evaluerer test med samme matching som
+  `server/candidate_evaluation.py`, og regner parvis bootstrap over inspeksjonsgrupper. Den stopper
+  hvis bilde, label eller split er endret etter at prediksjonene ble laget.
+- `server/candidate_evaluation.py` lagrer bare samletall, ikke prediksjoner per bilde. Derfor lager
+  verktøyet egne prediksjonsfiler.
 
 ### Steg 5 – presisjon, recall, F1 og feil per klasse
 
@@ -121,8 +126,14 @@ En kandidat erstatter dagens modell bare når alt dette er oppfylt:
 1. Evaluert på samme frosne testsett og samme sett med nye videoer som grunnlinjen.
 2. Makro-F1 er høyere, og den nedre grensen i et 95 % bootstrap-intervall for forskjellen
    (parvis, over inspeksjoner) er over 0.
-3. Ingen klasse har lavere recall enn grunnlinjen med mer enn en avtalt margin (beslutning 3).
-4. De fire godkjenningene i appen er gitt.
+3. Ingen klasse har lavere recall enn grunnlinjen med mer enn 0,05 (beslutning 3). Et fall på
+   nøyaktig 0,05 er lov.
+4. Testsettet har minst 25 positive per klasse (beslutning 1). Ellers er resultatet
+   `ikke_konkluderbar`, uansett tall.
+5. De fire godkjenningene i appen er gitt.
+
+Punkt 2, 3 og 4 kontrolleres av `training/sammenlign_modeller.py`. Punkt 1 kontrolleres for det frosne
+testsettet (fingeravtrykk). Settet med nye videoer (steg 6) er ikke med i verktøyet ennå.
 
 Med dagens datamengde vil punkt 2 sjelden være oppfylt. Det er et ærlig resultat: da er
 forbedringen ikke dokumentert.
@@ -152,29 +163,47 @@ forventet kjøretid og hva som evalueres. **Trening starter bare etter Caspers s
 
 ## 5. Neste skritt for Claude (krever ikke data eller GPU)
 
-1. `training/sammenlign_modeller.py`: tar to evalueringer fra `candidate_evaluation.py` på samme
-   fingeravtrykk, regner parvis bootstrap over inspeksjoner, viser per klasse og konkluderer etter
-   kriteriene i steg 7. Testes med syntetiske data.
+1. **Gjort 17.12.2026:** `training/sammenlign_modeller.py` med 16 tester på syntetiske data
+   (`training/tests/test_sammenlign_modeller.py`). Ikke kjørt mot ekte modeller eller data.
 2. Inndeling av falske alarmer (bakgrunn, feil klasse, dobbeltdeteksjon, lokaliseringsfeil) som eget
    skript i `training/`, så `server/candidate_evaluation.py` ikke endres uten avtale.
 3. OCR-evaluering mot manuelt avleste overlegg (meter, rotasjon, fall), med mal for avlesning.
 4. Manifest og kontroll for settet med nye videoer (steg 6).
 
-## 6. Beslutninger som trenger Casper
+## 6. Beslutninger
 
-1. **Minstemål for testsettet.**
-   Anbefaling: minst 30 positive per klasse i test, fra minst 10 ulike inspeksjoner. Det gir et
-   intervall rundt 0,2 bredt. Frysepolicyens 20 per klasse totalt er for lite for et testtall.
-2. **Hvilken modell er grunnlinjen?**
-   Anbefaling: den som er operasjonelt aktiv i appen nå, evaluert på nytt på det frosne settet.
-3. **Hvor mye kan recall for én klasse falle før en kandidat avvises?**
-   Anbefaling: 0,05.
-4. **Toleranse for OCR-rotasjon.**
-   Anbefaling: ±15°, en halv time på klokka (30° per time). Ikke målt.
-5. **Skal VLM-ens andre vurdering testes i Fase 3, eller vente?**
-   Anbefaling: vente til YOLO-grunnlinjen er målt på frosset sett. Uten den kan gevinsten ikke måles.
-6. **Rekkefølge.**
-   Anbefaling: Claude starter med punkt 1 i avsnitt 5 nå. Det kan brukes straks et frosset sett finnes.
+Avgjort av Casper 17.12.2026:
+
+| # | Spørsmål | Beslutning |
+|---|---|---|
+| 1 | Minstemål for testsettet | **25 positive per klasse.** For 22 av 25 riktige er 95 % Wilson-intervallet 0,70–0,96. |
+| 2 | Grunnlinje | **Modellen som er aktiv i appen nå**, evaluert på nytt på det frosne testsettet |
+| 3 | Største tillatte fall i recall per klasse | **0,05** |
+| 5 | VLM-ens andre vurdering | **Vent.** YOLO måles først på frosset sett. |
+| 6 | Første oppgave for Claude | **Sammenligningsverktøyet** (gjort, se avsnitt 5) |
+
+Åpne:
+
+1. **Minste antall inspeksjoner med positive per klasse i test.** Den første anbefalingen var 10.
+   Beslutning 1 gjaldt antall positive. Verktøyet har `--min-inspeksjoner`, som står på 0 til dette
+   er avgjort.
+   Anbefaling: 10. Bilder fra samme inspeksjon ligner hverandre, så 25 positive fra 3 inspeksjoner
+   sier mye mindre enn 25 fra 10.
+2. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
+   Anbefaling: mål først, bestem etterpå. ±15° er et foreløpig tall.
+
+### Forklaring: toleranse for OCR-rotasjon
+
+Kamerahodet roterer mens det kjøres gjennom røret. Overlegget viser hvor mye, for eksempel `326°r`.
+For å oppgi hvor i røret et funn ligger (klokkeslett, der 12 er toppen), regnes posisjonen i bildet om
+med rotasjonen. Én time på klokka er 30°. Leser OCR rotasjonen 15° feil, kan funnet havne en halv
+time feil, og i verste fall på nabotimen. Leser den 90° feil, havner det tre timer feil, for eksempel
+på siden i stedet for i bunnen.
+
+Toleransen er grensen for hvor stor lesefeil som godtas før OCR-en regnes som ikke god nok til å
+bestemme klokkeslett. Jeg kan ikke anbefale et endelig tall før vi vet hvor stor feilen faktisk er.
+Forslag: les rotasjonen manuelt i 30–50 frames, la OCR lese de samme, og se på fordelingen av feil.
+Det er punkt 3 i avsnitt 5.
 
 ## Hva som ikke er kontrollert
 
