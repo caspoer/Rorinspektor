@@ -11,6 +11,12 @@ node_modules
 dist
 dist-ssr
 *.local
+# Lokale koblinger med adresser eller originale filnavn (ML-009.2). *.local
+# over dekker bare filer som SLUTTER på .local, ikke *.local.json/*.local.csv.
+*.local.json
+*.local.csv
+video_inventory*.csv
+video_mapping*.csv
 
 # Lokal database, sesjoner og opplastede kunde-/inspeksjonsfiler
 /app_data/

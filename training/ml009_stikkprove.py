@@ -21,6 +21,12 @@ Vurderingskolonner (fylles ut for hånd):
     meterstand_i_bildet  meterstanden du leser i overlegget, eller tom
     kommentar            fritekst, uten adresser
 
+Ny, uavhengig stikkprøve (ML-009.2): bruk et nytt --fro og gi tidligere
+stikkprove.csv med --ekskluder. Funn som var med før (samme RPT-gruppe, kode
+og posisjon) trekkes da ikke på nytt. Hver rad har video_id og
+video_kobling_status fra match_videos.py, og `evaluer` teller resultatet per
+koblingsstatus, slik at tvetydige koblinger kan vurderes for seg.
+
 Ingen adresser skrives i CSV, filnavn eller kontaktark. Gruppene får samme
 RPT-pseudonymer som i build_report_tk_candidates.py (samme --pseudonym-map).
 Skriptet endrer aldri kildedata og nekter å skrive til en ikke-tom målmappe.
@@ -30,6 +36,8 @@ Bruk (Windows):
         --parsed-dir C:\\rorinspektor-training\\reports_parsed_ocr_20261217 ^
         --pseudonym-map C:\\rorinspektor-training\\report_pseudonyms.local.json ^
         --out C:\\rorinspektor-training\\ml009_stikkprove_20261217
+    python training\\ml009_stikkprove.py lag ... --fro 20261218 ^
+        --ekskluder C:\\rorinspektor-training\\ml009_stikkprove_20261217\\stikkprove.csv
     python training\\ml009_stikkprove.py evaluer ^
         --csv C:\\rorinspektor-training\\ml009_stikkprove_20261217\\stikkprove.csv
 """
@@ -53,9 +61,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_report_tk_candidates import (  # noqa: E402
     CandidateBuildError, assign_pseudonym, load_pseudonyms, save_pseudonyms,
 )
+from match_videos import normalize  # noqa: E402
 from frame_align import imread_unicode, imwrite_unicode  # noqa: E402
 
 MIN_KONTROLLERT = 20
+# ML-009 Final Validation (17.12.2026): minst 24 nye manuelt vurderte funn.
+MIN_KONTROLLERT_ML009_FINAL = 24
 STANDARD_UTVALG = 24
 STANDARD_FRO = 20261217
 GYLDIGE_SVAR = {"ja", "nei", "uklart"}
@@ -63,7 +74,7 @@ GYLDIGE_SVAR = {"ja", "nei", "uklart"}
 FELTER = [
     "sample_id", "inspection_group", "report_segment", "report_code", "report_position_m",
     "tidsestimat_metode", "if_markorer", "video_valg", "match_score", "video_time_s",
-    "reference_photo", "video_frame",
+    "reference_photo", "video_frame", "video_id", "video_kobling_status",
     "riktig_sted", "meterstand_i_bildet", "kommentar",
 ]
 
@@ -72,15 +83,15 @@ class StikkproveError(ValueError):
     """Inndata kan ikke brukes uten å gjette."""
 
 
-def trekk_utvalg(findings: list[dict], antall: int, fro: int) -> list[int]:
+def trekk_utvalg(findings: list[dict], antall: int, fro: int, utelat: frozenset[int] = frozenset()) -> list[int]:
     """Indekser i `findings` for utvalget.
 
     Bare funn med videoframe er med. Først fordeles plassene likt på
     tidsestimeringsmetode, deretter round-robin over rapporter innen hver
     metode, slik at ingen enkeltrapport dominerer. Deterministisk for samme
-    frø og samme inndata.
+    frø og samme inndata. Indekser i `utelat` (tidligere stikkprøver) trekkes ikke.
     """
-    kandidater = [i for i, f in enumerate(findings) if f.get("video_frame")]
+    kandidater = [i for i, f in enumerate(findings) if f.get("video_frame") and i not in utelat]
     if len(kandidater) < antall:
         raise StikkproveError(
             f"Bare {len(kandidater)} funn har videoframe; trenger minst {antall} for stikkprøven")
@@ -122,7 +133,24 @@ def _flis(bilde, bredde=360, hoyde=270):
     return cv2.resize(bilde, (bredde, hoyde), interpolation=cv2.INTER_AREA)
 
 
-def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: int) -> dict:
+def _tidligere_nokler(stier: list[Path]) -> set[tuple[str, str, str]]:
+    """(RPT-gruppe, kode, posisjon) for funn i tidligere stikkprøver."""
+    nokler = set()
+    for sti in stier:
+        if not sti.is_file():
+            raise StikkproveError(f"Finner ikke tidligere stikkprøve: {sti}")
+        for r in _les_vurdering(sti):
+            try:
+                posisjon = f"{float(str(r.get('report_position_m', '')).replace(',', '.')):.2f}"
+            except ValueError as exc:
+                raise StikkproveError(f"{sti.name}: {r.get('sample_id', '?')} har ugyldig posisjon") from exc
+            nokler.add((str(r.get("inspection_group", "")).strip(), str(r.get("report_code", "")).strip(),
+                        posisjon))
+    return nokler
+
+
+def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: int,
+        ekskluder: list[Path] | None = None) -> dict:
     if antall < MIN_KONTROLLERT:
         raise StikkproveError(f"Utvalget må være minst {MIN_KONTROLLERT} funn (kravet i ML-009)")
     if not pseudonym_map.name.endswith(".local.json"):
@@ -136,11 +164,18 @@ def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: 
         raise StikkproveError("Pseudonymfilen kan ikke ligge i målmappen; målmappen kan bli delt")
 
     findings = json.loads(findings_path.read_text(encoding="utf-8"))
-    utvalg = trekk_utvalg(findings, antall, fro)
     try:
         mapping = load_pseudonyms(pseudonym_map)
     except CandidateBuildError as exc:
         raise StikkproveError(str(exc)) from exc
+    tidligere = _tidligere_nokler(list(ekskluder or []))
+    # Slå opp uten å tildele: en adresse som ikke har pseudonym ennå kan ikke ha
+    # vært med i en tidligere stikkprøve.
+    utelat = frozenset(
+        i for i, f in enumerate(findings)
+        if (mapping.get(normalize(str(f.get("address", "")))), str(f.get("kode", "")),
+            f"{float(f.get('posisjon_m') or 0):.2f}") in tidligere)
+    utvalg = trekk_utvalg(findings, antall, fro, utelat)
 
     (out_dir / "bilder").mkdir(parents=True)
     (out_dir / "kontaktark").mkdir()
@@ -182,6 +217,8 @@ def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: 
             "video_time_s": "" if f.get("video_frame_time_s") is None else str(f["video_frame_time_s"]),
             "reference_photo": f"bilder/{ref_navn}" if ref_navn else "",
             "video_frame": f"bilder/{video_navn}",
+            "video_id": str(f.get("video_id") or ""),
+            "video_kobling_status": str(f.get("video_kobling_status") or "ukjent"),
             "riktig_sted": "",
             "meterstand_i_bildet": "",
             "kommentar": "",
@@ -212,6 +249,8 @@ def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: 
         "funn_med_videoframe": sum(1 for f in findings if f.get("video_frame")),
         "per_metode": dict(Counter(r["tidsestimat_metode"] for r in rader)),
         "rapporter": len({r["inspection_group"] for r in rader}),
+        "utelatt_fra_tidligere_stikkprover": len(utelat),
+        "per_videokobling": dict(Counter(r["video_kobling_status"] for r in rader)),
         "krav": f"Minst {MIN_KONTROLLERT} rader må ha riktig_sted = ja, nei eller uklart",
     }
     (out_dir / "oppsummering.json").write_text(
@@ -251,6 +290,10 @@ def evaluer(csv_path: Path) -> dict:
     vurdert = svar["ja"] + svar["nei"] + svar["uklart"]
     feil_per_metode = Counter(r["tidsestimat_metode"] for r in rader
                               if (r.get("riktig_sted") or "").strip().lower() == "nei")
+    per_kobling: dict[str, Counter] = defaultdict(Counter)
+    for r in rader:
+        verdi = (r.get("riktig_sted") or "").strip().lower() or "ikke_vurdert"
+        per_kobling[(r.get("video_kobling_status") or "ukjent").strip()][verdi] += 1
     return {
         "rader": len(rader),
         "vurdert": vurdert,
@@ -262,6 +305,8 @@ def evaluer(csv_path: Path) -> dict:
         "andel_riktig_av_vurdert": round(svar["ja"] / vurdert, 3) if vurdert else None,
         "feil_per_metode": dict(feil_per_metode),
         "krav_minst_20_vurdert": vurdert >= MIN_KONTROLLERT and not ugyldige,
+        "krav_ml009_final_minst_24_vurdert": vurdert >= MIN_KONTROLLERT_ML009_FINAL and not ugyldige,
+        "per_videokobling": {k: dict(sorted(v.items())) for k, v in sorted(per_kobling.items())},
     }
 
 
@@ -274,12 +319,14 @@ def main(argv: list[str] | None = None) -> int:
     p_lag.add_argument("--out", type=Path, required=True)
     p_lag.add_argument("--antall", type=int, default=STANDARD_UTVALG)
     p_lag.add_argument("--fro", type=int, default=STANDARD_FRO)
+    p_lag.add_argument("--ekskluder", type=Path, action="append", default=[],
+                       help="Tidligere stikkprove.csv. Funnene der trekkes ikke på nytt. Kan gjentas.")
     p_eval = sub.add_parser("evaluer", help="Tell resultatet av en utfylt stikkprove.csv")
     p_eval.add_argument("--csv", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.kommando == "lag":
-            resultat = lag(args.parsed_dir, args.out, args.pseudonym_map, args.antall, args.fro)
+            resultat = lag(args.parsed_dir, args.out, args.pseudonym_map, args.antall, args.fro, args.ekskluder)
         else:
             resultat = evaluer(args.csv)
     except StikkproveError as exc:
