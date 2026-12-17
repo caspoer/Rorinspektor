@@ -153,7 +153,7 @@ QUEUE_FIELDS = [
     "report_class", "report_segment", "report_code", "report_position_m", "report_text", "report_clock",
     "report_finding_index", "video_id", "video_sha256", "video_link_status", "video_link_notes",
     "video_time_s", "video_est_time_s", "match_score", "video_candidate_rank",
-    "ocr_video_position_m", "ocr_report_photo_position_m", "reference_photo",
+    "ocr_video_position_m", "ocr_report_photo_position_m", "ocr_date_check", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
     "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
     "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
@@ -310,6 +310,23 @@ def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: 
 
 def _fmt_m(value: float | None) -> str:
     return "" if value is None else f"{value:.2f}"
+
+
+DATE_CHECK_STATUSES = ("sammenlignet", "mangler_rapportfoto", "mangler_videoframe", "av")
+
+
+def _date_check_status(enabled: bool, photo_date: str | None, video_date: str | None) -> str:
+    """Om datoen faktisk ble sammenlignet for en rad i køen, og ellers hvorfor ikke.
+
+    mangler_rapportfoto dekker både manglende rapportfoto og uleselig dato i det.
+    """
+    if not enabled:
+        return "av"
+    if not photo_date:
+        return "mangler_rapportfoto"
+    if not video_date:
+        return "mangler_videoframe"
+    return "sammenlignet"
 
 
 def _video_candidates(finding: dict) -> list[dict]:
@@ -513,6 +530,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 continue
 
         chosen, chosen_rank, ocr_values, missing_on_disk = None, 0, [], 0
+        chosen_date: str | None = None
         date_rejected: list[float | None] = []
         for rank, candidate in enumerate(_video_candidates(finding), 1):
             candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
@@ -527,7 +545,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 continue
             ocr_values.append(value)
             if value is not None and abs(value - position) <= ocr_tolerance_m:
-                chosen, chosen_rank = candidate, rank
+                chosen, chosen_rank, chosen_date = candidate, rank, video_date
                 break
         if chosen is None:
             if date_rejected and not ocr_values:
@@ -629,6 +647,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         status, notes = _link_status(finding)
         if status == "tvetydig":
             stats["i_koen_med_tvetydig_videokobling"] += 1
+        date_check = _date_check_status(date_reader is not None, photo_date, chosen_date)
+        stats[f"i_koen_dato_{date_check}"] += 1
         rpt = report_group_of[id(finding)]
         segment = segment_label(rpt, finding)
         rows.append({
@@ -659,6 +679,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "video_candidate_rank": str(chosen_rank),
             "ocr_video_position_m": _fmt_m(ocr_values[-1]),
             "ocr_report_photo_position_m": _fmt_m(photo_ocr),
+            "ocr_date_check": date_check,
             "reference_photo": reference_rel,
             "near_duplicate_of": near_name,
             "near_duplicate_bits": near_value,
@@ -746,6 +767,11 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "required": True,
             "tolerance_m": ocr_tolerance_m,
             "date_check": date_reader is not None,
+            # Datoen sammenlignes bare når den kan leses i både rapportfotoet og
+            # videoframen. Tellingen viser hvor mange rader i køen det gjelder.
+            "date_compared_in_queue": {
+                key: sum(1 for r in rows if r["ocr_date_check"] == key) for key in DATE_CHECK_STATUSES
+            },
             "note": ("En rad kommer bare med når DVR-overlegget i videoframen viser rapportens posisjon "
                      "innenfor toleransen, og rapportfotoet ikke viser en annen meterstand. "
                      "Med datokontroll avvises også videoframer der overleggsdatoen er en annen "

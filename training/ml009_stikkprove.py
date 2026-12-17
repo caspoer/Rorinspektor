@@ -32,8 +32,15 @@ OCR-filteret (ML-009.2): gi `lag` køen fra build_report_tk_candidates.py med
 ikke_tk_re) og ocr_kandidat_rang, slik at `evaluer` viser treffprosenten før og
 etter OCR-filteret for de samme funnene. `lag-godkjent` trekker i tillegg et
 utvalg fra selve køen (bare OCR-godkjente rader, med videoframen køen faktisk
-valgte). Kravet i ML-009 om minst 95 % riktig kobling blant godkjente funn
-vurderes på det utvalget.
+valgte).
+
+Kravet i ML-009 om minst 95 % riktig kobling blant godkjente funn
+(beslutning 17.12.2026): `lag-godkjent --alle` tar med alle OCR-godkjente
+rader i køen, ikke et utvalg. Kravet er da oppfylt når hver rad er vurdert og
+høyst 5 % har et annet svar enn ja (med 12 rader: ingen). «uklart» teller som
+ikke riktig. Oppsummeringen viser også Wilsons nedre 95 %-grense; den når
+0,95 først ved 73 rader uten feil, så med færre rader viser vurderingen at
+ingen feil ble funnet, ikke at feilraten er dokumentert under 5 %.
 
 Ingen adresser skrives i CSV, filnavn eller kontaktark. Gruppene får samme
 RPT-pseudonymer som i build_report_tk_candidates.py (samme --pseudonym-map).
@@ -48,8 +55,11 @@ Bruk (Windows):
         --ekskluder C:\\rorinspektor-training\\ml009_stikkprove_20261217\\stikkprove.csv
     python training\\ml009_stikkprove.py evaluer ^
         --csv C:\\rorinspektor-training\\ml009_stikkprove_20261217\\stikkprove.csv
-    python training\\ml009_stikkprove.py lag-godkjent ^
-        --ko-dir <kø fra build_report_tk_candidates.py> --out <ny mappe> --fro 20261219
+    python training\\ml009_stikkprove.py lag-godkjent --alle ^
+        --ko-dir <kø fra build_report_tk_candidates.py> --out <ny mappe> --fro 20261219 ^
+        --ekskluder <forrige stikkprove.csv>
+    (Med --alle markerer --ekskluder bare radene i kolonnen
+    var_i_tidligere_stikkprove; ingen rad utelates.)
 """
 
 from __future__ import annotations
@@ -95,14 +105,17 @@ FELTER_GODKJENT = [
     "sample_id", "review_id", "report_group", "report_segment", "report_class", "report_code",
     "report_position_m", "report_finding_index", "ocr_video_position_m", "ocr_utfall", "ocr_kandidat_rang",
     "video_id", "video_kobling_status", "reference_photo", "video_frame",
+    "utvalg", "rader_i_koen", "var_i_tidligere_stikkprove",
     "riktig_sted", "meterstand_i_bildet", "kommentar",
 ]
+UTVALG_ALLE, UTVALG_STIKKPROVE = "alle_godkjente", "stikkprove"
 KO_FILER = {
     "godkjent": "report_tk_review_queue.csv",
     "avvist": "skipped_tk_findings.csv",
     "manuell_ocr": "manual_ocr_check.csv",
 }
 KRAV_ANDEL_RIKTIG_GODKJENT = 0.95
+KRAV_PROSENT_RIKTIG_GODKJENT = 95  # samme krav i hele prosent, for heltallsregning
 
 
 class StikkproveError(ValueError):
@@ -235,6 +248,20 @@ def wilson_nedre(riktige: int, antall: int, z: float = 1.96) -> float | None:
     return round((senter - margin) / nevner, 3)
 
 
+def tillatte_feil(rader: int) -> int:
+    """Flest rader som kan være noe annet enn ja når minst 95 % skal være ja."""
+    minst_riktige = -(-KRAV_PROSENT_RIKTIG_GODKJENT * rader // 100)  # heltalls-ceil
+    return rader - minst_riktige
+
+
+def min_rader_statistisk_dokumentert(andel: float = KRAV_ANDEL_RIKTIG_GODKJENT) -> int:
+    """Færrest rader uten feil der Wilsons nedre 95 %-grense når `andel`."""
+    n = 1
+    while (wilson_nedre(n, n) or 0.0) < andel:
+        n += 1
+    return n
+
+
 def _tidligere_nokler(stier: list[Path]) -> set[tuple[str, str, str]]:
     """(RPT-gruppe, kode, posisjon) for funn i tidligere stikkprøver.
 
@@ -365,14 +392,18 @@ def lag(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, antall: int, fro: 
 
 
 def lag_godkjent(ko_dir: Path, out_dir: Path, antall: int, fro: int,
-                 ekskluder: list[Path] | None = None) -> dict:
+                 ekskluder: list[Path] | None = None, alle: bool = False) -> dict:
     """Trekk et utvalg av OCR-godkjente rader direkte fra køen.
 
     Bildet som vurderes er videoframen køen valgte (etter OCR), ikke beste
     score fra match_videos. Utvalget spres round-robin over rapportene.
     Finnes færre rader enn `antall`, tas alle med, og oppsummeringen sier det.
+
+    Med `alle=True` tas hver rad i køen med (full gjennomgang for kravet om
+    95 %). `antall` brukes ikke, og `ekskluder` utelater ingenting; filene
+    markerer bare rader som var med i en tidligere stikkprøve.
     """
-    if antall < MIN_KONTROLLERT:
+    if not alle and antall < MIN_KONTROLLERT:
         raise StikkproveError(f"Utvalget må være minst {MIN_KONTROLLERT} funn (kravet i ML-009)")
     ko_csv = ko_dir / KO_FILER["godkjent"]
     if not ko_csv.is_file():
@@ -385,11 +416,15 @@ def lag_godkjent(ko_dir: Path, out_dir: Path, antall: int, fro: int,
             raise StikkproveError(f"{ko_csv.name} rad {nr}: mangler report_group/report_finding_index/review_id. "
                                   "Lag køen på nytt med ML-009.2-koden.")
     tidligere = _tidligere_nokler(list(ekskluder or []))
-    kandidater = [r for r in rader_ko
-                  if (r["report_group"].strip(), str(r.get("report_code", "")).strip(),
-                      _posisjon(r.get("report_position_m"))) not in tidligere]
+
+    def var_med_for(r: dict) -> bool:
+        return (r["report_group"].strip(), str(r.get("report_code", "")).strip(),
+                _posisjon(r.get("report_position_m"))) in tidligere
+
+    kandidater = list(rader_ko) if alle else [r for r in rader_ko if not var_med_for(r)]
     if not kandidater:
-        raise StikkproveError("Køen har ingen OCR-godkjente rader som ikke er vurdert før")
+        raise StikkproveError("Køen har ingen OCR-godkjente rader" if alle
+                              else "Køen har ingen OCR-godkjente rader som ikke er vurdert før")
 
     rng = random.Random(fro)
     per_rapport: dict[str, list[dict]] = defaultdict(list)
@@ -407,13 +442,14 @@ def lag_godkjent(ko_dir: Path, out_dir: Path, antall: int, fro: int,
         for liste in lister:
             if liste:
                 ko.append(liste.pop())
-    utvalg = ko[:antall]
+    utvalg = ko if alle else ko[:antall]
+    prefiks = "ML009A" if alle else "ML009G"
 
     (out_dir / "bilder").mkdir(parents=True)
     (out_dir / "kontaktark").mkdir()
     rader, fliser = [], []
     for nr, r in enumerate(utvalg, 1):
-        sid = f"ML009G-{nr:03d}"
+        sid = f"{prefiks}-{nr:03d}"
         gruppe = r["report_group"].strip()
         kilde = ko_dir / "images" / str(r.get("source_image") or "")
         if not kilde.is_file():
@@ -443,6 +479,9 @@ def lag_godkjent(ko_dir: Path, out_dir: Path, antall: int, fro: int,
             "video_kobling_status": str(r.get("video_link_status") or "ukjent"),
             "reference_photo": f"bilder/{ref_navn}" if ref_navn else "",
             "video_frame": f"bilder/{video_navn}",
+            "utvalg": UTVALG_ALLE if alle else UTVALG_STIKKPROVE,
+            "rader_i_koen": str(len(rader_ko)),
+            "var_i_tidligere_stikkprove": ("ja" if var_med_for(r) else "nei") if ekskluder else "",
             "riktig_sted": "",
             "meterstand_i_bildet": "",
             "kommentar": "",
@@ -457,20 +496,38 @@ def lag_godkjent(ko_dir: Path, out_dir: Path, antall: int, fro: int,
         writer = csv.DictWriter(handle, fieldnames=FELTER_GODKJENT)
         writer.writeheader()
         writer.writerows(rader)
-    oppsummering = {
-        "utvalgstype": "etter_ocr",
-        "utvalg": len(rader),
-        "onsket_antall": antall,
-        "under_onsket_antall": len(rader) < antall,
-        "fro": fro,
-        "rader_i_koen": len(rader_ko),
-        "utelatt_fra_tidligere_stikkprover": len(rader_ko) - len(kandidater),
+    felles = {
         "rapporter": len({r["report_group"] for r in rader}),
         "per_klasse": dict(sorted(Counter(r["report_class"] for r in rader).items())),
         "per_videokobling": dict(sorted(Counter(r["video_kobling_status"] for r in rader).items())),
-        "krav": (f"Minst {MIN_KONTROLLERT_ML009_FINAL} vurderte rader og minst "
-                 f"{KRAV_ANDEL_RIKTIG_GODKJENT:.0%} riktig_sted = ja blant dem"),
     }
+    if alle:
+        oppsummering = {
+            "utvalgstype": "alle_ocr_godkjente",
+            "utvalg": len(rader),
+            "rader_i_koen": len(rader_ko),
+            "fro_rekkefolge": fro,
+            "tidligere_stikkprover_gitt": len(ekskluder or []),
+            "var_i_tidligere_stikkprove": sum(1 for r in rader if r["var_i_tidligere_stikkprove"] == "ja"),
+            **felles,
+            "tillatte_feil": tillatte_feil(len(rader)),
+            "min_rader_for_statistisk_dokumentasjon": min_rader_statistisk_dokumentert(),
+            "krav": (f"Alle {len(rader)} rader vurdert og minst {KRAV_ANDEL_RIKTIG_GODKJENT:.0%} riktig_sted = ja, "
+                     f"dvs. høyst {tillatte_feil(len(rader))} rader med nei eller uklart"),
+        }
+    else:
+        oppsummering = {
+            "utvalgstype": "etter_ocr",
+            "utvalg": len(rader),
+            "onsket_antall": antall,
+            "under_onsket_antall": len(rader) < antall,
+            "fro": fro,
+            "rader_i_koen": len(rader_ko),
+            "utelatt_fra_tidligere_stikkprover": len(rader_ko) - len(kandidater),
+            **felles,
+            "krav": (f"Minst {MIN_KONTROLLERT_ML009_FINAL} vurderte rader og minst "
+                     f"{KRAV_ANDEL_RIKTIG_GODKJENT:.0%} riktig_sted = ja blant dem"),
+        }
     (out_dir / "oppsummering.json").write_text(
         json.dumps(oppsummering, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return oppsummering
@@ -514,9 +571,10 @@ def evaluer(csv_path: Path) -> dict:
         per_kobling[(r.get("video_kobling_status") or "ukjent").strip()][verdi] += 1
     etter_ocr = bool(rader) and all((r.get("ocr_utfall") or "") == "godkjent" for r in rader) \
         and "review_id" in rader[0]
+    alle = etter_ocr and all((r.get("utvalg") or "").strip() == UTVALG_ALLE for r in rader)
     andel = svar["ja"] / vurdert if vurdert else None
     resultat = {
-        "utvalgstype": "etter_ocr" if etter_ocr else "for_ocr",
+        "utvalgstype": "alle_ocr_godkjente" if alle else ("etter_ocr" if etter_ocr else "for_ocr"),
         "rader": len(rader),
         "vurdert": vurdert,
         "riktig_sted": svar["ja"],
@@ -530,14 +588,44 @@ def evaluer(csv_path: Path) -> dict:
         "krav_minst_20_vurdert": vurdert >= MIN_KONTROLLERT and not ugyldige,
         "krav_ml009_final_minst_24_vurdert": vurdert >= MIN_KONTROLLERT_ML009_FINAL and not ugyldige,
         "per_videokobling": {k: dict(sorted(v.items())) for k, v in sorted(per_kobling.items())},
-        # Kravet om 95 % gjelder godkjente funn; det vurderes bare på et utvalg fra køen.
+        # Kravet om 95 % gjelder godkjente funn; det vurderes bare på rader fra køen.
         "krav_ml009_minst_95_prosent_riktig_blant_godkjente": (
             vurdert >= MIN_KONTROLLERT_ML009_FINAL and not ugyldige and andel is not None
             and andel >= KRAV_ANDEL_RIKTIG_GODKJENT) if etter_ocr else None,
     }
+    if alle:
+        resultat.update(_alle_godkjente(rader, svar, vurdert, ugyldige))
     if not etter_ocr and any(r.get("ocr_utfall") for r in rader):
         resultat["ocr_filter"] = _ocr_filter(rader)
     return resultat
+
+
+def _alle_godkjente(rader: list[dict], svar: Counter, vurdert: int, ugyldige: list) -> dict:
+    """Kravet om 95 % ved full gjennomgang av køen (beslutning 17.12.2026).
+
+    Bestått krever at hver rad i køen er med og vurdert, og at høyst
+    `tillatte_feil` rader har nei eller uklart. Antallet i køen står i hver
+    rad (rader_i_koen), slik at slettede rader i regnearket oppdages.
+    """
+    oppgitt = {(r.get("rader_i_koen") or "").strip() for r in rader}
+    i_koen = int(next(iter(oppgitt))) if len(oppgitt) == 1 and next(iter(oppgitt)).isdigit() else None
+    hele_koen = i_koen is not None and i_koen == len(rader) \
+        and len({r.get("review_id") for r in rader}) == len(rader)
+    feil = len(rader) - svar["ja"]  # nei, uklart, ikke vurdert og ugyldige svar
+    nedre = wilson_nedre(svar["ja"], vurdert)
+    return {
+        "rader_i_koen": i_koen,
+        "dekker_hele_koen": hele_koen,
+        "alle_vurdert": vurdert == len(rader) and not ugyldige,
+        "var_i_tidligere_stikkprove": sum(1 for r in rader if (r.get("var_i_tidligere_stikkprove") or "") == "ja"),
+        "tillatte_feil": tillatte_feil(len(rader)),
+        "rader_uten_ja": feil,
+        "statistisk_dokumentert_95_prosent": nedre is not None and nedre >= KRAV_ANDEL_RIKTIG_GODKJENT,
+        "min_rader_for_statistisk_dokumentasjon": min_rader_statistisk_dokumentert(),
+        "krav_ml009_minst_95_prosent_riktig_blant_godkjente": (
+            hele_koen and vurdert == len(rader) and not ugyldige
+            and svar["ja"] * 100 >= KRAV_PROSENT_RIKTIG_GODKJENT * len(rader)),
+    }
 
 
 def _ocr_filter(rader: list[dict]) -> dict:
@@ -602,7 +690,10 @@ def main(argv: list[str] | None = None) -> int:
     p_god.add_argument("--antall", type=int, default=STANDARD_UTVALG)
     p_god.add_argument("--fro", type=int, default=STANDARD_FRO)
     p_god.add_argument("--ekskluder", type=Path, action="append", default=[],
-                       help="Tidligere stikkprove.csv. Funnene der trekkes ikke på nytt. Kan gjentas.")
+                       help="Tidligere stikkprove.csv. Funnene der trekkes ikke på nytt (med --alle: "
+                            "markeres bare). Kan gjentas.")
+    p_god.add_argument("--alle", action="store_true",
+                       help="Ta med alle OCR-godkjente rader i køen (full gjennomgang for kravet om 95 %%)")
     p_eval = sub.add_parser("evaluer", help="Tell resultatet av en utfylt stikkprove.csv")
     p_eval.add_argument("--csv", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -611,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
             resultat = lag(args.parsed_dir, args.out, args.pseudonym_map, args.antall, args.fro, args.ekskluder,
                            args.ocr_ko)
         elif args.kommando == "lag-godkjent":
-            resultat = lag_godkjent(args.ko_dir, args.out, args.antall, args.fro, args.ekskluder)
+            resultat = lag_godkjent(args.ko_dir, args.out, args.antall, args.fro, args.ekskluder, args.alle)
         else:
             resultat = evaluer(args.csv)
     except StikkproveError as exc:

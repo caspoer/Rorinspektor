@@ -468,3 +468,28 @@ def test_uleselig_dato_avgjor_ingenting(tmp_path):
     build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6,
           date_reader=lambda p: None if Path(p).name == "k1.jpg" else "10-06-2026")
     assert len(_rows(tmp_path / "out")) == 1
+
+
+@pytest.mark.parametrize(("datoer", "forventet"), [
+    ({"k1.jpg": "10-06-2026", "foto": "10.06.26"}, "sammenlignet"),
+    ({"k1.jpg": None, "foto": "10-06-2026"}, "mangler_videoframe"),
+    ({"k1.jpg": "10-06-2026", "foto": None}, "mangler_rapportfoto"),
+    (None, "av"),
+])
+def test_koen_viser_om_datoen_faktisk_ble_sammenlignet(tmp_path, datoer, forventet):
+    # En godkjent rad uten lesbar dato har ikke bestått datokontrollen; den ble
+    # aldri utført. Køen og oppsummeringen skal si det.
+    from build_report_tk_candidates import DATE_CHECK_STATUSES
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    photo = Path(json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))[0]["image"]).name
+    leser = None
+    if datoer is not None:
+        oppslag = {"k1.jpg": "k1.jpg", photo: "foto"}  # filnavn -> nøkkel i datoer
+        leser = lambda p: datoer.get(oppslag.get(Path(p).name, ""))  # noqa: E731
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6, date_reader=leser)
+    rows = _rows(tmp_path / "out")
+    assert len(rows) == 1 and rows[0]["ocr_date_check"] == forventet
+    tellinger = summary["ocr_gate"]["date_compared_in_queue"]
+    assert set(tellinger) == set(DATE_CHECK_STATUSES)
+    assert tellinger[forventet] == 1 and sum(tellinger.values()) == 1
+    assert summary["counts"][f"i_koen_dato_{forventet}"] == 1

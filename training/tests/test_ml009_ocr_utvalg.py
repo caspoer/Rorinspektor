@@ -21,7 +21,8 @@ sys.path.insert(0, str(ROOT / "training"))
 
 from build_report_tk_candidates import build  # noqa: E402
 from ml009_stikkprove import (  # noqa: E402
-    StikkproveError, evaluer, lag, lag_godkjent, main, wilson_nedre,
+    StikkproveError, evaluer, lag, lag_godkjent, main, min_rader_statistisk_dokumentert, tillatte_feil,
+    wilson_nedre,
 )
 
 RAPPORTER, PER = 6, 6
@@ -224,3 +225,72 @@ def test_cli_lag_godkjent_og_evaluer(kjoring, tmp_path, capsys):
                  "--fro", "9"]) == 0
     assert main(["lag-godkjent", "--ko-dir", str(ko), "--out", str(tmp_path / "g"), "--fro", "9"]) == 2
     capsys.readouterr()
+
+
+# --- Full gjennomgang av alle OCR-godkjente rader (beslutning 17.12.2026) -----------------
+
+def test_alle_tar_med_hele_koen_og_markerer_tidligere_stikkprove(kjoring, tmp_path):
+    parsed, ko, kart, _ = kjoring
+    lag(parsed, tmp_path / "for", kart, 24, 3, ocr_ko=ko)
+    for_rader = _les(tmp_path / "for/stikkprove.csv")
+    godkjent_for = {(r["inspection_group"], r["report_code"], r["report_position_m"])
+                    for r in for_rader if r["ocr_utfall"] == "godkjent"}
+    assert godkjent_for, "oppsettet skal gi overlapp mellom utvalgene"
+    res = lag_godkjent(ko, tmp_path / "alle", 1, 5, [tmp_path / "for/stikkprove.csv"], alle=True)
+    rader = _les(tmp_path / "alle/stikkprove.csv")
+    ko_ider = {r["review_id"] for r in _les(ko / "report_tk_review_queue.csv")}
+    assert {r["review_id"] for r in rader} == ko_ider and len(rader) == len(ko_ider) == 18
+    assert res["utvalgstype"] == "alle_ocr_godkjente" and res["utvalg"] == res["rader_i_koen"] == 18
+    assert all(r["sample_id"].startswith("ML009A-") and r["utvalg"] == "alle_godkjente"
+               and r["rader_i_koen"] == "18" for r in rader)
+    merket = {(r["report_group"], r["report_code"], r["report_position_m"])
+              for r in rader if r["var_i_tidligere_stikkprove"] == "ja"}
+    assert merket == godkjent_for and res["var_i_tidligere_stikkprove"] == len(godkjent_for)
+    assert res["tillatte_feil"] == 0
+
+
+def test_alle_uten_tidligere_stikkprove_lar_markeringen_staa_tom(kjoring, tmp_path):
+    _, ko, _, _ = kjoring
+    res = lag_godkjent(ko, tmp_path / "alle", 1, 5, alle=True)
+    assert res["tidligere_stikkprover_gitt"] == 0
+    assert {r["var_i_tidligere_stikkprove"] for r in _les(tmp_path / "alle/stikkprove.csv")} == {""}
+
+
+@pytest.mark.parametrize(("endring", "forventet"), [
+    (None, True),
+    (("svar", 0, "nei"), False),
+    (("svar", 0, "uklart"), False),
+    (("svar", 0, ""), False),
+    (("slett", 0, None), False),
+])
+def test_alle_krever_hver_rad_vurdert_og_hoyst_tillatte_feil(kjoring, tmp_path, endring, forventet):
+    _, ko, _, _ = kjoring
+    lag_godkjent(ko, tmp_path / "alle", 1, 5, alle=True)
+    sti = tmp_path / "alle/stikkprove.csv"
+    rader = _les(sti)
+    for r in rader:
+        r["riktig_sted"] = "ja"
+    if endring and endring[0] == "svar":
+        rader[endring[1]]["riktig_sted"] = endring[2]
+    if endring and endring[0] == "slett":
+        del rader[endring[1]]
+    _skriv(sti, rader)
+    ev = evaluer(sti)
+    assert ev["utvalgstype"] == "alle_ocr_godkjente"
+    assert ev["krav_ml009_minst_95_prosent_riktig_blant_godkjente"] is forventet
+    assert ev["dekker_hele_koen"] is (endring is None or endring[0] != "slett")
+    # 18 av 18 riktige er ikke statistisk dokumentasjon av 95 %.
+    assert ev["statistisk_dokumentert_95_prosent"] is False
+    assert ev["min_rader_for_statistisk_dokumentasjon"] == 73
+
+
+def test_tillatte_feil_og_grense_for_statistisk_dokumentasjon():
+    assert [tillatte_feil(n) for n in (1, 12, 19, 20, 24, 39, 40)] == [0, 0, 0, 1, 1, 1, 2]
+    n = min_rader_statistisk_dokumentert()
+    assert n == 73 and wilson_nedre(n, n) >= 0.95 > wilson_nedre(n - 1, n - 1)
+
+
+def test_cli_lag_godkjent_alle(kjoring, tmp_path, capsys):
+    _, ko, _, _ = kjoring
+    assert main(["lag-godkjent", "--alle", "--ko-dir", str(ko), "--out", str(tmp_path / "a"), "--fro", "9"]) == 0
+    assert json.loads(capsys.readouterr().out)["utvalg"] == 18

@@ -1,9 +1,45 @@
 # ML-009.2 – lokal validering: OCR, rapportkobling og kildelekkasje (17.12.2026)
 
-Status: verktøyene er implementert og testet med syntetiske data i skymiljøet.
-**Ingen kjøring mot ekte data er gjort.** Videoene, PDF-rapportene og tesseract
-finnes bare på Caspers PC, og ingen PC var koblet til økten. Ingen modelltrening.
-Ikke merget.
+Status: første kjøring mot ekte data er gjort på Caspers PC (17.12.2026 14:10,
+commit `e94d4e5`). Alle 12 automatiske porter var bestått; de to manuelle porter
+venter på vurdering. Kjøringen avdekket tre svakheter i verktøyene, som er rettet
+i avsnittet *Endringer etter første kjøring*. Ingen modelltrening. Ikke merget.
+
+## Endringer etter første kjøring (17.12.2026)
+
+Første kjøring ga 12 OCR-godkjente rader i køen. Utvalget etter OCR fikk bare 3
+av dem, fordi resten var med i stikkprøven før OCR eller i forrige stikkprøve.
+Porten for 95 % krevde minst 24 vurderte rader i det utvalget og kunne derfor
+ikke bestås med disse dataene, uansett hvor godt koblingen traff.
+
+| Svakhet | Retting |
+|---|---|
+| Porten for 95 % krevde 24 rader i et utvalg som bare kunne få 3 | **Beslutning (Casper, 17.12.2026): full gjennomgang av alle OCR-godkjente rader.** `lag-godkjent --alle` tar med hver rad i køen. Porten krever at gjennomgangen dekker køen (samme `review_id`-er), at hver rad er vurdert, og at høyst 5 % har `nei` eller `uklart` (med 12 rader: ingen). Får samme funn ulikt svar i 05 og 06, konkluderer porten ikke. |
+| `datokontroll` var bestått bare fordi kontrollen var slått på; «0 datoavvik» viste ikke at datoen var sammenlignet | Køen har ny kolonne `ocr_date_check` (`sammenlignet`, `mangler_rapportfoto`, `mangler_videoframe`, `av`), og `summary.json` teller dem. Porten er bestått bare når datoen er sammenlignet for hver rad, ellers `ikke_konkludert` med tallene. |
+| 18 av 33 rapporter fant ingen video, uten at noe viste hvorfor | Nytt steg `rapporter_uten_video` (`training/rapporter_uten_video.py`), se under. |
+
+Statistisk forbehold: Wilsons nedre 95 %-grense når 0,95 først ved 73 rader uten
+feil. 12 av 12 riktige gir 0,757. Full gjennomgang viser om det finnes feil blant
+de godkjente radene, men dokumenterer ikke statistisk at feilraten er under 5 %.
+Rapporten viser begge deler (`statistisk_dokumentert_95_prosent`).
+
+### Rapporter uten video
+
+`match_videos.py` kobler rapport og video når den normaliserte adressen
+(PDF-filnavnet) er lik, eller en delstreng av, et normalisert originalnavn.
+Diagnosen prøver svakere regler for hver rapport uten treff og rapporterer den
+første som finner video:
+
+| Nivå | Regel | Tyder på |
+|---|---|---|
+| `translitterert` | æ/ø/å som ae/o/a eller ae/oe/aa, på begge sider | ulik skrivemåte; normaliseringen fjerner ø og æ helt |
+| `inspeksjonskode` | kode XX0000 i rapportnavnet finnes blant videoenes koder | rapportnavnet har kode, ikke adresse |
+| `gate_og_nummer` | gatenavn og husnummer (12 treffer ikke 120) | ulik skrivemåte, f.eks. postnummer i rapportnavnet |
+| `bare_gatenavn` | gatenavnet alene | kan være nabohus; må sjekkes |
+| `ingen_kandidat` | ingen video med gatenavnet | videoen finnes trolig ikke i inventaret |
+
+Diagnosen kobler ingenting. Oppsummeringen har bare tall; adresser og
+originalnavn står bare i `03_rapporter_uten_video\rapporter_uten_video.local.csv`.
 
 ## Hva som er nytt
 
@@ -13,8 +49,11 @@ Ikke merget.
 | `training/kildelekkasje.py` | Ny. Finner samme video eller inspeksjon i flere splitter **på tvers av datakilder**. |
 | `training/ml009_stikkprove.py` | `report_finding_index`, `ocr_utfall` og `ocr_kandidat_rang` per rad (`--ocr-ko`), ny `lag-godkjent`, treffprosent før og etter OCR, og kravet om 95 % i `evaluer`. |
 | `training/tests/test_kildelekkasje.py` | Ny, 17 tester |
-| `training/tests/test_ml009_ocr_utvalg.py` | Ny, 13 tester |
-| `training/tests/test_ml009_2_lokal_validering.py` | Ny, 9 tester (ende til ende med falsk OCR) |
+| `training/tests/test_ml009_ocr_utvalg.py` | Ny, 22 tester |
+| `training/tests/test_ml009_2_lokal_validering.py` | Ny, 18 tester (ende til ende med falsk OCR) |
+| `training/rapporter_uten_video.py` | Ny (etter første kjøring). Diagnose av rapporter uten video. |
+| `training/build_report_tk_candidates.py` | Kolonnen `ocr_date_check` og telling av datosammenligning (etter første kjøring). |
+| `training/tests/test_rapporter_uten_video.py` | Ny, 8 tester |
 
 Ingen låste filer er endret.
 
@@ -49,14 +88,13 @@ To utvalg, slik at ML-009-kravene kan avgjøres:
 | Utvalg | Trekkes fra | Bildet som vurderes | Brukes til |
 |---|---|---|---|
 | `05_stikkprove_for_ocr` | alle funn med videoframe (som forrige ML-009-stikkprøve) | beste score fra `match_videos` | treffprosent før OCR, sammenlignbar med 58,3 %; kravet om minst 24 nye vurderte funn |
-| `06_stikkprove_etter_ocr` | OCR-godkjente rader i køen | videoframen køen valgte | kravet om minst 95 % riktig blant godkjente (minst 24 vurderte) |
+| `06_alle_ocr_godkjente` | **alle** OCR-godkjente rader i køen (full gjennomgang) | videoframen køen valgte | kravet om minst 95 % riktig blant godkjente |
 
-Forrige stikkprøve (`--forrige-stikkprove`) og utvalg 05 utelates fra 06, slik at
-ingen rad vurderes to ganger. Utvalg 05 får `ocr_utfall` per rad, og `evaluer`
-viser hvor mange riktige og gale koblinger OCR-filteret fjernet. `evaluer` gir
-også nedre grense i et 95 %-konfidensintervall (Wilson): 24 av 24 riktige gir
-nedre grense 0,862. Et utvalg på 24 kan derfor ikke alene vise at den sanne
-andelen er minst 95 %.
+Ingen rad utelates fra 06. Rader som var med i forrige stikkprøve, er merket i
+`var_i_tidligere_stikkprove`; de teller ikke som nye funn. Rader som også er i
+05, vurderes i begge filene, og `evaluer` sjekker at svarene er like når bildet
+er det samme (OCR godkjente kandidat 1). Utvalg 05 får `ocr_utfall` per rad, og
+`evaluer` viser hvor mange riktige og gale koblinger OCR-filteret fjernet.
 
 ## Kjøreplan på Caspers PC
 
@@ -91,9 +129,29 @@ CSV med en gruppekolonne (`group_id`, `inspection_group`, `group`, `gruppe` elle
 `source_file`) kan brukes, også serverens `split_manifest.csv`.
 
 Manuell vurdering: åpne `05_stikkprove_for_ocr\stikkprove.csv` og
-`06_stikkprove_etter_ocr\stikkprove.csv` med kontaktarkene, og fyll ut
+`06_alle_ocr_godkjente\stikkprove.csv` med kontaktarkene, og fyll ut
 `riktig_sted` (ja / nei / uklart) og eventuelt `meterstand_i_bildet`. Ingen
-adresser i `kommentar`.
+adresser i `kommentar`. `uklart` teller som ikke riktig i kravet om 95 %.
+
+### Kjøringen fra 17.12.2026 (laget før endringene)
+
+Den har `06_stikkprove_etter_ocr` (3 rader), ingen datotelling og ingen
+diagnose av rapporter uten video. *Anbefalt:* hent koden (`git pull`) og kjør
+`kjor` på nytt til en **ny** `--ut`-mappe, før den manuelle vurderingen starter.
+Det tar om lag ti minutter og gir alle tre rettingene. Alternativt kan den
+eksisterende mappen få gjennomgangen og diagnosen, men ikke datotellingen (den
+krever at køen bygges på nytt):
+
+```bat
+python training\ml009_2_lokal_validering.py godkjente ^
+  --ut <mappen fra kjøringen> --forrige-stikkprove "<forrige stikkprove.csv>"
+python training\rapporter_uten_video.py ^
+  --parsed-dir <mappen fra kjøringen>\01_rapporter ^
+  --koblingstabell C:\rorinspektor-training\video_mapping.local.csv ^
+  --ut <mappen fra kjøringen>\03_rapporter_uten_video
+```
+
+`06_stikkprove_etter_ocr` brukes ikke lenger og kan ignoreres.
 
 Fase 2:
 
@@ -114,7 +172,7 @@ Send aldri `*.local.*`-filer eller `logger\`.
 |---|---|
 | `inventar_unike_videoer` | `verifiser` er ok og har 768 unike videoer |
 | `ocr_obligatorisk` | køen er bygget med tesseract (kjøringen stopper uten) |
-| `datokontroll` | datokontrollen var aktiv |
+| `datokontroll` | datoen er sammenlignet (lesbar i både rapportfoto og videoframe) for hver rad i køen; ellers `ikke_konkludert` med antall per årsak |
 | `videoidentitet_i_koen` | `--krev-videoidentitet`, 0 rader uten video_id |
 | `avstemming_ko` | kø + utelatt + manuell = alle TK/RE-funn |
 | `ingen_automatisk_godkjenning` | alle manifestposter er `PENDING`, ingen bokser |
@@ -125,7 +183,7 @@ Send aldri `*.local.*`-filer eller `logger\`.
 | `ingen_kundeopplysninger_i_rapporten` | skanningen gir 0 treff |
 | `ingen_modelltrening` | skriptet har ikke noe treningssteg |
 | `stikkprove_minst_24_vurdert` | (`evaluer`) minst 24 gyldige vurderinger i utvalget før OCR |
-| `minst_95_prosent_riktig_blant_godkjente` | (`evaluer`) minst 24 vurderte og minst 95 % `ja` i utvalget etter OCR |
+| `minst_95_prosent_riktig_blant_godkjente` | (`evaluer`) gjennomgangen i 06 dekker alle rader i køen, hver rad er vurdert, høyst 5 % `nei`/`uklart`, og samme funn har samme svar i 05 og 06 (ellers `ikke_konkludert`) |
 
 `kjor` avslutter med 0 bare når alle automatiske porter er bestått. `evaluer`
 avslutter med 0 bare når alle porter er bestått.
@@ -134,11 +192,15 @@ avslutter med 0 bare når alle porter er bestått.
 
 | Kommando | Resultat |
 |---|---|
-| `python -m pytest training/tests scripts -q` | 192 passed, 2 skipped (før: 153 passed, 2 skipped; +39 nye) |
+| `python -m pytest training/tests scripts -q` | 222 passed, 2 skipped (første leveranse: 192 passed; +30 nye etter første kjøring) |
 | `python -m pytest server -q` | 29 passed |
-| `ruff check --select E,F,W --line-length 120` på nye og endrede filer | ingen funn |
+| `ruff check --select E,F,W --line-length 120` på nye og endrede filer | ingen nye funn (3 linjer over 120 tegn i `build_report_tk_candidates.py` og testen fantes fra før) |
 | Mutasjonskontroll: koblingen inspeksjonskode → gruppe slått av | 2 tester feiler, som de skal |
+| Mutasjonskontroll: dekningssjekken, samsvarssjekken, translitterering på begge sider og husnummerregelen slått av | én test feiler for hver, som den skal |
 | Røyktest av forhåndssjekken her (uten PyMuPDF og tesseract) | exit 2, ingenting kjørt, mangler listet |
+
+De 2 hoppede testfilene krever PyMuPDF og pytesseract. På Caspers PC kjørte
+de (186 passed, 0 skipped i første kjøring).
 
 Ikke kjørt: npm-testene. Ingen JavaScript er endret i denne leveransen.
 
@@ -166,9 +228,8 @@ Ikke kjørt: npm-testene. Ingen JavaScript er endret i denne leveransen.
    *Anbefaling:* behold den frosne splitten for gruppene som allerede er frosset.
    Gi nye grupper i samme komponent den samme splitten. Codex kan bruke
    `komponent` i `komponenter.local.csv` som felles `group_id`.
-3. **Størrelsen på utvalget etter OCR.** Med 24 rader er nedre grense 0,862 selv
-   om alle er riktige. *Anbefaling:* behold 24 som krav. Bruk `--antall 48` hvis
-   køen er stor nok og du vil ha et sikrere tall.
+3. ~~Størrelsen på utvalget etter OCR.~~ Avgjort 17.12.2026: full gjennomgang av
+   alle OCR-godkjente rader (se *Endringer etter første kjøring*).
 
 ## Gjenstående blokkeringer
 

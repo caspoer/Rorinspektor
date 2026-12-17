@@ -10,18 +10,25 @@ Fase 1, `kjor` (automatisk):
   1  verifiser         video_identity.py verifiser (768 unike, kopier, disk, rehash)
   2  parse_reports     PDF-rapportene på nytt, med rettet bildekobling
   3  match_videos      rapport–video via koblingstabellen (VideoID, SHA-256)
+  3b rapporter_uten_video  diagnose: hvorfor fant ikke adressen noen video?
   4  ko                build_report_tk_candidates.py: obligatorisk OCR,
                        datokontroll, kjente bilder, --krev-videoidentitet
   5  manifest          scripts/build_review_queue_manifest.py: alle PENDING?
   6  kildelekkasje     samme video/inspeksjon i flere splitter på tvers av kilder
   7  stikkprove_for    ny stikkprøve før OCR (sammenlignbar med 58,3 %), med OCR-utfall
-  8  stikkprove_etter  utvalg av OCR-godkjente rader fra køen (kravet om 95 %)
+  8  alle_godkjente    alle OCR-godkjente rader i køen, til full gjennomgang (kravet om 95 %)
   9  tester            pytest training/tests (valgfritt, --kjor-tester)
   10 etterkontroll     originaldata og arbeidstreet uendret, ingen kundedata i rapporten
 
 Fase 2, `evaluer` (etter manuell vurdering av de to stikkprove.csv-filene):
   teller vurderingene, regner treffprosent før og etter OCR, og avgjør kravene
-  «minst 24 nye vurderte funn» og «minst 95 % riktig blant godkjente».
+  «minst 24 nye vurderte funn» (stikkprøven før OCR) og «minst 95 % riktig
+  blant godkjente» (alle OCR-godkjente rader, beslutning 17.12.2026). Porten
+  for 95 % krever at gjennomgangen dekker hver rad i køen, og den
+  konkluderer ikke når samme funn har fått ulikt svar i de to filene.
+
+Kjøringer fra før 17.12.2026 har 06_stikkprove_etter_ocr (et utvalg). Lag
+06_alle_ocr_godkjente for dem med `godkjente` uten å kjøre alt på nytt.
 
 Sikkerhet:
   - Ingen steg trener en modell eller endrer originaldata. Alle steg skriver
@@ -46,6 +53,9 @@ Bruk (Windows, fra repo-roten):
         --kilde frosset=.codex_review\\tk_re_group_split_v3_20260819.csv ^
         --split-fro <serverens split-frø> ^
         --ut C:\\rorinspektor-training\\ml009_2_validering_20261218
+    python training\\ml009_2_lokal_validering.py godkjente ^
+        --ut C:\\rorinspektor-training\\ml009_2_validering_20261218 ^
+        --forrige-stikkprove "<forrige stikkprove.csv>"
     python training\\ml009_2_lokal_validering.py evaluer ^
         --ut C:\\rorinspektor-training\\ml009_2_validering_20261218 --tidligere-treffprosent 58.3
 
@@ -92,9 +102,10 @@ KODEFAMILIER = ("TK", "RE", "RB", "FS")
 MAPPER = {
     "rapporter": "01_rapporter",
     "ko": "02_ko",
+    "uten_video": "03_rapporter_uten_video",
     "kildelekkasje": "04_kildelekkasje",
     "stikkprove_for": "05_stikkprove_for_ocr",
-    "stikkprove_etter": "06_stikkprove_etter_ocr",
+    "alle_godkjente": "06_alle_ocr_godkjente",
     "logger": "logger",
 }
 
@@ -306,6 +317,17 @@ def _manifestsjekk(kjoring: Kjoring) -> None:
     }
 
 
+def _rapporter_uten_video(kjoring: Kjoring) -> None:
+    from rapporter_uten_video import lag_diagnose, skriv
+    tabell = les_koblingstabell(kjoring.args.koblingstabell)
+    oppsummering, detaljer = lag_diagnose(kjoring.mappe("rapporter"), tabell)
+    skriv(kjoring.mappe("uten_video"), oppsummering, detaljer)
+    mv = _les_json(kjoring.mappe("rapporter") / "match_videos_oppsummering.json")
+    # Diagnosen bruker samme adressesøk som match_videos.py; tallene skal stemme.
+    oppsummering["samsvar_med_match_videos"] = mv.get("rapporter_uten_video") == oppsummering["rapporter_uten_video"]
+    kjoring.data["uten_video"] = oppsummering
+
+
 def _kildelekkasje(kjoring: Kjoring) -> None:
     a = kjoring.args
     ko = kjoring.mappe("ko")
@@ -399,6 +421,25 @@ def _resultater(kjoring: Kjoring) -> dict:
     }
 
 
+def _datoport(ocr: dict) -> tuple[str, str]:
+    """Bestått bare når datoen faktisk ble sammenlignet for hver rad i køen.
+
+    Datokontrollen kan bare sammenligne når datoen er lesbar i både rapportfotoet
+    og videoframen. Rader der den ikke kunne leses, har ikke bestått kontrollen;
+    de har ikke vært gjennom den. Da konkluderer ikke porten.
+    """
+    if not ocr.get("date_check"):
+        return IKKE_BESTATT, f"ocr_gate.date_check={ocr.get('date_check')}"
+    tall = ocr.get("date_compared_in_queue")
+    if not isinstance(tall, dict):
+        return IKKE_KONKLUDERT, "køen er laget uten telling av datosammenligning; lag køen på nytt"
+    rader = sum(tall.values())
+    sammenlignet = tall.get("sammenlignet", 0)
+    grunnlag = (f"dato sammenlignet for {sammenlignet} av {rader} rader i køen; uten lesbar dato i "
+                f"rapportfoto {tall.get('mangler_rapportfoto', 0)}, i videoframe {tall.get('mangler_videoframe', 0)}")
+    return (BESTATT if sammenlignet == rader else IKKE_KONKLUDERT), grunnlag
+
+
 def _porter(kjoring: Kjoring, verifisering: dict, res: dict, original: dict, arbeidstre_ok: bool | None,
             forvent: int) -> dict:
     porter: dict[str, dict] = {}
@@ -413,8 +454,7 @@ def _porter(kjoring: Kjoring, verifisering: dict, res: dict, original: dict, arb
     ocr = res.get("ocr_port") or {}
     port("ocr_obligatorisk", BESTATT if ocr.get("required") and kjoring.status("ko") == "ok" else IKKE_BESTATT,
          f"ocr_gate.required={ocr.get('required')}, toleranse {ocr.get('tolerance_m')} m")
-    port("datokontroll", BESTATT if ocr.get("date_check") else IKKE_BESTATT,
-         f"ocr_gate.date_check={ocr.get('date_check')}")
+    port("datokontroll", *_datoport(ocr))
     vid = res.get("video_identitet") or {}
     port("videoidentitet_i_koen",
          BESTATT if vid.get("required") and vid.get("rows_without_video_id") == 0 else IKKE_BESTATT,
@@ -467,6 +507,9 @@ def _markdown(rapport: dict) -> str:
     linjer += [f"| {s['steg']} | {s['status']} | {s['sekunder']} |" for s in rapport["steg"]]
     linjer += ["", "## Resultater", "", "```json", json.dumps(rapport["resultater"], ensure_ascii=False, indent=2),
                "```", ""]
+    if rapport.get("rapporter_uten_video"):
+        linjer += ["## Rapporter uten video", "", "```json",
+                   json.dumps(rapport["rapporter_uten_video"], ensure_ascii=False, indent=2), "```", ""]
     if rapport.get("kildelekkasje"):
         linjer += ["## Kildelekkasje", "", "```json",
                    json.dumps(rapport["kildelekkasje"], ensure_ascii=False, indent=2), "```", ""]
@@ -527,6 +570,7 @@ def kjor(args: argparse.Namespace) -> int:
     kj.steg_kommando("match_videos", [py("match_videos.py"), "--video-mapping", str(a.koblingstabell),
                                       "--parsed-dir", str(kj.mappe("rapporter")),
                                       "--out", str(kj.mappe("rapporter"))], krever=("parse_reports",))
+    kj.steg_funksjon("rapporter_uten_video", lambda: _rapporter_uten_video(kj), krever=("match_videos",))
     ko_argv = [py("build_report_tk_candidates.py"), "--parsed-dir", str(kj.mappe("rapporter")),
                "--pseudonym-map", str(a.pseudonym_map), "--out", str(kj.mappe("ko")), "--krev-videoidentitet"]
     for mappe in a.known_images:
@@ -540,12 +584,10 @@ def kjor(args: argparse.Namespace) -> int:
                                         str(kj.mappe("stikkprove_for")), "--antall", str(a.antall), "--fro",
                                         str(a.fro_stikkprove), "--ocr-ko", str(kj.mappe("ko")), *ekskl],
                      krever=("ko",))
-    ekskl_etter = ekskl + (["--ekskluder", str(kj.mappe("stikkprove_for") / "stikkprove.csv")]
-                           if kj.status("stikkprove_for") == "ok" else [])
-    kj.steg_kommando("stikkprove_etter", [py("ml009_stikkprove.py"), "lag-godkjent", "--ko-dir",
-                                          str(kj.mappe("ko")), "--out", str(kj.mappe("stikkprove_etter")),
-                                          "--antall", str(a.antall), "--fro", str(a.fro_stikkprove + 1),
-                                          *ekskl_etter], krever=("ko",))
+    # Alle OCR-godkjente rader; forrige stikkprøve markeres bare (var_i_tidligere_stikkprove).
+    kj.steg_kommando("alle_godkjente", [py("ml009_stikkprove.py"), "lag-godkjent", "--alle", "--ko-dir",
+                                        str(kj.mappe("ko")), "--out", str(kj.mappe("alle_godkjente")),
+                                        "--fro", str(a.fro_stikkprove + 1), *ekskl], krever=("ko",))
     if a.kjor_tester:
         if finnes_modul("pytest"):
             kj.steg_kommando("tester", ["-m", "pytest", str(REPO / "training" / "tests"), "-q", "-p",
@@ -565,18 +607,19 @@ def kjor(args: argparse.Namespace) -> int:
         "tidspunkt": datetime.now().isoformat(timespec="seconds"),
         "miljo": {k: v for k, v in sjekk.items() if k not in {"feil", "ok"}},
         "parametre": {"forvent_unike": a.forvent_unike, "antall_per_stikkprove": a.antall,
-                      "fro_stikkprove_for_ocr": a.fro_stikkprove, "fro_stikkprove_etter_ocr": a.fro_stikkprove + 1,
+                      "fro_stikkprove_for_ocr": a.fro_stikkprove, "fro_rekkefolge_alle_godkjente": a.fro_stikkprove + 1,
                       "split_fro_gitt": a.split_fro is not None, "kjente_bildemapper": len(a.known_images),
                       "tidligere_stikkprover_utelatt": len(a.forrige_stikkprove),
                       "ekstra_kilder": [n for n, _ in a.kilde]},
         "steg": kj.steg,
         "verifisering": verifisering,
         "resultater": res,
+        "rapporter_uten_video": kj.data.get("uten_video"),
         "kildelekkasje": kj.data.get("kildelekkasje"),
         "manifest": kj.data.get("manifest"),
         "stikkprover": {
             "for_ocr": _les_json(kj.mappe("stikkprove_for") / "oppsummering.json"),
-            "etter_ocr": _les_json(kj.mappe("stikkprove_etter") / "oppsummering.json"),
+            "alle_ocr_godkjente": _les_json(kj.mappe("alle_godkjente") / "oppsummering.json"),
         },
         "originaldata": original,
         "behandlingstid_s": round(time.monotonic() - start, 1),
@@ -586,7 +629,7 @@ def kjor(args: argparse.Namespace) -> int:
     print(json.dumps({"porter": {k: v["status"] for k, v in rapport["porter"].items()},
                       "rapport": RAPPORT_MD if delbar else RAPPORT_MD.replace(".md", ".local.md")},
                      ensure_ascii=False, indent=2))
-    print("\nNeste steg: vurder stikkprove.csv i 05_stikkprove_for_ocr og 06_stikkprove_etter_ocr "
+    print(f"\nNeste steg: vurder stikkprove.csv i {MAPPER['stikkprove_for']} og {MAPPER['alle_godkjente']} "
           "(riktig_sted = ja/nei/uklart), og kjør `evaluer`.")
     automatiske = [p["status"] for p in rapport["porter"].values() if p["status"] != VENTER]
     return 0 if all(s == BESTATT for s in automatiske) else 1
@@ -594,30 +637,127 @@ def kjor(args: argparse.Namespace) -> int:
 
 # --- Fase 2 ----------------------------------------------------------------------------
 
+def _nokkel(rad: dict, gruppefelt: str) -> tuple[str, str]:
+    """(RPT-gruppe, funnindeks): samme funn i stikkprøven før OCR og i køen."""
+    return str(rad.get(gruppefelt) or "").strip(), str(rad.get("report_finding_index") or "").strip()
+
+
+def samsvar_mellom_utvalg(for_rader: list[dict], alle_rader: list[dict]) -> dict:
+    """Samme funn med samme videoframe i begge filene skal ha samme svar.
+
+    Gjelder rader i stikkprøven før OCR som OCR godkjente med kandidat 1, altså
+    samme bilde som køen valgte. Et ulikt svar må avklares før porten for 95 %
+    kan konkludere.
+    """
+    alle = {_nokkel(r, "report_group"): r for r in alle_rader}
+    sammenlignet, ulike = 0, []
+    for r in for_rader:
+        if (r.get("ocr_utfall") or "").strip() != "godkjent" \
+                or (r.get("ocr_kandidat_rang") or "").strip() not in {"", "1"}:
+            continue
+        motpart = alle.get(_nokkel(r, "inspection_group"))
+        svar_for = (r.get("riktig_sted") or "").strip().lower()
+        svar_alle = (motpart.get("riktig_sted") or "").strip().lower() if motpart else ""
+        if not svar_for or not svar_alle:
+            continue
+        sammenlignet += 1
+        if svar_for != svar_alle:
+            ulike.append(f"{r.get('sample_id', '?')}/{motpart.get('sample_id', '?')}")
+    return {"sammenlignet": sammenlignet, "ulike_svar": len(ulike), "ulike_sample_id": ulike}
+
+
+def _dekning(ut: Path, alle_rader: list[dict]) -> dict:
+    """Har gjennomgangen nøyaktig de samme review_id-ene som køen?"""
+    ko_ider = {r.get("review_id") for r in _les_csv(ut / MAPPER["ko"] / "report_tk_review_queue.csv")}
+    ider = [r.get("review_id") for r in alle_rader]
+    return {"rader_i_koen": len(ko_ider), "rader_i_gjennomgangen": len(ider),
+            "mangler_i_gjennomgangen": len(ko_ider - set(ider)), "ukjente_review_id": len(set(ider) - ko_ider),
+            "dupliserte_review_id": len(ider) - len(set(ider)),
+            "ok": bool(ko_ider) and set(ider) == ko_ider and len(ider) == len(ko_ider)}
+
+
+def _port_95(alle: dict, dekning: dict, samsvar: dict) -> dict:
+    if alle["utvalgstype"] != "alle_ocr_godkjente":
+        return {"status": IKKE_BESTATT,
+                "grunnlag": f"{MAPPER['alle_godkjente']} er ikke en full gjennomgang (kolonnen utvalg er endret)"}
+    if not dekning["ok"]:
+        return {"status": IKKE_BESTATT,
+                "grunnlag": f"gjennomgangen dekker ikke køen: {dekning['mangler_i_gjennomgangen']} rader mangler, "
+                            f"{dekning['ukjente_review_id']} ukjente, {dekning['dupliserte_review_id']} doble"}
+    if samsvar["ulike_svar"]:
+        return {"status": IKKE_KONKLUDERT,
+                "grunnlag": f"{samsvar['ulike_svar']} funn har ulikt svar i {MAPPER['stikkprove_for']} og "
+                            f"{MAPPER['alle_godkjente']} ({', '.join(samsvar['ulike_sample_id'])}); avklar først"}
+    return {"status": BESTATT if alle["krav_ml009_minst_95_prosent_riktig_blant_godkjente"] else IKKE_BESTATT,
+            "grunnlag": f"{alle['riktig_sted']} av {alle['rader']} OCR-godkjente rader riktige "
+                        f"({alle['andel_riktig_av_vurdert']}, {alle['vurdert']} vurdert); krever alle vurdert og "
+                        f"høyst {alle['tillatte_feil']} med nei/uklart. Nedre 95 %-grense "
+                        f"{alle['andel_riktig_nedre_95']}; statistisk dokumentasjon av 95 % krever minst "
+                        f"{alle['min_rader_for_statistisk_dokumentasjon']} rader uten feil"}
+
+
+def godkjente(args: argparse.Namespace) -> int:
+    """Lag 06_alle_ocr_godkjente for en kjøring som allerede finnes."""
+    from ml009_stikkprove import StikkproveError, lag_godkjent
+    ut = args.ut.resolve()
+    if not ((ut / RAPPORT_JSON).is_file() or (ut / RAPPORT_JSON.replace(".json", ".local.json")).is_file()):
+        print("FEIL: finner ikke valideringsrapporten fra `kjor` i --ut", file=sys.stderr)
+        return 2
+    if any(not sti.is_file() for sti in args.forrige_stikkprove):
+        print("FEIL: en --forrige-stikkprove finnes ikke", file=sys.stderr)
+        return 2
+    try:
+        res = lag_godkjent(ut / MAPPER["ko"], ut / MAPPER["alle_godkjente"], MIN_VURDERT, args.fro,
+                           list(args.forrige_stikkprove), alle=True)
+    except (StikkproveError, OSError) as exc:
+        print(f"FEIL: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    print(f"\nNeste steg: vurder stikkprove.csv i {MAPPER['alle_godkjente']} (riktig_sted = ja/nei/uklart), "
+          "og kjør `evaluer`.")
+    return 0
+
+
 def evaluer_kjoring(args: argparse.Namespace) -> int:
-    from ml009_stikkprove import StikkproveError, evaluer
+    from ml009_stikkprove import GYLDIGE_SVAR, StikkproveError, _les_vurdering, evaluer
     ut = args.ut.resolve()
     rapport = _les_json(ut / RAPPORT_JSON) or _les_json(ut / RAPPORT_JSON.replace(".json", ".local.json"))
     if not rapport:
         print("FEIL: finner ikke valideringsrapporten fra `kjor` i --ut", file=sys.stderr)
         return 2
+    for_csv = ut / MAPPER["stikkprove_for"] / "stikkprove.csv"
+    alle_csv = ut / MAPPER["alle_godkjente"] / "stikkprove.csv"
+    if not alle_csv.is_file():
+        print(f"FEIL: finner ikke {MAPPER['alle_godkjente']}/stikkprove.csv. Lag den med "
+              "`godkjente --ut <samme mappe>` og vurder den først.", file=sys.stderr)
+        return 2
     try:
-        for_ = evaluer(ut / MAPPER["stikkprove_for"] / "stikkprove.csv")
-        etter = evaluer(ut / MAPPER["stikkprove_etter"] / "stikkprove.csv")
+        for_ = evaluer(for_csv)
+        alle = evaluer(alle_csv)
+        for_rader, alle_rader = _les_vurdering(for_csv), _les_vurdering(alle_csv)
     except (StikkproveError, OSError) as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2
-    nye = for_["vurdert"] + etter["vurdert"]
-    gyldig = not for_["ugyldige_svar"] and not etter["ugyldige_svar"]
+    gyldig = not for_["ugyldige_svar"] and not alle["ugyldige_svar"]
+    samsvar = samsvar_mellom_utvalg(for_rader, alle_rader)
+    dekning = _dekning(ut, alle_rader)
+    for_nokler = {_nokkel(r, "inspection_group") for r in for_rader}
+    bare_i_alle = sum(1 for r in alle_rader
+                      if (r.get("riktig_sted") or "").strip().lower() in GYLDIGE_SVAR
+                      and (r.get("var_i_tidligere_stikkprove") or "").strip() != "ja"
+                      and _nokkel(r, "report_group") not in for_nokler)
     evaluering = {
         "stikkprove_for_ocr": for_,
-        "stikkprove_etter_ocr": etter,
-        "nye_vurderte_funn": nye,
+        "alle_ocr_godkjente": alle,
+        "dekning_av_koen": dekning,
+        "samsvar_mellom_utvalgene": samsvar,
+        "nye_vurderte_funn": {"for_ocr": for_["vurdert"], "bare_i_alle_ocr_godkjente": bare_i_alle,
+                              "totalt": for_["vurdert"] + bare_i_alle},
         "treffprosent": {
             "for_ocr_alle": for_["andel_riktig_av_vurdert"],
             "for_ocr_tk_re": (for_.get("ocr_filter") or {}).get("for_ocr_tk_re", {}).get("andel"),
-            "etter_ocr": etter["andel_riktig_av_vurdert"],
-            "etter_ocr_nedre_95": etter["andel_riktig_nedre_95"],
+            "etter_ocr": alle["andel_riktig_av_vurdert"],
+            "etter_ocr_nedre_95": alle["andel_riktig_nedre_95"],
             "tidligere_oppgitt": args.tidligere_treffprosent / 100 if args.tidligere_treffprosent else None,
         },
     }
@@ -625,13 +765,9 @@ def evaluer_kjoring(args: argparse.Namespace) -> int:
     # Kravet gjelder stikkprøven før OCR alene, slik at den kan sammenlignes med den forrige.
     porter["stikkprove_minst_24_vurdert"] = {
         "status": BESTATT if for_["krav_ml009_final_minst_24_vurdert"] and gyldig else IKKE_BESTATT,
-        "grunnlag": f"{for_['vurdert']} vurdert før OCR, {etter['vurdert']} etter OCR; ugyldige svar: "
-                    f"{len(for_['ugyldige_svar']) + len(etter['ugyldige_svar'])}"}
-    krav = etter.get("krav_ml009_minst_95_prosent_riktig_blant_godkjente")
-    porter["minst_95_prosent_riktig_blant_godkjente"] = {
-        "status": BESTATT if krav else IKKE_BESTATT,
-        "grunnlag": f"{etter['riktig_sted']} av {etter['vurdert']} riktig "
-                    f"({etter['andel_riktig_av_vurdert']}); krever minst {MIN_VURDERT} vurdert og {KRAV_ANDEL:.0%}"}
+        "grunnlag": f"{for_['vurdert']} vurdert før OCR, {alle['vurdert']} av {alle['rader']} OCR-godkjente; "
+                    f"ugyldige svar: {len(for_['ugyldige_svar']) + len(alle['ugyldige_svar'])}"}
+    porter["minst_95_prosent_riktig_blant_godkjente"] = _port_95(alle, dekning, samsvar)
     rapport["fase"] = "evaluer"
     rapport["evaluering"] = evaluering
     rapport["tidspunkt_evaluering"] = datetime.now().isoformat(timespec="seconds")
@@ -674,6 +810,11 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--fro-stikkprove", type=int, default=STANDARD_FRO_STIKKPROVE)
     k.add_argument("--kjor-tester", action="store_true", help="Kjør pytest training/tests til slutt")
     k.add_argument("--ut", type=Path, required=True, help="Ny, tom mappe utenfor git-arbeidstreet")
+    g = sub.add_parser("godkjente", help="Lag 06_alle_ocr_godkjente for en kjøring som allerede finnes")
+    g.add_argument("--ut", type=Path, required=True, help="Mappen fra `kjor`")
+    g.add_argument("--forrige-stikkprove", type=Path, action="append", default=[],
+                   help="Forrige stikkprove.csv; radene der markeres i var_i_tidligere_stikkprove. Kan gjentas.")
+    g.add_argument("--fro", type=int, default=STANDARD_FRO_STIKKPROVE + 1, help="Frø for rekkefølgen")
     e = sub.add_parser("evaluer", help="Tell de manuelle vurderingene og avgjør stikkprøvekravene")
     e.add_argument("--ut", type=Path, required=True)
     e.add_argument("--tidligere-treffprosent", type=float, default=None,
@@ -681,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.kommando == "kjor" and args.antall < MIN_VURDERT:
         parser.error(f"--antall må være minst {MIN_VURDERT}")
-    return kjor(args) if args.kommando == "kjor" else evaluer_kjoring(args)
+    return {"kjor": kjor, "godkjente": godkjente, "evaluer": evaluer_kjoring}[args.kommando](args)
 
 
 if __name__ == "__main__":

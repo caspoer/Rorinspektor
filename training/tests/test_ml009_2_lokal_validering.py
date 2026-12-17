@@ -149,7 +149,7 @@ def miljo(tmp_path, monkeypatch):
                 kjente_mapper = [Path(argv[i + 1]) for i in range(len(argv)) if argv[i] == "--known-images"]
                 build(Path(verdi["--parsed-dir"]), Path(verdi["--out"]), Path(verdi["--pseudonym-map"]),
                       kjente_mapper, None, 6, ocr_reader=lambda p: OCR.get(Path(p).name),
-                      date_reader=lambda p: "2026-01-01",
+                      date_reader=hooks.get("date_reader", lambda p: "2026-01-01"),
                       require_video_identity="--krev-videoidentitet" in argv)
                 kode = 0
             elif skript == "ml009_stikkprove.py":
@@ -198,8 +198,8 @@ def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
     assert {k for k, v in porter.items() if v == lv.VENTER} == venter
     assert all(v == lv.BESTATT for k, v in porter.items() if k not in venter), porter
     assert [s["steg"] for s in rapport["steg"]] == [
-        "verifiser", "parse_reports", "match_videos", "ko", "manifest", "kildelekkasje",
-        "stikkprove_for", "stikkprove_etter", "tester"]
+        "verifiser", "parse_reports", "match_videos", "rapporter_uten_video", "ko", "manifest", "kildelekkasje",
+        "stikkprove_for", "alle_godkjente", "tester"]
     assert all(s["status"] == "ok" for s in rapport["steg"])
 
     res = rapport["resultater"]
@@ -218,7 +218,11 @@ def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
     assert rapport["verifisering"]["inventar"]["unike_videoer"] == RAPPORTER
     assert rapport["originaldata"]["ok"] and rapport["originaldata"]["filer"] > RAPPORTER * 2
     assert rapport["stikkprover"]["for_ocr"]["utvalg"] == 24
-    assert rapport["stikkprover"]["etter_ocr"]["utvalg"] == 24
+    uten = rapport["rapporter_uten_video"]
+    assert (uten["rapporter"], uten["rapporter_uten_video"], uten["samsvar_med_match_videos"]) == (RAPPORTER, 0, True)
+    alle = rapport["stikkprover"]["alle_ocr_godkjente"]
+    assert alle["utvalgstype"] == "alle_ocr_godkjente" and alle["utvalg"] == alle["rader_i_koen"] == RAPPORTER * 3
+    assert "for 48 av 48 rader" in rapport["porter"]["datokontroll"]["grunnlag"].replace("sammenlignet ", "")
 
     # Delbar: ingen adresser, inspeksjonskoder, originalnavn eller stier.
     for navn in (lv.RAPPORT_JSON, lv.RAPPORT_MD):
@@ -229,28 +233,127 @@ def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
     assert all(p.name.endswith(".local.log") for p in (ut / "logger").iterdir())
 
 
+def _les_rader(sti: Path) -> list[dict]:
+    with sti.open(encoding="utf-8-sig", newline="") as h:
+        return list(csv.DictReader(h))
+
+
+def _vurder(ut: Path, feil_i_alle: int = 0) -> None:
+    """Fyll ut begge filene konsekvent: feil_i_alle rader i køen er feil, i begge filene."""
+    alle_csv = ut / lv.MAPPER["alle_godkjente"] / "stikkprove.csv"
+    feil = {(r["report_group"], r["report_finding_index"]) for r in _les_rader(alle_csv)[:feil_i_alle]}
+    svar = {"godkjent": "ja", "avvist": "nei", "manuell_ocr": "uklart", "ikke_tk_re": "ja"}
+    _fyll(ut / lv.MAPPER["stikkprove_for"] / "stikkprove.csv",
+          lambda i, r: "nei" if (r["inspection_group"], r["report_finding_index"]) in feil
+          else svar[r["ocr_utfall"].split(":")[0]])
+    _fyll(alle_csv, lambda i, r: "nei" if (r["report_group"], r["report_finding_index"]) in feil else "ja")
+
+
+def _evaluer(ut: Path, *ekstra: str) -> tuple[int, dict]:
+    for p in ut.glob("valideringsrapport_endelig*"):
+        p.unlink()
+    kode = lv.main(["evaluer", "--ut", str(ut), *ekstra])
+    return kode, _rapport(ut, "valideringsrapport_endelig.json")
+
+
 def test_evaluer_avgjor_stikkprovekravene(miljo, capsys):
     assert lv.main(miljo["argv"]) == 0
     ut = miljo["ut"]
-    svar = {"godkjent": "ja", "avvist": "nei", "manuell_ocr": "uklart", "ikke_tk_re": "ja"}
-    _fyll(ut / lv.MAPPER["stikkprove_for"] / "stikkprove.csv", lambda i, r: svar[r["ocr_utfall"].split(":")[0]])
-    _fyll(ut / lv.MAPPER["stikkprove_etter"] / "stikkprove.csv", lambda i, r: "ja")
-    assert lv.main(["evaluer", "--ut", str(ut), "--tidligere-treffprosent", "58.3"]) == 0, capsys.readouterr()
-    endelig = _rapport(ut, "valideringsrapport_endelig.json")
+    _vurder(ut)
+    kode, endelig = _evaluer(ut, "--tidligere-treffprosent", "58.3")
+    assert kode == 0, capsys.readouterr()
     assert endelig["porter"]["stikkprove_minst_24_vurdert"]["status"] == lv.BESTATT
-    assert endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]["status"] == lv.BESTATT
-    tp = endelig["evaluering"]["treffprosent"]
+    port = endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]
+    assert port["status"] == lv.BESTATT and "48 av 48" in port["grunnlag"] and "73" in port["grunnlag"]
+    ev = endelig["evaluering"]
+    assert ev["dekning_av_koen"]["ok"] and ev["samsvar_mellom_utvalgene"]["ulike_svar"] == 0
+    assert ev["samsvar_mellom_utvalgene"]["sammenlignet"] > 0
+    assert ev["alle_ocr_godkjente"]["statistisk_dokumentert_95_prosent"] is False
+    assert ev["nye_vurderte_funn"]["for_ocr"] == 24
+    tp = ev["treffprosent"]
     assert tp["etter_ocr"] == 1.0 and tp["tidligere_oppgitt"] == pytest.approx(0.583)
     assert tp["for_ocr_tk_re"] < 1.0
     assert "Prøvegata" not in (ut / "valideringsrapport_endelig.md").read_text(encoding="utf-8")
 
-    # To feil blant 24 godkjente gir under 95 %.
-    _fyll(ut / lv.MAPPER["stikkprove_etter"] / "stikkprove.csv", lambda i, r: "nei" if i < 2 else "ja")
-    for p in ut.glob("valideringsrapport_endelig*"):
-        p.unlink()
-    assert lv.main(["evaluer", "--ut", str(ut)]) == 1
-    endelig = _rapport(ut, "valideringsrapport_endelig.json")
+    # 48 rader tåler 2 feil; 3 gir under 95 %.
+    _vurder(ut, feil_i_alle=2)
+    assert _evaluer(ut)[1]["porter"]["minst_95_prosent_riktig_blant_godkjente"]["status"] == lv.BESTATT
+    _vurder(ut, feil_i_alle=3)
+    kode, endelig = _evaluer(ut)
+    assert kode == 1
     assert endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]["status"] == lv.IKKE_BESTATT
+    capsys.readouterr()
+
+
+def test_ulikt_svar_for_samme_funn_konkluderer_ikke(miljo, capsys):
+    assert lv.main(miljo["argv"]) == 0
+    ut = miljo["ut"]
+    _vurder(ut)
+    for_csv = ut / lv.MAPPER["stikkprove_for"] / "stikkprove.csv"
+    forste = next(r["sample_id"] for r in _les_rader(for_csv) if r["ocr_utfall"] == "godkjent")
+    _fyll(for_csv, lambda i, r: "uklart" if r["sample_id"] == forste else r["riktig_sted"])
+    kode, endelig = _evaluer(ut)
+    port = endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]
+    assert kode == 1 and port["status"] == lv.IKKE_KONKLUDERT and forste in port["grunnlag"]
+    capsys.readouterr()
+
+
+def test_gjennomgang_som_ikke_dekker_koen_bestaar_ikke(miljo, capsys):
+    assert lv.main(miljo["argv"]) == 0
+    ut = miljo["ut"]
+    _vurder(ut)
+    alle_csv = ut / lv.MAPPER["alle_godkjente"] / "stikkprove.csv"
+    rader = _les_rader(alle_csv)[1:]
+    for r in rader:
+        r["rader_i_koen"] = str(len(rader))  # også telleren endret: køen avslører det likevel
+    with alle_csv.open("w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, fieldnames=list(rader[0]))
+        w.writeheader()
+        w.writerows(rader)
+    kode, endelig = _evaluer(ut)
+    port = endelig["porter"]["minst_95_prosent_riktig_blant_godkjente"]
+    assert kode == 1 and port["status"] == lv.IKKE_BESTATT and "1 rader mangler" in port["grunnlag"]
+    capsys.readouterr()
+
+
+def test_godkjente_lager_gjennomgangen_for_en_eldre_kjoring(miljo, capsys):
+    assert lv.main(miljo["argv"]) == 0
+    ut = miljo["ut"]
+    mappe = ut / lv.MAPPER["alle_godkjente"]
+    for p in sorted(mappe.rglob("*"), reverse=True):  # syntetiske testdata: etterlign en eldre kjøring
+        p.rmdir() if p.is_dir() else p.unlink()
+    mappe.rmdir()
+    assert lv.main(["evaluer", "--ut", str(ut)]) == 2
+    assert "godkjente --ut" in capsys.readouterr().err
+    forrige = ut / lv.MAPPER["stikkprove_for"] / "stikkprove.csv"
+    assert lv.main(["godkjente", "--ut", str(ut), "--forrige-stikkprove", str(forrige)]) == 0
+    rader = _les_rader(mappe / "stikkprove.csv")
+    assert len(rader) == RAPPORTER * 3
+    godkjent_for = sum(1 for r in _les_rader(forrige) if r["ocr_utfall"] == "godkjent")
+    assert sum(r["var_i_tidligere_stikkprove"] == "ja" for r in rader) == godkjent_for
+    # Nekter å overskrive en gjennomgang som allerede finnes.
+    assert lv.main(["godkjente", "--ut", str(ut)]) == 2
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(("ocr_port", "status"), [
+    ({"date_check": False}, lv.IKKE_BESTATT),
+    ({"date_check": True}, lv.IKKE_KONKLUDERT),
+    ({"date_check": True, "date_compared_in_queue": {"sammenlignet": 9, "mangler_rapportfoto": 2,
+                                                       "mangler_videoframe": 1, "av": 0}}, lv.IKKE_KONKLUDERT),
+    ({"date_check": True, "date_compared_in_queue": {"sammenlignet": 12, "mangler_rapportfoto": 0,
+                                                       "mangler_videoframe": 0, "av": 0}}, lv.BESTATT),
+])
+def test_datoporten_krever_at_datoen_faktisk_ble_sammenlignet(ocr_port, status):
+    assert lv._datoport(ocr_port)[0] == status
+
+
+def test_uleselig_dato_i_videoframen_gir_ikke_konkludert_datoport(miljo, capsys):
+    miljo["hooks"]["date_reader"] = lambda p: None if "video_frames" in str(p) else "2026-01-01"
+    assert lv.main(miljo["argv"]) == 1
+    port = _rapport(miljo["ut"])["porter"]["datokontroll"]
+    assert port["status"] == lv.IKKE_KONKLUDERT
+    assert "sammenlignet for 0 av 48" in port["grunnlag"] and "i videoframe 48" in port["grunnlag"]
     capsys.readouterr()
 
 
@@ -328,7 +431,16 @@ def test_feilende_steg_hopper_over_avhengige_steg(miljo, capsys):
     assert lv.main(miljo["argv"]) == 1
     status = {s["steg"]: s["status"] for s in _rapport(miljo["ut"])["steg"]}
     assert status["parse_reports"] == "feil"
-    for steg in ("match_videos", "ko", "manifest", "kildelekkasje", "stikkprove_for", "stikkprove_etter"):
+    for steg in ("match_videos", "rapporter_uten_video", "ko", "manifest", "kildelekkasje", "stikkprove_for",
+                 "alle_godkjente"):
         assert status[steg] == "hoppet_over"
     assert "build_report_tk_candidates.py" not in miljo["kall"]
+    capsys.readouterr()
+
+
+def test_diagnosen_varsler_naar_den_ikke_stemmer_med_match_videos(miljo, capsys):
+    miljo["hooks"]["oppsummering"] = dict(miljo["oppsummering"], rapporter_uten_video=1)
+    lv.main(miljo["argv"])
+    uten = _rapport(miljo["ut"])["rapporter_uten_video"]
+    assert uten["rapporter_uten_video"] == 0 and uten["samsvar_med_match_videos"] is False
     capsys.readouterr()
