@@ -1,0 +1,58 @@
+menu "Overvåkingskamera-konfigurasjon"
+
+    config WIFI_SSID
+        string "Wi-Fi SSID"
+        default "endre_meg"
+        help
+            Navnet på Wi-Fi-nettet kameraet skal koble til (station-modus).
+
+    config WIFI_PASSWORD
+        string "Wi-Fi passord"
+        default ""
+        help
+            WPA2-passord. Settes via menuconfig slik at det ikke havner i
+            kildekode eller git. La stå tomt for åpent nett.
+
+    config WIFI_MAX_RETRY
+        int "Maks antall tilkoblingsforsøk ved oppstart"
+        default 10
+        range 1 100
+        help
+            Hvor mange ganger oppstarten prøver å koble til før den gir opp.
+            Etter første vellykkede tilkobling gjenopptas forsøk uendelig.
+
+    config CAM_JPEG_QUALITY
+        int "JPEG-kvalitet (lavere tall = bedre bilde, mer data)"
+        default 12
+        range 4 63
+        help
+            OV2640 JPEG-kvalitet. 10–15 er et godt utgangspunkt. Svært lave
+            verdier kan gi for store rammer for tilgjengelig minne.
+
+    config STATUS_LED_ENABLE
+        bool "Bruk onboard RGB-statuslys (WS2812)"
+        default y
+        help
+            Viser systemtilstand med den innebygde adresserbare RGB-LED-en:
+            grønt når tilkoblet, blått-blink mens den kobler, rødt ved feil.
+
+    config STATUS_LED_GPIO
+        int "GPIO for onboard WS2812"
+        depends on STATUS_LED_ENABLE
+        default 48
+        range 0 48
+        help
+            ANTAKELSE: GPIO48 er onboard WS2812 på Freenove ESP32-S3-WROOM CAM.
+            Kloner og andre kort varierer – sjekk silketrykk/skjema og endre
+            ved behov.
+
+    config STATUS_LED_BRIGHTNESS
+        int "Lysstyrke for statuslys (1–255)"
+        depends on STATUS_LED_ENABLE
+        default 16
+        range 1 255
+        help
+            Verdi per aktiv fargekanal. Holdt lavt som standard for å unngå
+            blending og unødvendig strømtrekk.
+
+endmenu
