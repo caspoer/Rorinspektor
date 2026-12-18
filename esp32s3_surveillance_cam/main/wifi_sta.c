@@ -7,6 +7,7 @@
 #include "wifi_sta.h"
 #include "sdkconfig.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_wifi.h"

@@ -1,0 +1,6 @@
+# Name,   Type, SubType, Offset,   Size
+# Enkel tabell uten OTA. Factory-app på 3 MB holder god margin for
+# kamera-, Wi-Fi- og HTTP-komponentene på 8 MB flash.
+nvs,      data, nvs,     0x9000,   0x6000
+phy_init, data, phy,     0xf000,   0x1000
+factory,  app,  factory, 0x10000,  0x300000

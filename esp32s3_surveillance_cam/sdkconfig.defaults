@@ -1,0 +1,36 @@
+# Standardverdier for ESP32-S3-WROOM overvåkingskamera.
+# Overstyr ved behov med `idf.py menuconfig`.
+#
+# ANTAKELSE: Kortet har ESP32-S3-WROOM-1 N8R8 (8 MB flash, 8 MB OCTAL PSRAM),
+# som er vanlig på Freenove ESP32-S3-WROOM CAM. Har du en annen variant
+# (f.eks. quad PSRAM eller 16 MB flash), juster flash-/PSRAM-valgene nedenfor
+# via menuconfig før bygging.
+
+CONFIG_IDF_TARGET="esp32s3"
+
+# Flash: 8 MB, QIO 80 MHz
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# PSRAM: octal (OPI), 80 MHz — kreves for VGA + dobbel rammebuffer
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# Ytelse
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
+CONFIG_FREERTOS_HZ=1000
+
+# Egen partisjonstabell med større app-partisjon for kamera + Wi-Fi + HTTP
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# HTTP-server: litt større headerbuffer for nettleserforespørsler
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# To httpd-instanser (kontroll + stream) trenger flere sockets enn LWIP-standard.
+# Dekker lytte-sockets, httpd-kontroll-UDP og klient-sockets for begge servere.
+CONFIG_LWIP_MAX_SOCKETS=16

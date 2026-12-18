@@ -1,0 +1,4 @@
+## Komponentavhengigheter hentet av ESP-IDF Component Manager ved første bygg.
+dependencies:
+  idf: ">=5.0"
+  espressif/esp32-camera: "^2.0.0"

@@ -36,8 +36,10 @@ const char *camera_framesize_name(void)
 esp_err_t camera_start(void)
 {
     /* PSRAM kreves for større rammer og dobbel buffer. Uten PSRAM faller vi
-     * tilbake til QVGA i intern RAM slik at firmwaren fortsatt fungerer. */
-    s_has_psram = (esp_psram_get_size() > 0);
+     * tilbake til QVGA i intern RAM slik at firmwaren fortsatt fungerer.
+     * heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0 betyr at PSRAM er funnet
+     * og lagt til heapen; fungerer uavhengig av esp_psram-komponenten. */
+    s_has_psram = (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0);
 
     const camera_config_t config = {
         .pin_pwdn     = CAM_PIN_PWDN,
