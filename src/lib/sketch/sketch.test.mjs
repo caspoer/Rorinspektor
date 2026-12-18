@@ -293,3 +293,34 @@ test('drawSketchOnPdf tegner skissen som vektor med tekst i jsPDF (fungerer i No
   const text = Buffer.from(doc.output('arraybuffer')).toString('latin1')
   assert.ok(text.includes('K1') && text.includes('LCA 4 m'))
 })
+
+// ── Integrasjon: rapportsnapshot og PDF ───────────────────────────────────────
+import { buildReportSnapshot, validateReportSnapshot } from '../reportSnapshot.js'
+import { buildPdfBytes, snapshotToPdfData } from '../exportPdf.js'
+
+test('rapportsnapshot fryser skissen og validerer den', () => {
+  const { sketch } = buildSketchFromJob({ ...draftJob(), id: 'job-1' }, { now: NOW })
+  const without = buildReportSnapshot({ id: 'job-1', segmenter: [] }, 'x', NOW)
+  assert.equal('sketch' in without, false, 'uten skisse er snapshotet uendret')
+  const snapshot = buildReportSnapshot({ id: 'job-1', segmenter: [] }, 'x', NOW, { sketch })
+  assert.equal(snapshot.sketch.elementCount, sketch.elements.length)
+  assert.equal(snapshot.sketch.draftCount, sketch.elements.length)
+  assert.deepEqual(snapshot.sketch.data, sketch)
+  const sketchErrors = value => validateReportSnapshot(value).errors.filter(error => error.includes('Ledningsskissen'))
+  assert.deepEqual(sketchErrors(snapshot), [])
+  assert.equal(sketchErrors({ ...snapshot, sketch: { ...snapshot.sketch, data: { ...sketch, jobId: 'annen' } } }).length, 1)
+  assert.equal(sketchErrors({ ...snapshot, sketch: { ...snapshot.sketch, data: { ...sketch, elements: [{ id: 'x', type: 'kum' }] } } }).length, 1)
+})
+
+test('PDF får egen skisseside som vektor, også fra snapshot (servervei)', () => {
+  const { sketch } = buildSketchFromJob({ ...draftJob(), id: 'job-1' }, { now: NOW })
+  const pdfText = bytes => Buffer.from(bytes).toString('latin1')
+  const baseJob = { id: 'job-1', oppdragNr: 'T-1', segmenter: [] }
+  assert.ok(!pdfText(buildPdfBytes(baseJob, [], 'Sammendrag', {})).includes('LEDNINGSSKISSE'))
+  const withSketch = pdfText(buildPdfBytes(baseJob, [], 'Sammendrag', { sketch }))
+  assert.ok(withSketch.includes('LEDNINGSSKISSE'))
+  assert.ok(withSketch.includes('ubekreftet autoutkast'))
+  const data = snapshotToPdfData(buildReportSnapshot(baseJob, 'Sammendrag', NOW, { sketch }))
+  assert.deepEqual(data.sketch, sketch)
+  assert.ok(pdfText(buildPdfBytes(data.job, data.observations, data.reportText, { sketch: data.sketch })).includes('LEDNINGSSKISSE'))
+})

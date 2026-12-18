@@ -10,6 +10,7 @@ import { clearSessionCookie, newSessionToken, normalizeEmail, parseCookies, pass
 import { json, nowIso, openDatabase, parseJson } from './db.mjs'
 import { approvalChecklistComplete, REPORT_REVIEW_CHECKLIST_VERSION, REPORT_SCHEMA_VERSION, validateReportSnapshot } from '../src/lib/reportSnapshot.js'
 import { buildPdfBytes, reportPdfFilename, snapshotToPdfData } from '../src/lib/exportPdf.js'
+import { validateSketch } from '../src/lib/sketch/model.js'
 
 const JSON_LIMIT = 5 * 1024 * 1024
 const DEFAULT_UPLOAD_LIMIT = 8 * 1024 * 1024 * 1024
@@ -762,6 +763,10 @@ export function createAppServer({
     if (!roles.includes(user.role)) throw new HttpError(403, 'Du har ikke tilgang til denne handlingen.')
   }
 
+  function mapSketch(row) {
+    return { jobId: row.job_id, revision: row.revision, sha256: row.sha256, updatedAt: row.updated_at, updatedByUserId: row.updated_by_user_id, data: parseJson(row.sketch_json, null) }
+  }
+
   function jobRowFor(user, jobId) {
     const row = db.prepare('SELECT * FROM jobs WHERE id = ?').get(jobId)
     if (!row) throw new HttpError(404, 'Oppdraget finnes ikke.')
@@ -1207,6 +1212,38 @@ export function createAppServer({
         return sendJson(res, 200, { ok: true }, headers)
       }
 
+      params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/sketch$/)
+      if (params && req.method === 'GET') {
+        const user = authenticate(req)
+        const row = jobRowFor(user, params.jobId)
+        const sketchRow = db.prepare('SELECT * FROM job_sketches WHERE job_id = ?').get(row.id)
+        return sendJson(res, 200, { sketch: sketchRow ? mapSketch(sketchRow) : null }, headers)
+      }
+
+      if (params && req.method === 'PUT') {
+        assertMutationOrigin(req)
+        const user = authenticate(req)
+        const row = jobRowFor(user, params.jobId)
+        const body = await readJson(req)
+        const sketch = body.sketch
+        const validation = validateSketch(sketch)
+        if (!validation.ok) throw new HttpError(400, 'Skissen er ugyldig.', validation.errors.slice(0, 20))
+        if (String(sketch.jobId || '') !== row.id) throw new HttpError(400, 'Oppdrags-ID i skissen samsvarer ikke med oppdraget.')
+        const current = db.prepare('SELECT revision FROM job_sketches WHERE job_id = ?').get(row.id)
+        if (Number.isInteger(body.baseRevision) && current && body.baseRevision !== current.revision) {
+          throw new HttpError(409, 'Skissen er endret på en annen enhet siden du hentet den.', { revision: current.revision })
+        }
+        const sketchJson = JSON.stringify(sketch)
+        const sha256 = createHash('sha256').update(sketchJson).digest('hex').toUpperCase()
+        const timestamp = nowIso()
+        db.prepare(`INSERT INTO job_sketches (job_id, sketch_json, sha256, revision, updated_by_user_id, updated_at)
+                    VALUES (?, ?, ?, 1, ?, ?)
+                    ON CONFLICT(job_id) DO UPDATE SET sketch_json = excluded.sketch_json, sha256 = excluded.sha256,
+                      revision = job_sketches.revision + 1, updated_by_user_id = excluded.updated_by_user_id, updated_at = excluded.updated_at`)
+          .run(row.id, sketchJson, sha256, user.id, timestamp)
+        return sendJson(res, 200, { sketch: mapSketch(db.prepare('SELECT * FROM job_sketches WHERE job_id = ?').get(row.id)) }, headers)
+      }
+
       params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/segments$/)
       if (params && req.method === 'POST') {
         assertMutationOrigin(req)
@@ -1305,7 +1342,7 @@ export function createAppServer({
         const pdfMeta = {
           status: 'approved', version: report.version, generatedAt: timestamp, approvedAt: timestamp,
           approvedBy: approvedSnapshot.review.approvedBy, sourceSnapshotSha256,
-          gradingBasis: approvedSnapshot.gradingBasis,
+          gradingBasis: approvedSnapshot.gradingBasis, sketch: pdfData.sketch,
         }
         const pdfBytes = buildPdfBytes(pdfData.job, pdfData.observations, pdfData.reportText, pdfMeta)
         const finalFile = storeGeneratedPdf({
