@@ -49,6 +49,29 @@ Codex arbeider med Node.js-app, database, rapportflyt, PDF, operatørgodkjenning
 
 Hvis en nødvendig endring berører en låst fil, dokumenter forslaget i en ny fil under `.codex_review/` i stedet for å endre den låste filen.
 
+## Midlertidig unntak: port av feltklar (avgjort av Casper 2026-12-15)
+
+Gjelder bare grenen `claude/feltklar-port`. Grenen er stablet på PR #10. Unntaket opphører når PR-en for porten er merget eller lukket.
+Planen står i `.codex_review/port_feltklar_20261215/PLAN.md`.
+
+- Codex kan endre disse låste filene, men bare for stegene i planen:
+  - `server/main.py`
+  - `app_server/schema.sql`, `app_server/db.mjs`, `app_server/server.mjs`, `app_server/server.test.mjs`
+  - `src/lib/storage.js`, `src/lib/yolo.js`, `src/lib/reportSnapshot.js`, `src/lib/reportSnapshot.test.mjs`, `src/lib/exportPdf.js`
+  - `src/pages/Report.jsx`, `src/pages/NewJob.jsx`
+- Claude endrer de ulåste filene i planen:
+  - `src/pages/Review.jsx`, `src/pages/Analyze.jsx`, `src/pages/Settings.jsx`
+  - `src/lib/frameExtractor.js`, `src/lib/aviParser.js`, `src/index.css`
+  - nye moduler og tester
+- Claude går gjennom, tester og committer alt Codex skriver i porten. Codex committer ikke selv.
+
+Beslutninger som gjelder alt arbeid:
+
+- Originalvideo forlater aldri PC-en eller det lokale nettet. Råvideo sendes bare til en egen adresse for lokal videodekoding, aldri til analyseadressen.
+- For skadekoder setter inspektøren alltid skadegraden selv. Modellsikkerhet blir aldri skadegrad.
+- Avstand lagres med opprinnelig estimat og kilde (`estimat`/`inspector`). Observasjoner uten kilde vises uten «(est.)».
+- Juni-historikken flyttes ikke: Zapit-nedlasting, gammelt datasett og gammel trening.
+
 ## Leveranseformat fra Claude
 
 Oppgi alltid:
