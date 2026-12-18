@@ -57,8 +57,15 @@ export function deleteSketch(jobId, store) {
 // en skisse laget på telefon dukker opp på nettbrettet. Samtidig redigering av samme skisse
 // på to enheter er ikke støttet: siste lagring vinner.
 
+// Serverlagring krever appApi.getSketch/saveSketch, som legges inn av Codex (se
+// .codex_review/FORSLAG_TIL_CODEX_skissemodul_20261218.md). Til da er skissen bare lokal.
+export function serverSketchSupported(api) {
+  return typeof api?.getSketch === 'function' && typeof api?.saveSketch === 'function'
+}
+
 /** Henter serverens skisse. Returnerer sketch_v1-objekt eller null. Kaster ved nett-/tilgangsfeil. */
 export async function fetchServerSketch(jobId, api) {
+  if (!serverSketchSupported(api)) return null
   const payload = await api.getSketch(jobId)
   const data = payload?.sketch?.data
   if (!data) return null
@@ -66,7 +73,9 @@ export async function fetchServerSketch(jobId, api) {
   return ok ? data : null
 }
 
+/** Sender skissen til serveren. Returnerer null når serverlagring ikke finnes ennå. */
 export async function pushServerSketch(sketch, api) {
+  if (!serverSketchSupported(api)) return null
   const payload = await api.saveSketch(sketch.jobId, sketch)
   return payload?.sketch || null
 }

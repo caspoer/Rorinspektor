@@ -1,5 +1,3 @@
-import { validateSketch } from './sketch/model.js'
-
 export const REPORT_SCHEMA_VERSION = 2
 
 export const REPORT_REVIEW_CHECKLIST_VERSION = 1
@@ -72,21 +70,7 @@ function snapshotSegment(segment) {
   }
 }
 
-// Skissen fryses inn i snapshotet, så godkjenningens SHA-256 også dekker den.
-function snapshotSketch(sketch) {
-  if (!sketch) return null
-  const elements = Array.isArray(sketch.elements) ? sketch.elements : []
-  return {
-    format: sketch.format,
-    schemaVersion: sketch.schemaVersion,
-    updatedAt: text(sketch.updatedAt),
-    elementCount: elements.length,
-    draftCount: elements.filter(element => element?.auto === true).length,
-    data: sketch,
-  }
-}
-
-export function buildReportSnapshot(job, summary = '', generatedAt = new Date().toISOString(), { sketch = null } = {}) {
+export function buildReportSnapshot(job, summary = '', generatedAt = new Date().toISOString()) {
   const segments = Array.isArray(job?.segmenter) ? job.segmenter : []
   const observations = segments.flatMap(segment => (Array.isArray(segment.obs) ? segment.obs : [])
     .filter(observation => observation.status === 'confirmed')
@@ -118,7 +102,6 @@ export function buildReportSnapshot(job, summary = '', generatedAt = new Date().
     },
     segments: segments.map(snapshotSegment),
     observations,
-    ...(sketch ? { sketch: snapshotSketch(sketch) } : {}),
     review: {
       required: true,
       status: 'draft',
@@ -173,12 +156,6 @@ export function validateReportSnapshot(snapshot) {
   }
 
   if (!text(snapshot?.summary) || /ikke tilgjengelig|api-nøkkel/i.test(snapshot.summary)) errors.push('Faglig sammendrag mangler eller inneholder en systemfeilmelding.')
-  // Skisse er valgfri (ikke krav for godkjenning), men en vedlagt skisse må være gyldig og høre til oppdraget.
-  if (snapshot?.sketch) {
-    const sketchCheck = validateSketch(snapshot.sketch.data)
-    if (!sketchCheck.ok) errors.push(`Ledningsskissen er ugyldig: ${sketchCheck.errors.slice(0, 3).join(' ')}`)
-    else if (text(snapshot.sketch.data.jobId) !== text(job.id)) errors.push('Ledningsskissen tilhører et annet oppdrag.')
-  }
   return { valid: errors.length === 0, errors }
 }
 

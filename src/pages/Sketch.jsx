@@ -5,7 +5,7 @@ import SketchEditor from '../components/sketch/SketchEditor.jsx'
 import { appApi } from '../lib/api.js'
 import { getJob } from '../lib/storage.js'
 import { buildSketchFromJob, mergeAutoDraft } from '../lib/sketch/autoLayout.js'
-import { fetchServerSketch, loadSketch, newestSketch, pushServerSketch, saveSketch } from '../lib/sketch/sketchStore.js'
+import { fetchServerSketch, loadSketch, newestSketch, pushServerSketch, saveSketch, serverSketchSupported } from '../lib/sketch/sketchStore.js'
 import { T } from '../theme.js'
 
 const SAVE_DELAY_MS = 600
@@ -35,6 +35,10 @@ export default function Sketch() {
   const edited = useRef(false)
 
   const pushToServer = useCallback(sketch => {
+    if (!serverSketchSupported(appApi)) {
+      setSaveStatus(`Lagret på denne enheten ${clock()}.`)
+      return
+    }
     pushServerSketch(sketch, appApi)
       .then(() => setSaveStatus(`Lagret og synkronisert ${clock()}.`))
       .catch(error => setSaveStatus(error?.status === 401 || error?.status === 403
@@ -50,7 +54,7 @@ export default function Sketch() {
     pending.current = null
     try {
       saveSketch(sketch)
-      setSaveStatus(`Lagret på enheten ${clock()}. Synkroniserer…`)
+      setSaveStatus(serverSketchSupported(appApi) ? `Lagret på enheten ${clock()}. Synkroniserer…` : `Lagret på denne enheten ${clock()}.`)
       pushToServer(sketch)
     } catch (error) {
       setSaveStatus(error.message)
@@ -67,7 +71,7 @@ export default function Sketch() {
 
   // Hent serverens versjon én gang. Nyeste vinner så lenge operatøren ikke har begynt å tegne.
   useEffect(() => {
-    if (!state.job) return undefined
+    if (!state.job || !serverSketchSupported(appApi)) return undefined
     let active = true
     fetchServerSketch(jobId, appApi)
       .then(remote => {
