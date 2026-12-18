@@ -17,11 +17,12 @@ import json
 import os
 import re
 import time
+from threading import RLock
 from pathlib import Path
 from typing import List, Optional
 
 import torch
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 from pydantic import BaseModel
@@ -32,7 +33,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent / "training"))
 from wrc_classes import CLASS_MAP
 
-MODEL_NAME = "Qwen/Qwen2.5-VL-3B-Instruct"
+if __package__:
+    from .live_overlay import read_overlay
+else:
+    from live_overlay import read_overlay
+
+MODEL_NAME = os.environ.get("RI_MODEL_PATH", "Qwen/Qwen2.5-VL-3B-Instruct")
 ADAPTER_TASK_A = r"C:\rorinspektor-training\output_fresh_phase2\final_lora_adapter"
 ADAPTER_TASK_B = r"C:\rorinspektor-training\output_taskb_clean\final_lora_adapter"
 MAX_PIXELS = 512 * 512
@@ -58,6 +64,7 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*
 
 _model = None
 _processor = None
+_model_lock = RLock()
 
 
 def get_model():
@@ -67,13 +74,14 @@ def get_model():
             load_in_4bit=True, bnb_4bit_quant_type="nf4",
             bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True,
         )
-        _processor = AutoProcessor.from_pretrained(MODEL_NAME, max_pixels=MAX_PIXELS)
+        processor = AutoProcessor.from_pretrained(MODEL_NAME, max_pixels=MAX_PIXELS)
         base = AutoModelForImageTextToText.from_pretrained(
             MODEL_NAME, quantization_config=bnb_config, device_map="cuda:0", dtype=torch.bfloat16,
         )
-        _model = PeftModel.from_pretrained(base, ADAPTER_TASK_A, adapter_name="taska")
-        _model.load_adapter(ADAPTER_TASK_B, adapter_name="taskb")
-        _model.eval()
+        model = PeftModel.from_pretrained(base, ADAPTER_TASK_A, adapter_name="taska")
+        model.load_adapter(ADAPTER_TASK_B, adapter_name="taskb")
+        model.eval()
+        _model, _processor = model, processor
         print("[vlm_server] Model + begge adaptere lastet.")
     return _model, _processor
 
@@ -136,29 +144,34 @@ def health():
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest):
-    model, processor = get_model()
-    model.set_adapter("taska")
-
     findings = []
     for frame in req.frames:
         img_bytes = base64.b64decode(frame.base64Jpeg)
         img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
 
-        raw = generate(model, processor, TASK_A_PROMPT, image=img, max_new_tokens=150)
+        with _model_lock:
+            model, processor = get_model()
+            model.set_adapter("taska")
+            raw = generate(model, processor, TASK_A_PROMPT, image=img, max_new_tokens=150)
         print(f"[analyze] t={frame.timeSeconds:.1f}s raw={raw!r}")
         m = re.search(r"\{.*\}", raw, re.DOTALL)
         if not m:
             print(f"[analyze]   -> SKIPPED (no JSON braces found)")
-            continue
+            raise HTTPException(502, "VLM-svar mangler gyldig JSON; bildet er ikke vurdert.")
         try:
             parsed = json.loads(m.group(0))
         except json.JSONDecodeError as e:
             print(f"[analyze]   -> SKIPPED (json decode error: {e})")
-            continue
+            raise HTTPException(502, "VLM-svar kunne ikke tolkes; bildet er ikke vurdert.") from e
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("observasjoner"), list) or not all(isinstance(o, dict) for o in parsed["observasjoner"]):
+            raise HTTPException(502, "VLM-svar har ugyldig observasjonsliste; bildet er ikke vurdert.")
         if not parsed.get("observasjoner"):
             print(f"[analyze]   -> parsed OK, 0 observasjoner")
 
-        for obs in parsed.get("observasjoner", []):
+        # OCR only candidate frames: no extra OCR cost on frames with no proposal.
+        observations = parsed.get("observasjoner", [])
+        overlay = read_overlay(img) if observations else {}
+        for obs in observations:
             kode = obs.get("kode", "")
             id_ = KODE_TIL_ID.get(kode)
             navn = CLASS_MAP.get(id_, (kode, kode))[1] if id_ else kode
@@ -169,7 +182,7 @@ def analyze(req: AnalyzeRequest):
                 "grad": obs.get("grad") or confidence_to_grad(conf),
                 "klokke": str(obs.get("klokke", "12")),
                 "merknad": obs.get("merknad", ""),
-                "avstand": frame.distanceMeters, "frameTime": frame.timeSeconds,
+                **overlay, "frameTime": frame.timeSeconds,
                 "frameBase64": frame.base64Jpeg,
                 "confidence": conf, "status": "pending",
             })
@@ -179,9 +192,6 @@ def analyze(req: AnalyzeRequest):
 
 @app.post("/generate-report")
 def generate_report(req: GenerateReportRequest):
-    model, processor = get_model()
-    model.set_adapter("taskb")
-
     defekter = [o for o in req.confirmedObs if o.kode not in INFO_KODER]
     info = [o for o in req.confirmedObs if o.kode in INFO_KODER]
 
@@ -217,7 +227,10 @@ Skriv:
 
 Skriv som løpende, flytende prosa. Faglig og kortfattet. Ingen intro som "Her er rapporten"."""
 
-    text = generate(model, processor, prompt, image=None, max_new_tokens=500, free_text=True)
+    with _model_lock:
+        model, processor = get_model()
+        model.set_adapter("taskb")
+        text = generate(model, processor, prompt, image=None, max_new_tokens=500, free_text=True)
     return {"report": text.strip()}
 
 

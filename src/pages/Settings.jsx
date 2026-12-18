@@ -204,6 +204,7 @@ export default function Settings() {
             onChange={e => update('frameInterval', e.target.value)}
             style={selectStyle}
           >
+            <option value="1">1 sekund (grundigere kontroll)</option>
             <option value="2">2 sekunder</option>
             <option value="3">3 sekunder (standard)</option>
             <option value="5">5 sekunder</option>

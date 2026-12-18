@@ -1,3 +1,5 @@
+import { assertPositionReview } from './livePosition.js'
+
 function draftToken() {
   // randomUUID requires a secure context, but getRandomValues also works on local HTTP.
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
@@ -26,6 +28,7 @@ export function reviewTarget(job, segmentId) {
 
 export function saveConfirmedReview({ getJob, saveJob, jobId, segmentId, confirmed }) {
   if (confirmed.length === 0) return
+  assertPositionReview(confirmed)
 
   // Read again at save time; the page's snapshot may predate a local edit.
   const latestJob = getJob(jobId)
