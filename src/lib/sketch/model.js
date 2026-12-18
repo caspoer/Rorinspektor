@@ -67,6 +67,11 @@ export function validateElement(element, prefix = 'Element') {
   if (element.label !== undefined && typeof element.label !== 'string') errors.push(`${prefix}: label må være tekst.`)
   if (typeof element.label === 'string' && element.label.length > MAX_LABEL_LENGTH) errors.push(`${prefix}: label er for lang.`)
   if (element.auto !== undefined && typeof element.auto !== 'boolean') errors.push(`${prefix}: auto må være true/false.`)
+  for (const field of ['labelDx', 'labelDy']) {
+    if (element[field] !== undefined && !(Number.isFinite(element[field]) && Math.abs(element[field]) <= MAX_ABS_COORDINATE)) {
+      errors.push(`${prefix}: ${field} må være et tall.`)
+    }
+  }
   return errors
 }
 

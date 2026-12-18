@@ -172,3 +172,85 @@ test('SVG-rendering escaper tekst og har gyldig viewBox', () => {
   assert.ok(rendered.includes('stroke-dasharray'), 'utkast vises stiplet')
   assert.ok(!sketchToSvgString(full, { showDraft: false }).includes('stroke-dasharray'))
 })
+
+// ── Fase 2: redigering ────────────────────────────────────────────────────────
+import { hitTest, snapPoint, translateElement, distanceToPolyline, newElementId } from './interaction.js'
+import { createHistory, pushHistory, replacePresent, undo, redo, canUndo, canRedo, HISTORY_LIMIT } from './history.js'
+import { loadSketch, saveSketch, deleteSketch, sketchStorageKey } from './sketchStore.js'
+import { labelPlacement } from './render.js'
+
+function memoryStore() {
+  const data = new Map()
+  return {
+    getItem: key => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+    removeItem: key => data.delete(key),
+    data,
+  }
+}
+
+test('hitTest finner linje, kum og label innen toleranse', () => {
+  let sketch = createEmptySketch('j', NOW)
+  sketch = addElement(sketch, { id: 'r', type: 'ror', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], label: 'K1–K2' }, NOW)
+  sketch = addElement(sketch, { id: 'k', type: 'kum', x: 10, y: 0, label: 'K2' }, NOW)
+  assert.deepEqual(hitTest(sketch, { x: 5, y: 0.3 }, 0.5), { id: 'r', part: 'shape' })
+  assert.deepEqual(hitTest(sketch, { x: 10.2, y: 0.1 }, 0.5), { id: 'k', part: 'shape' }, 'nærmeste vinner')
+  assert.equal(hitTest(sketch, { x: 5, y: 5 }, 0.5), null)
+  const label = labelPlacement(sketch.elements[0])
+  assert.deepEqual(hitTest(sketch, { x: label.x, y: label.y - 0.3 }, 0.5), { id: 'r', part: 'label' })
+})
+
+test('label kan forskyves og valideres', () => {
+  let sketch = addElement(createEmptySketch('j', NOW), { id: 'k', type: 'kum', x: 0, y: 0, label: 'K1' }, NOW)
+  const before = labelPlacement(sketch.elements[0])
+  sketch = updateElement(sketch, 'k', { labelDx: 2, labelDy: -1 }, NOW)
+  const after = labelPlacement(sketch.elements[0])
+  close(after.x - before.x, 2)
+  close(after.y - before.y, -1)
+  assert.throws(() => updateElement(sketch, 'k', { labelDx: 'x' }), /labelDx/)
+})
+
+test('translate, snap og avstand', () => {
+  assert.deepEqual(translateElement({ id: 'a', type: 'kum', x: 1, y: 1 }, 2, 3), { id: 'a', type: 'kum', x: 3, y: 4 })
+  assert.deepEqual(translateElement({ id: 'b', type: 'ror', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }, 1, 1).points, [{ x: 1, y: 1 }, { x: 2, y: 1 }])
+  assert.deepEqual(snapPoint({ x: 1.26, y: -0.74 }, 0.5), { x: 1.5, y: -0.5 })
+  close(distanceToPolyline({ x: 5, y: 2 }, [{ x: 0, y: 0 }, { x: 10, y: 0 }]), 2)
+  assert.notEqual(newElementId('kum'), newElementId('kum'))
+})
+
+test('historikk: angre, gjør om, replace og tak', () => {
+  let h = createHistory('a')
+  h = pushHistory(h, 'b')
+  h = replacePresent(h, 'b2')
+  h = pushHistory(h, 'c')
+  assert.equal(h.present, 'c')
+  h = undo(h)
+  assert.equal(h.present, 'b2')
+  assert.ok(canRedo(h))
+  h = redo(h)
+  assert.equal(h.present, 'c')
+  h = pushHistory(undo(h), 'd')
+  assert.equal(canRedo(h), false, 'ny endring tømmer gjør om')
+  let long = createHistory(0)
+  for (let i = 1; i <= HISTORY_LIMIT + 20; i += 1) long = pushHistory(long, i)
+  assert.equal(long.past.length, HISTORY_LIMIT)
+  assert.equal(canUndo(createHistory('x')), false)
+})
+
+test('lokal lagring: rundtur, ugyldige data overskrives ikke, full lagring gir tydelig feil', () => {
+  const store = memoryStore()
+  assert.deepEqual(loadSketch('job-1', store), { sketch: null, error: null })
+  const sketch = addElement(createEmptySketch('job-1', NOW), { id: 'k', type: 'kum', x: 0, y: 0, label: 'K1' }, NOW)
+  saveSketch(sketch, store)
+  assert.deepEqual(loadSketch('job-1', store).sketch, sketch)
+  store.setItem(sketchStorageKey('job-2'), '{ødelagt')
+  const broken = loadSketch('job-2', store)
+  assert.equal(broken.sketch, null)
+  assert.match(broken.error, /ødelagt/)
+  assert.equal(store.getItem(sketchStorageKey('job-2')), '{ødelagt')
+  assert.throws(() => saveSketch({ ...sketch, elements: [{ id: 'x', type: 'ror', points: [] }] }, store), /ikke lagret/)
+  const full = { ...memoryStore(), setItem: () => { const error = new Error('full'); error.name = 'QuotaExceededError'; throw error } }
+  assert.throws(() => saveSketch(sketch, full), /lagringsplassen på enheten er full/)
+  deleteSketch('job-1', store)
+  assert.equal(store.getItem(sketchStorageKey('job-1')), null)
+})

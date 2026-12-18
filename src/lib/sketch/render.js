@@ -1,4 +1,5 @@
-// Ren SVG-rendering av en skisse. Brukes til PNG-eksport for PDF og kan testes i Node.
+// Ren SVG-rendering av en skisse. Brukes både av editoren (samme tegning på skjerm)
+// og til PNG-eksport for PDF, og kan testes i Node.
 
 import { sketchBounds } from './model.js'
 
@@ -11,15 +12,15 @@ export const SKETCH_STYLE = Object.freeze({
   arrow: '#DC2626',
   measure: '#6B7280',
   house: '#374151',
-  draft: '#F59E0B',
   fontFamily: 'Helvetica, Arial, sans-serif',
 })
 
+export const FONT_SIZE = 0.9
+export const KUM_RADIUS = 0.8
+export const HOUSE_SIZE = 4
+
 const STROKE = { ror: 0.35, stikk: 0.25, pil: 0.2, maal: 0.1, frihand: 0.15 }
 const COLOR = { ror: 'pipe', stikk: 'connection', pil: 'arrow', maal: 'measure', frihand: 'ink' }
-const KUM_RADIUS = 0.8
-const HOUSE_SIZE = 4
-const FONT_SIZE = 0.9
 
 function escapeXml(value) {
   return String(value ?? '')
@@ -38,13 +39,8 @@ function pointsAttr(points) {
   return points.map(point => `${n(point.x)},${n(point.y)}`).join(' ')
 }
 
-function label(x, y, content, color, anchor = 'start') {
-  if (!content) return ''
-  return `<text x="${n(x)}" y="${n(y)}" font-size="${FONT_SIZE}" fill="${color}" text-anchor="${anchor}">${escapeXml(content)}</text>`
-}
-
-// Punktet halvveis langs polylinjen (etter lengde), ikke midterste toppunkt.
-function midpoint(points) {
+// Punktet halvveis langs polylinjen (etter lengde), med retning, ikke midterste toppunkt.
+export function midpoint(points) {
   const lengths = []
   let total = 0
   for (let i = 1; i < points.length; i += 1) {
@@ -66,7 +62,78 @@ function midpoint(points) {
   return { x: points[0].x, y: points[0].y, dx: 1, dy: 0 }
 }
 
-function renderElement(element, style, { showDraft }) {
+function colorKey(element) {
+  switch (element.type) {
+    case 'kum':
+    case 'tekst':
+      return 'ink'
+    case 'bend':
+      return 'bend'
+    case 'hus':
+      return 'house'
+    default:
+      return COLOR[element.type]
+  }
+}
+
+/**
+ * Standardplassering av et elements label pluss operatørens forskyvning (labelDx/labelDy).
+ * Returnerer null når elementet ikke har label.
+ */
+export function labelPlacement(element, style = SKETCH_STYLE) {
+  if (!element?.label) return null
+  const color = style[colorKey(element)]
+  let base
+  switch (element.type) {
+    case 'stikk': {
+      const end = element.points[element.points.length - 1]
+      base = { x: end.x + 0.4, y: end.y - 0.4, anchor: 'start' }
+      break
+    }
+    case 'ror':
+    case 'pil':
+    case 'maal': {
+      // Sentrert på høyre side av linjen (høyre normal i SVG-koordinater).
+      const at = midpoint(element.points)
+      base = { x: at.x - at.dy * 1.8, y: at.y + at.dx * 1.8 + FONT_SIZE / 3, anchor: 'middle' }
+      break
+    }
+    case 'kum':
+      base = { x: element.x, y: element.y - KUM_RADIUS - 0.4, anchor: 'middle' }
+      break
+    case 'bend':
+      base = { x: element.x + 0.9, y: element.y - 0.9, anchor: 'start' }
+      break
+    case 'hus':
+      base = { x: element.x, y: element.y + 0.3, anchor: 'middle' }
+      break
+    case 'tekst':
+      base = { x: element.x, y: element.y, anchor: 'start' }
+      break
+    default:
+      return null
+  }
+  const dx = Number.isFinite(element.labelDx) ? element.labelDx : 0
+  const dy = Number.isFinite(element.labelDy) ? element.labelDy : 0
+  return { x: base.x + dx, y: base.y + dy, anchor: base.anchor, color, text: element.label }
+}
+
+// Omtrentlig ramme for label, brukt til treff ved berøring. Helvetica-snitt ≈ 0,55 em per tegn.
+export function labelBox(element, style = SKETCH_STYLE) {
+  const placement = labelPlacement(element, style)
+  if (!placement) return null
+  const width = Math.max(1, placement.text.length * FONT_SIZE * 0.55)
+  const left = placement.anchor === 'middle' ? placement.x - width / 2 : placement.anchor === 'end' ? placement.x - width : placement.x
+  return { x: left, y: placement.y - FONT_SIZE, width, height: FONT_SIZE * 1.3 }
+}
+
+function renderLabel(element, style) {
+  const placement = labelPlacement(element, style)
+  if (!placement) return ''
+  return `<text x="${n(placement.x)}" y="${n(placement.y)}" font-size="${FONT_SIZE}" fill="${placement.color}" text-anchor="${placement.anchor}">${escapeXml(placement.text)}</text>`
+}
+
+function renderShape(element, style, { showDraft }) {
   const draftDash = showDraft && element.auto === true ? ' stroke-dasharray="0.8 0.5"' : ''
   switch (element.type) {
     case 'ror':
@@ -77,29 +144,44 @@ function renderElement(element, style, { showDraft }) {
       const color = style[COLOR[element.type]]
       const marker = element.type === 'pil' ? ' marker-end="url(#sketch-arrow)"'
         : element.type === 'maal' ? ' marker-start="url(#sketch-tick)" marker-end="url(#sketch-tick)"' : ''
-      const line = `<polyline points="${pointsAttr(element.points)}" fill="none" stroke="${color}" stroke-width="${STROKE[element.type]}" stroke-linecap="round" stroke-linejoin="round"${draftDash}${marker}/>`
-      if (element.type === 'frihand') return line
-      if (element.type === 'stikk') {
-        const end = element.points[element.points.length - 1]
-        return line + label(end.x + 0.4, end.y - 0.4, element.label, color)
-      }
-      // Rør- og målelabel sentrert på høyre side av linjen (høyre normal i SVG-koordinater).
-      const at = midpoint(element.points)
-      return line + label(at.x - at.dy * 1.8, at.y + at.dx * 1.8 + FONT_SIZE / 3, element.label, color, 'middle')
+      return `<polyline points="${pointsAttr(element.points)}" fill="none" stroke="${color}" stroke-width="${STROKE[element.type]}" stroke-linecap="round" stroke-linejoin="round"${draftDash}${marker}/>`
     }
     case 'kum':
       return `<circle cx="${n(element.x)}" cy="${n(element.y)}" r="${KUM_RADIUS}" fill="${style.background}" stroke="${style.ink}" stroke-width="0.2"${draftDash}/>`
-        + label(element.x, element.y - KUM_RADIUS - 0.4, element.label, style.ink, 'middle')
     case 'bend':
       return `<rect x="${n(element.x - 0.5)}" y="${n(element.y - 0.5)}" width="1" height="1" transform="rotate(45 ${n(element.x)} ${n(element.y)})" fill="${style.bend}"${draftDash}/>`
-        + label(element.x + 0.9, element.y - 0.9, element.label, style.bend)
     case 'hus':
       return `<rect x="${n(element.x - HOUSE_SIZE / 2)}" y="${n(element.y - HOUSE_SIZE / 2)}" width="${HOUSE_SIZE}" height="${HOUSE_SIZE}" fill="none" stroke="${style.house}" stroke-width="0.2"${draftDash}/>`
-        + label(element.x, element.y + 0.3, element.label, style.house, 'middle')
-    case 'tekst':
-      return label(element.x, element.y, element.label, style.ink)
     default:
       return ''
+  }
+}
+
+export function renderDefs(style = SKETCH_STYLE) {
+  return [
+    '<defs>',
+    `<marker id="sketch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${style.arrow}"/></marker>`,
+    `<marker id="sketch-tick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="8" orient="auto"><path d="M1,0 L1,10" stroke="${style.measure}" stroke-width="1"/></marker>`,
+    '</defs>',
+  ].join('')
+}
+
+/** SVG-innhold for alle elementer (former først, labels øverst). All tekst er escapet. */
+export function renderSketchBody(sketch, { style = SKETCH_STYLE, showDraft = true } = {}) {
+  const elements = sketch?.elements || []
+  return elements.map(element => renderShape(element, style, { showDraft })).join('')
+    + elements.map(element => renderLabel(element, style)).join('')
+}
+
+export function sketchViewBox(sketch, marginM = 8) {
+  const bounds = sketchBounds(sketch) || { minX: 0, minY: 0, width: 20, height: 10 }
+  const width = Math.max(bounds.width, 10)
+  const height = Math.max(bounds.height, 5)
+  return {
+    x: bounds.minX - marginM - (width - bounds.width) / 2,
+    y: bounds.minY - marginM - (height - bounds.height) / 2,
+    width: width + marginM * 2,
+    height: height + marginM * 2,
   }
 }
 
@@ -108,22 +190,14 @@ function renderElement(element, style, { showDraft }) {
  * width/height i piksler settes av kalleren (standard 1600 px bred).
  */
 export function sketchToSvgString(sketch, { widthPx = 1600, marginM = 8, style = SKETCH_STYLE, showDraft = true, title = '' } = {}) {
-  const bounds = sketchBounds(sketch) || { minX: 0, minY: 0, width: 20, height: 10 }
-  const viewWidth = Math.max(bounds.width, 10) + marginM * 2
-  const viewHeight = Math.max(bounds.height, 5) + marginM * 2
-  const minX = bounds.minX - marginM - (Math.max(bounds.width, 10) - bounds.width) / 2
-  const minY = bounds.minY - marginM - (Math.max(bounds.height, 5) - bounds.height) / 2
-  const heightPx = Math.round(widthPx * viewHeight / viewWidth)
-  const body = (sketch?.elements || []).map(element => renderElement(element, style, { showDraft })).join('')
+  const view = sketchViewBox(sketch, marginM)
+  const heightPx = Math.round(widthPx * view.height / view.width)
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="${n(minX)} ${n(minY)} ${n(viewWidth)} ${n(viewHeight)}" font-family="${style.fontFamily}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="${n(view.x)} ${n(view.y)} ${n(view.width)} ${n(view.height)}" font-family="${style.fontFamily}">`,
     title ? `<title>${escapeXml(title)}</title>` : '',
-    '<defs>',
-    `<marker id="sketch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${style.arrow}"/></marker>`,
-    `<marker id="sketch-tick" viewBox="0 0 2 10" refX="1" refY="5" markerWidth="2" markerHeight="8" orient="auto"><path d="M1,0 L1,10" stroke="${style.measure}" stroke-width="1"/></marker>`,
-    '</defs>',
-    `<rect x="${n(minX)}" y="${n(minY)}" width="${n(viewWidth)}" height="${n(viewHeight)}" fill="${style.background}"/>`,
-    body,
+    renderDefs(style),
+    `<rect x="${n(view.x)}" y="${n(view.y)}" width="${n(view.width)}" height="${n(view.height)}" fill="${style.background}"/>`,
+    renderSketchBody(sketch, { style, showDraft }),
     '</svg>',
   ].join('')
 }

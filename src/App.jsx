@@ -14,6 +14,7 @@ const Dataset    = lazy(() => import('./pages/Dataset.jsx'))
 const ReviewQueue = lazy(() => import('./pages/ReviewQueue.jsx'))
 const Settings   = lazy(() => import('./pages/Settings.jsx'))
 const VlmDemo    = lazy(() => import('./pages/VlmDemo.jsx'))
+const Sketch     = lazy(() => import('./pages/Sketch.jsx'))
 const Login      = lazy(() => import('./pages/Login.jsx'))
 
 const Loader = () => (
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/review/:id"                element={<Review />} />
           <Route path="/manual/:id"                element={<Manual />} />
           <Route path="/report/:id"                element={<Report />} />
+          <Route path="/sketch/:jobId"             element={<Sketch />} />
           <Route path="/dataset"                   element={<Dataset />} />
           <Route path="/dataset/review-queue"      element={<ReviewQueue />} />
           <Route path="/settings"                  element={<Settings />} />
