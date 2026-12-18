@@ -254,3 +254,57 @@ test('lokal lagring: rundtur, ugyldige data overskrives ikke, full lagring gir t
   deleteSketch('job-1', store)
   assert.equal(store.getItem(sketchStorageKey('job-1')), null)
 })
+
+// ── Fase 3: rapport, PDF og synk ─────────────────────────────────────────────
+import { newestSketch, fetchServerSketch } from './sketchStore.js'
+import { buildReportSnapshot, validateReportSnapshot } from '../reportSnapshot.js'
+import { buildPdfBytes, snapshotToPdfData } from '../exportPdf.js'
+
+const draftJob = () => job([{ id: 's1', fraKum: 'K1', tilKum: 'K2', lengde: 12, obs: [obs({ id: 'o1', kode: 'LCA', avstand: 4, klokke: '3' })] }])
+
+test('newestSketch velger nyeste updatedAt og tåler manglende sider', () => {
+  const a = { updatedAt: '2026-12-18T08:00:00.000Z' }
+  const b = { updatedAt: '2026-12-18T09:00:00.000Z' }
+  assert.equal(newestSketch(a, b), b)
+  assert.equal(newestSketch(b, a), b)
+  assert.equal(newestSketch(null, a), a)
+  assert.equal(newestSketch(a, null), a)
+  assert.equal(newestSketch(null, null), null)
+})
+
+test('fetchServerSketch returnerer null for tom eller ugyldig serverskisse', async () => {
+  assert.equal(await fetchServerSketch('j', { getSketch: async () => ({ sketch: null }) }), null)
+  assert.equal(await fetchServerSketch('j', { getSketch: async () => ({ sketch: { data: { format: 'feil' } } }) }), null)
+  const sketch = createEmptySketch('j', NOW)
+  assert.deepEqual(await fetchServerSketch('j', { getSketch: async () => ({ sketch: { data: sketch } }) }), sketch)
+})
+
+test('rapportsnapshot fryser skissen og validerer den', () => {
+  const { sketch } = buildSketchFromJob({ ...draftJob(), id: 'job-1' }, { now: NOW })
+  const without = buildReportSnapshot({ id: 'job-1', segmenter: [] }, 'x', NOW)
+  assert.equal('sketch' in without, false, 'uten skisse er snapshotet uendret')
+  const snapshot = buildReportSnapshot({ id: 'job-1', segmenter: [] }, 'x', NOW, { sketch })
+  assert.equal(snapshot.sketch.elementCount, sketch.elements.length)
+  assert.equal(snapshot.sketch.draftCount, sketch.elements.length)
+  assert.deepEqual(snapshot.sketch.data, sketch)
+  const sketchErrors = snapshot => validateReportSnapshot(snapshot).errors.filter(error => error.includes('skissen') || error.includes('Ledningsskissen'))
+  assert.deepEqual(sketchErrors(snapshot), [])
+  assert.equal(sketchErrors({ ...snapshot, sketch: { ...snapshot.sketch, data: { ...sketch, jobId: 'annen' } } }).length, 1)
+  assert.equal(sketchErrors({ ...snapshot, sketch: { ...snapshot.sketch, data: { ...sketch, elements: [{ id: 'x', type: 'kum' }] } } }).length, 1)
+})
+
+test('PDF får egen skisseside som vektor, også fra snapshot (servervei)', () => {
+  const { sketch } = buildSketchFromJob({ ...draftJob(), id: 'job-1' }, { now: NOW })
+  const pdfText = bytes => Buffer.from(bytes).toString('latin1')
+  const baseJob = { id: 'job-1', oppdragNr: 'T-1', segmenter: [] }
+  const withoutSketch = pdfText(buildPdfBytes(baseJob, [], 'Sammendrag', {}))
+  assert.ok(!withoutSketch.includes('LEDNINGSSKISSE'))
+  const withSketch = pdfText(buildPdfBytes(baseJob, [], 'Sammendrag', { sketch }))
+  assert.ok(withSketch.includes('LEDNINGSSKISSE'))
+  assert.ok(withSketch.includes('K1') && withSketch.includes('LCA 4 m'))
+  assert.ok(withSketch.includes('ubekreftet autoutkast'))
+  const snapshot = buildReportSnapshot(baseJob, 'Sammendrag', NOW, { sketch })
+  const data = snapshotToPdfData(snapshot)
+  assert.deepEqual(data.sketch, sketch)
+  assert.ok(pdfText(buildPdfBytes(data.job, data.observations, data.reportText, { sketch: data.sketch })).includes('LEDNINGSSKISSE'))
+})

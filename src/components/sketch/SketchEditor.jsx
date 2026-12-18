@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { T } from '../../theme.js'
 import { addElement, ELEMENT_LABELS, removeElement, simplifyPath, updateElement } from '../../lib/sketch/model.js'
 import { renderDefs, renderSketchBody, sketchViewBox, labelBox, KUM_RADIUS, HOUSE_SIZE } from '../../lib/sketch/render.js'
@@ -29,14 +29,34 @@ const TOOLS = [
   { id: 'viskelaer', label: 'Viskelær', icon: '⌫' },
 ]
 
+const NARROW_QUERY = '(max-width: 700px)'
+
+function subscribeNarrow(callback) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {}
+  const query = window.matchMedia(NARROW_QUERY)
+  query.addEventListener('change', callback)
+  return () => query.removeEventListener('change', callback)
+}
+
+// Telefon: verktøyrader blir én vannrett rullbar rad hver, så lerretet beholder høyden.
+function useNarrow() {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(NARROW_QUERY).matches : false),
+    () => false,
+  )
+}
+
 const POINT_TOOLS = new Set(['kum', 'bend', 'hus', 'tekst'])
 const LINE_TOOLS = new Set(['ror', 'stikk', 'pil', 'maal'])
 
 const S = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 8, height: '100%', minHeight: 0 },
-  bar: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'stretch' },
+  bar: narrow => (narrow
+    ? { display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'stretch', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 2, scrollbarWidth: 'thin', flexShrink: 0 }
+    : { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'stretch' }),
   toolBtn: active => ({
-    minWidth: 64, minHeight: 56, padding: '6px 8px', borderRadius: 10,
+    minWidth: 64, minHeight: 56, flexShrink: 0, padding: '6px 8px', borderRadius: 10,
     border: `2px solid ${active ? T.accent : T.border}`,
     background: active ? T.accentLight : T.card, color: active ? T.accentDark : T.textBody,
     fontFamily: T.fontSans, fontSize: 12, fontWeight: 600, cursor: 'pointer',
@@ -44,14 +64,14 @@ const S = {
     touchAction: 'manipulation',
   }),
   actionBtn: (disabled, tone = 'neutral') => ({
-    minHeight: 48, padding: '8px 14px', borderRadius: 10,
+    minHeight: 48, padding: '8px 14px', borderRadius: 10, flexShrink: 0, whiteSpace: 'nowrap',
     border: `1px solid ${tone === 'danger' ? T.dangerBorder : tone === 'primary' ? T.accent : T.border}`,
     background: disabled ? T.input : tone === 'danger' ? T.dangerLight : tone === 'primary' ? T.accent : T.card,
     color: disabled ? T.textMuted : tone === 'danger' ? T.danger : tone === 'primary' ? '#FFFFFF' : T.textBody,
     fontFamily: T.fontSans, fontSize: 14, fontWeight: 600, cursor: disabled ? 'default' : 'pointer',
     opacity: disabled ? 0.6 : 1, touchAction: 'manipulation',
   }),
-  canvasWrap: { flex: 1, minHeight: 320, position: 'relative', border: `1px solid ${T.border}`, borderRadius: 10, overflow: 'hidden', background: '#FFFFFF' },
+  canvasWrap: { flex: 1, minHeight: 240, position: 'relative', border: `1px solid ${T.border}`, borderRadius: 10, overflow: 'hidden', background: '#FFFFFF' },
   svg: { width: '100%', height: '100%', display: 'block', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' },
   panel: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 10, minHeight: 50, boxSizing: 'content-box', borderRadius: 10, background: T.card, border: `1px solid ${T.border}` },
   input: { minHeight: 48, flex: '1 1 220px', padding: '0 12px', fontSize: 16, borderRadius: 8, border: `1px solid ${T.inputBorder}`, background: T.input, fontFamily: T.fontSans },
@@ -125,6 +145,7 @@ export default function SketchEditor({ initialSketch, onChange, onBuildDraft, ex
   const pointers = useRef(new Map())
   const penSeen = useRef(false)
 
+  const narrow = useNarrow()
   const sketch = history.present
   const selected = sketch.elements.find(element => element.id === selectedId) || null
 
@@ -479,7 +500,7 @@ export default function SketchEditor({ initialSketch, onChange, onBuildDraft, ex
 
   return (
     <div style={S.wrap}>
-      <div style={S.bar} role="toolbar" aria-label="Tegneverktøy">
+      <div style={S.bar(narrow)} role="toolbar" aria-label="Tegneverktøy">
         {TOOLS.map(item => (
           <button key={item.id} type="button" style={S.toolBtn(tool === item.id)} aria-pressed={tool === item.id}
             onClick={() => { setTool(item.id); setMessage('') }}>
@@ -489,7 +510,7 @@ export default function SketchEditor({ initialSketch, onChange, onBuildDraft, ex
         ))}
       </div>
 
-      <div style={S.bar}>
+      <div style={S.bar(narrow)}>
         <button type="button" style={S.actionBtn(!canUndo(history))} disabled={!canUndo(history)} onClick={doUndo}>↶ Angre</button>
         <button type="button" style={S.actionBtn(!canRedo(history))} disabled={!canRedo(history)} onClick={doRedo}>↷ Gjør om</button>
         <button type="button" style={S.actionBtn(false)} onClick={() => zoomAt(1 / 1.4)} aria-label="Zoom inn">＋</button>
@@ -557,7 +578,7 @@ export default function SketchEditor({ initialSketch, onChange, onBuildDraft, ex
         />
       ) : (
         <div style={{ ...S.panel, color: T.textMuted, fontSize: 14 }}>
-          Velg et element for å endre tekst, bekrefte utkast eller slette. Dra en tekst for å flytte den.
+          {narrow ? 'Trykk på et element for å endre det.' : 'Velg et element for å endre tekst, bekrefte utkast eller slette. Dra en tekst for å flytte den.'}
         </div>
       )}
 

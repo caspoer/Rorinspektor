@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "app-server": "node app_server/server.mjs",
-    "test:app-server": "node --test app_server/server.test.mjs app_server/reviewObservations.test.mjs",
+    "test:app-server": "node --test app_server/server.test.mjs app_server/reviewObservations.test.mjs app_server/sketch.test.mjs",
     "create-admin": "node app_server/create-admin.mjs",
     "trainer": "python -m yolo_trainer.cli serve",
     "test:trainer": "python -m unittest discover -s yolo_trainer/tests -t .",

@@ -50,3 +50,29 @@ export function saveSketch(sketch, store) {
 export function deleteSketch(jobId, store) {
   storage(store).removeItem(sketchStorageKey(jobId))
 }
+
+// ── Synk med server ──────────────────────────────────────────────────────────
+// Lokal kopi er alltid førstekilde i felt (fungerer uten nett). Serveren får siste versjon
+// når det er nett. Ved innlasting vinner den nyeste av lokal og server (updatedAt), slik at
+// en skisse laget på telefon dukker opp på nettbrettet. Samtidig redigering av samme skisse
+// på to enheter er ikke støttet: siste lagring vinner.
+
+/** Henter serverens skisse. Returnerer sketch_v1-objekt eller null. Kaster ved nett-/tilgangsfeil. */
+export async function fetchServerSketch(jobId, api) {
+  const payload = await api.getSketch(jobId)
+  const data = payload?.sketch?.data
+  if (!data) return null
+  const { ok } = validateSketch(data)
+  return ok ? data : null
+}
+
+export async function pushServerSketch(sketch, api) {
+  const payload = await api.saveSketch(sketch.jobId, sketch)
+  return payload?.sketch || null
+}
+
+export function newestSketch(local, remote) {
+  if (!local) return remote || null
+  if (!remote) return local
+  return String(remote.updatedAt || '') > String(local.updatedAt || '') ? remote : local
+}
