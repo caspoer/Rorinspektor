@@ -8,6 +8,7 @@
 #include "camera.h"
 #include "wifi_sta.h"
 #include "stream_server.h"
+#include "status_led.h"
 
 #include "esp_log.h"
 #include "esp_system.h"
@@ -25,18 +26,25 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(err);
 
+    /* Statuslys først, slik at feil senere i sekvensen kan vises som rødt. */
+    status_led_init();
+    status_led_set(STATUS_LED_RUN);  /* blått-blink til Wi-Fi er oppe */
+
     if (camera_start() != ESP_OK) {
         ESP_LOGE(TAG, "Kamera startet ikke. Stopper oppstart.");
+        status_led_set(STATUS_LED_ERROR);
         return;  /* Ingen vits i å fortsette uten kamera. */
     }
 
     if (wifi_sta_start() != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi koblet ikke til. Sjekk SSID/passord (menuconfig). Stopper.");
+        status_led_set(STATUS_LED_ERROR);
         return;
     }
 
     if (stream_server_start() != ESP_OK) {
         ESP_LOGE(TAG, "HTTP-servere startet ikke. Stopper.");
+        status_led_set(STATUS_LED_ERROR);
         return;
     }
 

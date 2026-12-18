@@ -59,6 +59,20 @@ Med PSRAM brukes VGA (640×480) og dobbel rammebuffer; uten PSRAM faller
 firmwaren tilbake til QVGA (320×240). Bildefrekvensen avhenger av lys, JPEG-
 kvalitet og Wi-Fi og er ikke garantert.
 
+### Statuslys (onboard WS2812)
+
+Den innebygde RGB-LED-en viser tilstand:
+
+| Farge | Betydning |
+| --- | --- |
+| Blått blink | Kobler til / mistet Wi-Fi |
+| Grønt (lyser) | Tilkoblet, servere oppe |
+| Rødt (lyser) | Uopprettelig feil (kamera, Wi-Fi eller HTTP) |
+
+> **ANTAKELSE:** GPIO48 er onboard WS2812 på Freenove ESP32-S3-WROOM CAM.
+> Kloner og andre kort varierer – sjekk silketrykk/skjema. Endre GPIO, lysstyrke
+> eller slå av lyset under «Overvåkingskamera-konfigurasjon» i `menuconfig`.
+
 ## Filer
 
 | Fil | Ansvar |
@@ -68,7 +82,8 @@ kvalitet og Wi-Fi og er ikke garantert.
 | `main/camera_pins.h` | Pinneoppsett (Freenove ESP32-S3-WROOM) |
 | `main/wifi_sta.c` / `.h` | Wi-Fi station med gjenoppkobling |
 | `main/stream_server.c` / `.h` | MJPEG-stream, stillbilde, status, kontrollside |
-| `main/Kconfig.projbuild` | Wi-Fi- og JPEG-innstillinger (menuconfig) |
+| `main/status_led.c` / `.h` | Onboard WS2812 RGB-statuslys (RMT/led_strip) |
+| `main/Kconfig.projbuild` | Wi-Fi-, JPEG- og statuslys-innstillinger (menuconfig) |
 | `sdkconfig.defaults` | Mål, flash, PSRAM, CPU, partisjoner |
 | `partitions.csv` | Partisjonstabell (3 MB factory-app) |
 
@@ -82,7 +97,6 @@ kvalitet og Wi-Fi og er ikke garantert.
 
 ## Mulige utvidelser
 
-- Statuslys via onboard RGB-LED (WS2812, antatt GPIO48 på Freenove — verifiser).
 - microSD-opptak (kortet har SD-spor).
 - Enkel tilgangskontroll (token) hvis nettet ikke er fullt betrodd.
 
