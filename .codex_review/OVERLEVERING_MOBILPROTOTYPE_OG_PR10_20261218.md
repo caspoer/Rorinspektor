@@ -1,7 +1,9 @@
 # Overlevering 2026-12-18: mobilprototype, PR #10 og åpne punkter
 
 Fra: Claude, branch `claude/clever-tesla-ehs0eh`. Til: Codex og Casper.
-Grunnlag: `main` på `e72b534`. Ingen app-kode er endret i denne runden.
+Grunnlag: `main` på `e72b534`. Ingen app-kode i `src/` eller `app_server/` er
+endret. Tillegg samme dag: funn 1–3 i avsnitt 3.1 er rettet i
+`training/review_app.py`.
 
 ## 1. Mål
 
@@ -82,21 +84,43 @@ dem.
   `server/test_candidate_evaluation.py`, 11/11 bestått. Ikke kjørt på
   `e72b534`.
 
-### 3.1 Åpne funn som fortsatt ligger på main
+### 3.1 Funn fra gjennomgangen av PR #10
 
-1. **`training/review_app.py:39`.** Inventory-stier slås opp under hardkodet
-   `D:/zapit_videoer`. Ligger videoene et annet sted, får bildene
-   `G-UNKNOWN-…` og blir stille utelatt fra eksporten. Forslag: et
-   `--video-root`-argument, og tell og varsle `G-UNKNOWN` ved oppstart.
-2. **`training/review_app.py:224` (`do_POST`).** Ingen sjekk av `Host`,
-   `Origin` eller `Content-Type`. En nettside i samme nettleser kan i prinsippet
-   endre vurderinger mens appen kjører. Forslag: avvis forespørselen når `Host`
-   ikke er `127.0.0.1:<port>` eller `Content-Type` ikke er `application/json`.
-3. **`training/review_app.py:101`.** `st_file_attributes` finnes bare på
-   Windows. På Linux og macOS gir `/api/add` med video en `AttributeError` som
-   ikke fanges. Forslag: `getattr(source.stat(), "st_file_attributes", 0)`.
-4. **Rotfilen `Rørinspektør git-status, sensitive data og neste steg.md`.**
-   Den hører hjemme i `.codex_review/`.
+Linjenumrene viser til `e72b534`.
+
+1. **Rettet.** `training/review_app.py:39`: inventarstier ble slått opp under
+   hardkodet `D:/zapit_videoer`. Ligger videoene et annet sted, får bildene
+   `G-UNKNOWN-…` og holdes utenfor eksporten uten varsel.
+   Rettelse: nytt argument `--video-root` (alias `--videos`, samme navn som i
+   `build_next_video_review_batch.py`). Standard er fortsatt
+   `D:/zapit_videoer`, så `KJOR_VURDERINGSAPP.bat` virker uendret. Ved oppstart
+   varsler appen hvis videomappen mangler, og den teller bilder med tom eller
+   `G-UNKNOWN`-gruppe. Svaret fra `/api/add` har nå `unknown_group`, og
+   meldingen i appen viser tallet.
+2. **Rettet.** `training/review_app.py:224` (`do_POST`): det fantes ingen sjekk
+   av `Host`, `Origin` eller `Content-Type`.
+   Rettelse: alle GET- og POST-forespørsler avvises med 403 når `Host` ikke er
+   `127.0.0.1:<port>` eller `localhost:<port>`, eller når en `Origin` peker et
+   annet sted (også `null`). POST uten `Content-Type: application/json` gir
+   415. Fetch-kallet i `review_app.html` sendte allerede JSON-header.
+   I samme funksjon gir nå negativ `Content-Length`, en JSON-kropp som ikke er
+   et objekt, feil datatype og en boks som ikke er et objekt 400 i stedet for
+   et ufanget unntak.
+3. **Rettet.** `training/review_app.py:101`: `st_file_attributes` finnes bare
+   på Windows, så `/api/add` med video krasjet på Linux og macOS.
+   Rettelse: hjelpefunksjonen `is_offline()` bruker
+   `getattr(..., "st_file_attributes", 0)`.
+4. **Åpent.** Rotfilen `Rørinspektør git-status, sensitive data og neste
+   steg.md` hører hjemme i `.codex_review/`.
+5. **Åpent, nytt.** `training/export_review_candidate_dataset.py:39` holder
+   bare `G-UNKNOWN…` og `context_checked = false` utenfor. Et bilde med tom
+   gruppe (`""`) slipper gjennom og havner i én felles gruppe i splitten.
+   Appen lar deg lagre tom gruppe. Forslag: behandle tom gruppe som ukjent i
+   eksporten. Ikke endret, fordi det endrer hva eksporten tar med.
+
+Tester: `training/tests/test_review_app.py` har 10 nye tester for punkt 1–3,
+13 totalt. Sju av de nye feiler mot koden på `e72b534` og består etter
+rettelsen.
 
 Dette er treningsverktøy, som Claude kan arbeide med etter `CLAUDE.md`.
 
@@ -132,13 +156,17 @@ Caspers PC er ikke kontrollert.
 | --- | --- | --- |
 | 1 | Hvem implementerer 2.1, og i hvilken rekkefølge | Punkt 1–3 først, fordi filene er små og ikke låst. Deretter pilotmodus (2.3 punkt 3), som er et krav i issue #7. |
 | 2 | Excel-eksport i piloten eller senere | Avklar med pilotkunden om Excel trengs. |
-| 3 | Rette funnene i 3.1 | Ja. Punkt 1 og 3 først. |
+| 3 | Rette funnene i 3.1 | Punkt 1–3 er rettet i PR #26. Gjenstår: punkt 4 og 5. |
 | 4 | Flytte rotfilen til `.codex_review/` | Ja. |
 | 5 | Fjerne personlige stier fra de 8 filene med en vanlig commit uten historikkrensking | Ja, som egen PR. |
+| 6 | Tom inspeksjonsgruppe i kandidateksporten (3.1 punkt 5) | Behandle tom gruppe som ukjent og hold bildet utenfor. |
 
 ## 7. Ikke verifisert
 
 - Prototypen er ikke prøvd på en fysisk telefon.
-- Ingen app-kode er bygget eller testet i denne runden.
+- Ingen app-kode i `src/` eller `app_server/` er bygget eller testet i denne runden.
+- Rettelsene i `review_app.py` er testet på Linux med Python 3.13 og
+  opencv-python-headless, ikke på Windows. Offline-sjekken for skyfiler er
+  bare testet med en simulert stat-verdi.
 - Den endelige versjonen av PR #10 (`e72b534`) er ikke testet av Claude.
 - Om `D:/zapit_videoer` finnes på Caspers PC.
