@@ -253,6 +253,11 @@ class DatasetEntry(BaseModel):
     source_file: Optional[str] = None
     group_id: Optional[str] = None
     inspection_group: Optional[str] = None
+    video_id: Optional[str] = None
+    video_sha256: Optional[str] = None
+    video_link_status: Optional[str] = None
+    video_link_confirmed: bool = False
+    report_group: Optional[str] = None
     verified: bool = False
     negative_confirmed: bool = False
 

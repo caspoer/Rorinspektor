@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { createAppServer } from '../app_server/server.mjs'
+import { createFirstAdmin } from '../app_server/create-admin.mjs'
 import { commitManifest, prepareManifest } from './import_review_queue_manifest.mjs'
 
 const ORIGIN = 'http://localhost:5173'
@@ -156,6 +157,21 @@ test('prepareManifest verifiserer identitet, stigrense, hash, tellinger og boksr
 test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent etter cutover', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'ri-manifest-e2e-'))
   const fixture = await makeFixture(root)
+  Object.assign(fixture.raw.items[0], {
+    videoId: 'V-0000000000000001', videoSha256: 'a'.repeat(64), videoLinkStatus: 'tvetydig',
+    videoLinkNotes: 'flere_videoer_uklart_valg', reportGroup: 'RPT-001',
+  })
+  await writeJson(fixture.manifestPath, fixture.raw)
+  const unknownBytes = Buffer.from('unmapped-report-image')
+  const unknownPath = join(fixture.imageRoot, 'c.jpg')
+  await writeFile(unknownPath, unknownBytes)
+  const csvBytes = Buffer.concat([await readFile(fixture.csvPath), Buffer.from('RTK-0001,PENDING\n')])
+  await writeFile(fixture.csvPath, csvBytes)
+  fixture.raw.sourceCsvSha256 = sha256(csvBytes)
+  fixture.raw.items.push({...fixture.raw.items[0], reviewId:'RTK-0001', inspectionGroup:'RPT-0003',
+    reportGroup:'RPT-0003', videoId:'', videoSha256:'', videoLinkStatus:'ukjent', videoLinkNotes:'',
+    observationBundle:'RPT-0003::A', sourceImagePath:'images/c.jpg', sourceImageSha256:sha256(unknownBytes)})
+  await writeJson(fixture.manifestPath, fixture.raw)
   const manifest = await prepareManifest(fixture.manifestPath)
   const app = createAppServer({
     dbPath: join(root, 'test.sqlite'),
@@ -196,10 +212,8 @@ test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent 
 
   const email = 'manifest@example.no'
   const password = 'SikkerImport123!'
-  await api('/api/auth/bootstrap', {
-    method: 'POST',
-    body: { email, fullName: 'Manifestadministrator', password },
-  })
+  await createFirstAdmin({ dbPath: join(root, 'test.sqlite'), email, fullName: 'Manifestadministrator', password })
+  await api('/api/auth/login', { method: 'POST', body: { email, password } })
 
   const created = await api('/api/review-queues', {
     method: 'POST',
@@ -231,16 +245,22 @@ test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent 
   assert.equal(committed.idempotent, false)
   assert.deepEqual(committed.counts, manifest.counts)
   assert.ok(committed.queue.cutoverAt)
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 2)
-  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 2)
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 3)
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 3)
   assert.match(log.at(-1), /Cutover fullført/i)
 
   const exported = await api(`/api/review-queues/${encodeURIComponent(created.queue.id)}/export`)
-  assert.equal(exported.items.length, 2)
-  assert.deepEqual(exported.items.map(item => item.reviewId), ['ZAP-0001', 'ZAP-0002'])
-  assert.equal(exported.items[0].decision, 'PENDING')
-  assert.equal(exported.items[0].suggestedDecision, 'TKx1')
-  assert.equal(exported.items[1].decision, 'TKx1')
+  assert.equal(exported.items.length, 3)
+  assert.deepEqual(exported.items.map(item => item.reviewId).sort(), ['RTK-0001', 'ZAP-0001', 'ZAP-0002'])
+  const ambiguous = exported.items.find(item=>item.reviewId==='ZAP-0001')
+  const unknown = exported.items.find(item=>item.reviewId==='RTK-0001')
+  assert.equal(ambiguous.decision, 'PENDING')
+  assert.equal(ambiguous.suggestedDecision, 'TKx1')
+  assert.equal(ambiguous.videoId, 'V-0000000000000001')
+  assert.equal(ambiguous.videoSha256, 'a'.repeat(64))
+  assert.equal(ambiguous.videoLinkStatus, 'tvetydig')
+  assert.equal(ambiguous.reportGroup, 'RPT-001')
+  assert.equal(exported.items.find(item=>item.reviewId==='ZAP-0002').decision, 'TKx1')
 
   const secondLog = []
   const repeated = await commitManifest(manifest, {
@@ -250,7 +270,38 @@ test('commitManifest gjenopptar delimport, dedupliserer bilder og er idempotent 
     logger: message => secondLog.push(message),
   })
   assert.equal(repeated.idempotent, true)
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 2)
-  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 2)
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS count FROM review_queue_items').get().count, 3)
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS count FROM files WHERE kind='dataset_image'").get().count, 3)
   assert.match(secondLog.at(-1), /allerede importert og kontrollert/i)
+  assert.equal(unknown.videoLinkStatus,'ukjent')
+  assert.equal(unknown.reportGroup,'RPT-0003')
+  assert.equal(unknown.decision,'PENDING')
+  await assert.rejects(() => api(`/api/review-queue-items/${unknown.id}`, { method:'PATCH', body:{
+    revision:unknown.revision,decision:'TKx1',videoLinkConfirmed:true,
+    annotations:[{className:'stikkledning',bbox:{cx:.4,cy:.4,w:.2,h:.2}}]
+  }}), /Uavklart videoidentitet/)
+  const excluded = await api(`/api/review-queue-items/${unknown.id}`, {method:'PATCH',body:{
+    revision:unknown.revision,decision:'EXCLUDE',annotations:[]
+  }})
+  assert.equal(excluded.item.decision,'EXCLUDE')
+  const row = ambiguous
+  const update = { revision: row.revision, decision: 'TKx1',
+    annotations: [{ className: 'stikkledning', bbox: {cx: .4, cy: .4, w: .2, h: .2} }] }
+  await assert.rejects(() => api(`/api/review-queue-items/${row.id}`, { method: 'PATCH', body: update }), /rørstrekk/i)
+  const confirmed = await api(`/api/review-queue-items/${row.id}`, { method: 'PATCH',
+    body: {...update, videoLinkConfirmed: true} })
+  assert.equal(confirmed.item.videoLinkConfirmed, true)
+  const { dataset } = await api('/api/datasets', { method: 'POST', body: {
+    name: 'syntetisk', semanticVersion: '1.0', sourceFingerprint: 'test', splitSeed: 42,
+    trainingSeed: 42, classMap: {'0':'stikkledning','1':'retningsendring'}
+  } })
+  await assert.rejects(() => api(`/api/review-queue-items/${unknown.id}/promote`, {
+    method:'POST',body:{datasetVersionId:dataset.id}
+  }), /Uavklart videoidentitet/)
+  const promoted = await api(`/api/review-queue-items/${row.id}/promote`, {
+    method: 'POST', body: { datasetVersionId: dataset.id } })
+  assert.equal(promoted.datasetItem.videoSha256, 'a'.repeat(64))
+  assert.equal(promoted.datasetItem.videoLinkConfirmed, true)
+  assert.equal(promoted.datasetItem.reportGroup, 'RPT-001')
+
 })

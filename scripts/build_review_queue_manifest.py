@@ -151,6 +151,38 @@ def resolve_under_root(path_value: str, image_root: Path, review_id: str) -> Pat
     return source_path
 
 
+def video_identity_fields(row: dict, review_id: str, decision: str) -> dict:
+    video_id = (row.get("video_id") or "").strip().upper()
+    media_id = (row.get("media_id") or "").strip().upper()
+    if not video_id and re.fullmatch(r"V-[A-F0-9]{16}", media_id):
+        video_id = media_id
+    sha = (row.get("video_sha256") or "").strip().lower()
+    status = (row.get("video_link_status") or "").strip()
+    report = (row.get("report_group") or "").strip()
+    notes = (row.get("video_link_notes") or "").strip()
+    if video_id and not re.fullmatch(r"V-[A-F0-9]{16}", video_id):
+        raise ManifestBuildError(f"{review_id}: ugyldig VideoID")
+    if sha and not re.fullmatch(r"[a-f0-9]{64}", sha):
+        raise ManifestBuildError(f"{review_id}: ugyldig video-SHA-256")
+    if status and status not in ("entydig", "tvetydig", "ukjent", "mangler"):
+        raise ManifestBuildError(f"{review_id}: ugyldig videokobling")
+    if report and not re.fullmatch(r"RPT-[A-Z0-9-]+", report, re.I):
+        raise ManifestBuildError(f"{review_id}: ugyldig rapportgruppe")
+    if report and not status:
+        raise ManifestBuildError(f"{review_id}: rapportpost mangler full videoidentitet")
+    # Eldre køer kan mangle mapping. Bevar status og rapportgruppe, men
+    # tillat aldri en endelig etikett uten avklart kilde og begge ID-ene.
+    unresolved = bool(status) and (status in ("ukjent", "mangler") or not (video_id and sha))
+    if unresolved and decision not in ("PENDING", "EXCLUDE"):
+        raise ManifestBuildError(f"{review_id}: uavklart videoidentitet; kun PENDING/EXCLUDE")
+    if status == "tvetydig" and decision not in ("PENDING", "EXCLUDE"):
+        raise ManifestBuildError(f"{review_id}: tvetydig video må vurderes i appen")
+    return {k: v for k, v in {
+        "videoId": video_id, "videoSha256": sha, "videoLinkStatus": status,
+        "videoLinkNotes": notes, "reportGroup": report,
+    }.items() if v}
+
+
 def build_manifest(csv_path: Path, image_root: Path, queue_version: str) -> dict[str, Any]:
     csv_path = csv_path.expanduser().resolve()
     image_root = image_root.expanduser().resolve()
@@ -218,6 +250,7 @@ def build_manifest(csv_path: Path, image_root: Path, queue_version: str) -> dict
             items.append(
                 {
                     "reviewId": review_id,
+                    **video_identity_fields(row, review_id, decision),
                     "inspectionGroup": (row.get("inspection_group") or "").strip(),
                     "observationBundle": (row.get("observation_bundle") or "").strip(),
                     "sourceImagePath": str(source_path),
