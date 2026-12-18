@@ -15,6 +15,18 @@ CLASS_ID = {"TK": 0, "RE": 1}
 CLASS_NAME = {"TK": "stikkledning", "RE": "retningsendring"}
 
 
+def source_verified(record: dict) -> bool:
+    """Known inspection group and checked source context.
+
+    An empty, missing or G-UNKNOWN group is unknown. Exporting it would merge
+    unrelated inspections into one split group.
+    """
+    group = record.get("group")
+    if not isinstance(group, str) or not group.strip() or group.strip().startswith("G-UNKNOWN"):
+        return False
+    return bool(record.get("context_checked"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, required=True)
@@ -36,7 +48,7 @@ def main() -> None:
         if decision not in {"TK", "RE", "CONFIRMED_NEGATIVE"}:
             skipped[decision or "UNRESOLVED"] += 1
             continue
-        if record["group"].startswith("G-UNKNOWN") or not record["context_checked"]:
+        if not source_verified(record):
             skipped["SOURCE_UNVERIFIED"] += 1
             continue
         image = Path(record["image"])

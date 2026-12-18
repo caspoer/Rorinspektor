@@ -112,15 +112,21 @@ Linjenumrene viser til `e72b534`.
    `getattr(..., "st_file_attributes", 0)`.
 4. **Åpent.** Rotfilen `Rørinspektør git-status, sensitive data og neste
    steg.md` hører hjemme i `.codex_review/`.
-5. **Åpent, nytt.** `training/export_review_candidate_dataset.py:39` holder
-   bare `G-UNKNOWN…` og `context_checked = false` utenfor. Et bilde med tom
-   gruppe (`""`) slipper gjennom og havner i én felles gruppe i splitten.
-   Appen lar deg lagre tom gruppe. Forslag: behandle tom gruppe som ukjent i
-   eksporten. Ikke endret, fordi det endrer hva eksporten tar med.
+5. **Rettet etter Caspers avgjørelse.** `training/export_review_candidate_dataset.py:39`
+   holdt bare `G-UNKNOWN…` og `context_checked = false` utenfor. Et bilde med
+   tom gruppe (`""` eller bare mellomrom) ble eksportert, og alle slike bilder
+   havnet i én felles gruppe i splitten. En manglende eller `null`-gruppe ga
+   `AttributeError`. Appen lar deg lagre tom gruppe.
+   Rettelse: hjelpefunksjonen `source_verified()` behandler tom, manglende og
+   `G-UNKNOWN`-gruppe som ukjent. Bildet telles som `SOURCE_UNVERIFIED` i
+   manifestet og holdes utenfor.
 
 Tester: `training/tests/test_review_app.py` har 10 nye tester for punkt 1–3,
 13 totalt. Sju av de nye feiler mot koden på `e72b534` og består etter
-rettelsen.
+rettelsen. Den nye `training/tests/test_export_review_candidate_dataset.py`
+har 3 tester for punkt 5. En av dem kjører hele eksporten med 180 syntetiske
+bilder og fire bilder uten kjent gruppe. Mot koden på `e72b534` krasjer den på
+`null`-gruppen. Uten det tilfellet eksporteres 182 bilder i stedet for 180.
 
 Dette er treningsverktøy, som Claude kan arbeide med etter `CLAUDE.md`.
 
@@ -156,10 +162,10 @@ Caspers PC er ikke kontrollert.
 | --- | --- | --- |
 | 1 | Hvem implementerer 2.1, og i hvilken rekkefølge | Punkt 1–3 først, fordi filene er små og ikke låst. Deretter pilotmodus (2.3 punkt 3), som er et krav i issue #7. |
 | 2 | Excel-eksport i piloten eller senere | Avklar med pilotkunden om Excel trengs. |
-| 3 | Rette funnene i 3.1 | Punkt 1–3 er rettet i PR #26. Gjenstår: punkt 4 og 5. |
+| 3 | Rette funnene i 3.1 | Punkt 1–3 og 5 er rettet i PR #26. Gjenstår: punkt 4. |
 | 4 | Flytte rotfilen til `.codex_review/` | Ja. |
 | 5 | Fjerne personlige stier fra de 8 filene med en vanlig commit uten historikkrensking | Ja, som egen PR. |
-| 6 | Tom inspeksjonsgruppe i kandidateksporten (3.1 punkt 5) | Behandle tom gruppe som ukjent og hold bildet utenfor. |
+| 6 | Tom inspeksjonsgruppe i kandidateksporten (3.1 punkt 5) | Avgjort 2026-12-18: tom gruppe behandles som ukjent. Rettet. |
 
 ## 7. Ikke verifisert
 
