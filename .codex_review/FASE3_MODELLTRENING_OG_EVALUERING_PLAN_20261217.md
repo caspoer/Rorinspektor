@@ -81,8 +81,8 @@ duplikatpar (SHA-256 og nær-duplikater) og bokser som bryter TK/RE-reglene.
 - Split per gruppe, aldri per bilde. Grupper som deler video (`videoSha256`) skal slås sammen før
   split. Det er planlagt i ML-009.2-unntaket for Codex i AGENTS.md, ikke gjort ennå.
 - **For `fp-tk-v1`: gruppen er en pseudonymisert adressegruppe (beslutning 11)**, slik at ingen rør
-  deles mellom splittene. Se avsnitt 3.5 i Codex-forslaget. Hva som skjer med bilder uten adresse,
-  er åpent (se avsnitt 6).
+  deles mellom splittene. Se avsnitt 3.5 i Codex-forslaget. Bilder uten adresse slås først opp i
+  den lokale koblingstabellen. Uten treff holdes de utenfor (beslutning 19).
 - `training/kildelekkasje.py` kontrollerer lekkasje på tvers av datakilder med union-find over video,
   inspeksjon og bilde-SHA.
 - `server/training_contract.py` krever frosset datasett med fingeravtrykk før en treningsoppgave starter.
@@ -192,6 +192,8 @@ forventet kjøretid og hva som evalueres. **Trening starter bare etter Caspers s
 5. TK-støtte i sammenligningsverktøyet: én klasse, uten FP, standardkrav 30 TK og 10 adressegrupper
    for `fp-tk-v1`. Gjøres etter at Codex har lagt inn `fp-tk-v1`.
 6. Lokalt skript som lager adressegruppenøkler (HMAC med lokal nøkkel) på Caspers PC (beslutning 11).
+   Det slår også opp adressen i `video_mapping.local.csv` for bilder som mangler adresse, og teller
+   bilder uten treff som `uten_adressegruppe` (beslutning 19).
 
 ## 6. Beslutninger
 
@@ -209,6 +211,7 @@ Avgjort av Casper 17.12.2026:
 | 16 | `PLAN_RESTEN_AV_PROSJEKTET_20261217.md` fase 3–5 | **Oppdateres til `fp-tk-v1`-kravene** på `claude/kind-allen-mhgaw9`, i en egen økt som har lov til å pushe dit. Til da gjelder denne planen for første modell, og avviket står i avsnitt 7.3. |
 | 17 | VLM i produktet | **Beholdes som eksperiment** til den er målt på testsettet etter reglene i denne planen. |
 | 18 | Review-arkene `zapit_tk_re_review_queue` i Drive | **Brukes ikke som datakilde.** Køen i git gjelder. Casper fjerner arkene fra Deep Research-chatten. Claude endrer ingenting i Drive. |
+| 19 | Bilder uten adresse | **Slå opp først** i den lokale koblingstabellen (`video_mapping.local.csv`) på Caspers PC. Uten treff holdes bildet utenfor `fp-tk-v1` og telles som `uten_adressegruppe`. Avgjort 22.12.2026. Detaljer i Codex-forslaget, avsnitt 3.5. |
 
 ### Tillegg 17.12.2026: første modell er bare TK
 
@@ -233,9 +236,6 @@ Siste registrerte status: 3 TK (0 i test) og 48 RE. Minst 30 TK i test krever om
 
 1. **Toleranse for OCR-rotasjon (beslutning 4).** Se forklaringen under.
    Anbefaling: mål først, bestem etterpå. ±15° er et foreløpig tall.
-2. **Bilder uten adresse** (for eksempel Zapit-video med bare inspeksjonskode). Anbefaling: slå
-   opp adressen i den lokale koblingstabellen på Caspers PC, og hold bilder uten treff utenfor
-   (`uten_adressegruppe`).
 
 ### Forklaring: toleranse for OCR-rotasjon
 

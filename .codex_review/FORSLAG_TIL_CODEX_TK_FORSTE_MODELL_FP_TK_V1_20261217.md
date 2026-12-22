@@ -288,8 +288,13 @@ Regler:
   `training/prepare_dataset_v3.py` (adressegruppe) og `training/kildelekkasje.py` (union-find over
   video-SHA og inspeksjonskode) kan gjenbrukes. Grupper som deler video eller inspeksjon, slås
   sammen.
-- Bilder uten kjent adresse kan ikke plasseres trygt. De holdes utenfor `fp-tk-v1` og telles
-  (`uten_adressegruppe`). De skal ikke falle tilbake til inspeksjonsgruppe.
+- Bilder uten kjent adresse slås først opp i den lokale koblingstabellen
+  (`video_mapping.local.csv`, bare på Caspers PC) via videoens SHA-256 eller VideoID. Treff betyr
+  at et originalnavn for samme video gir en adresse. Gir flere originalnavn ulike adresser, slås
+  gruppene sammen. Det velges ikke én av dem (beslutning 2 i avsnitt 5).
+- Bilder uten treff kan ikke plasseres trygt. De holdes utenfor `fp-tk-v1` og telles
+  (`uten_adressegruppe`). De skal ikke falle tilbake til inspeksjonsgruppe. Antall bilder som fikk
+  adresse via oppslaget, telles for seg (`adresse_fra_koblingstabell`).
 - Adresser og nøkkel skal aldri stå i `split_manifest.csv`, manifestet eller feilmeldinger. Bare
   `ADR-…` skal stå der.
 
@@ -322,16 +327,17 @@ Minst 30 TK i test og minst 10 ulike adressegrupper med TK i test:
      scope (regel 5 i 3.3). De får ikke `negative_scope` automatisk.
    - Tellingen skal ikke skrive ut stier, gruppenavn eller adresser.
 
-**Åpen:**
-
 2. **Adresse til bilder fra kilder uten adresse** (Zapit-videoer med bare inspeksjonskode).
-   Anbefaling: slå opp adressen via den lokale koblingstabellen på Caspers PC. Bilder uten treff
-   holdes utenfor (`uten_adressegruppe`).
+   **Avgjort av Casper 22.12.2026: slå opp først.** Adressen slås opp i den lokale
+   koblingstabellen på Caspers PC. Bilder uten treff holdes utenfor (`uten_adressegruppe`).
+   Oppslaget skjer lokalt, og verken adresser eller originalnavn skrives til delbare filer (3.5).
 
 ## 6. Ikke kontrollert
 
 - Appens database (antall `NEGATIVE`, `negative_confirmed` og bilder vurdert for TK) og dataene
   på Caspers PC.
 - At én inspeksjon alltid er ett rør.
-- Om adresse finnes for alle kildene.
+- Om adresse finnes for alle kildene, og hvor mange originalnavn i `video_mapping.local.csv` som
+  faktisk inneholder en adresse. `training/video_identity.py` på `claude/kind-allen-mhgaw9` sier at
+  originalene i OneDrive har adresse i filnavnet. Det er ikke målt her.
 - Ingen kjøring med ekte data, modell eller GPU. Ingen trening.
