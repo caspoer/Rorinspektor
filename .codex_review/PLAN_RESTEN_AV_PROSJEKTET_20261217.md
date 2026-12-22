@@ -168,7 +168,7 @@ Dette er det billigste datapåfyllet. Rekkefølgen følger hvor mye hver beslutn
 
 **Mål** (`fp-tk-v1`). Minst 30 TK i test fra minst 10 ulike adressegrupper. Med 70/15/15 betyr det omtrent 200 TK totalt. Bare omtrent 15 % av adressegruppene havner i test, så TK må komme fra langt flere enn 10 adressegrupper totalt. Minimum i frysepolicyen (20 TK-bokser) er ikke nok.
 
-Hvert nytt TK-bilde må ha en adressegruppe for å kunne brukes. Bilder uten kjent adresse holdes utenfor `fp-tk-v1` og telles som `uten_adressegruppe` (Codex-forslaget, avsnitt 3.5). Om de først skal slås opp i den lokale koblingstabellen, er ikke avgjort.
+Hvert nytt TK-bilde må ha en adressegruppe for å kunne brukes. Bilder uten kjent adresse slås først opp i den lokale koblingstabellen (`video_mapping.local.csv`) på Caspers PC. Uten treff holdes de utenfor `fp-tk-v1` og telles som `uten_adressegruppe` (avgjort av Casper 22.12.2026; Codex-forslaget, avsnitt 3.5).
 
 **Hvorfor få grupper er en risiko.** Tabellen er fra PR #13 og gjaldt det tidligere målet (minst 20 TK). Den viser sannsynligheten for at TK havner i både val og test med 70/15/15-splitt:
 
