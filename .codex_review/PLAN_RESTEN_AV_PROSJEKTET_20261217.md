@@ -1,9 +1,32 @@
 # Plan for resten av rørinspektørprosjektet (fra 17.12.2026)
 
+*Oppdatert 18.12.2026:* konteksten og fase 2–6 følger Caspers beslutning 17.12.2026 om at første
+modell bare er TK (`fp-tk-v1`). Det som tidligere sto om `fp-tk-re-v1`, gjelder nå TK+RE-modellen
+som kommer etterpå (fase 6). Begrunnelse og beslutning 7–18 står i
+`.codex_review/FASE3_MODELLTRENING_OG_EVALUERING_PLAN_20261217.md` («ML-planen», PR #22).
+Endringene i låste filer står i `.codex_review/FORSLAG_TIL_CODEX_TK_FORSTE_MODELL_FP_TK_V1_20261217.md`
+(«Codex-forslaget», PR #22).
+
 ## Kontekst
 
-**Mål** (CLAUDE.md): appen rapporterer `FP = TK ∪ RE`. Den første modellen skal trenes på et frosset
-datasett som består fryseporten i `fp-tk-re-v1`. Kravene står i `server/dataset_taxonomies.json`:
+**Mål** (CLAUDE.md): appen rapporterer `FP = TK ∪ RE`. Taksonomien `fp-tk-re-v1` endres ikke.
+
+**Første modell er bare TK.** Den trenes på et frosset datasett i taksonomien `fp-tk-v1` (utkast),
+med TK som eneste treningsklasse og uten FP-aggregat. Codex legger inn `fp-tk-v1` sammen med endret
+validering. Taksonomien har `trainingSupported: false` til Casper godkjenner. Krav:
+
+- frysepolicy som i `fp-tk-re-v1`, for én klasse: minst 20 TK-bokser, minst 20 bekreftede
+  TK-negative, TK og negative i hver splitt;
+- minst 30 TK i test fra minst 10 ulike adressegrupper. Med 70/15/15 betyr det omtrent 200 TK
+  totalt;
+- splitt per pseudonymisert adressegruppe, så ingen rør deles mellom splittene;
+- TK-negative: negative under `fp-tk-re-v1` gjelder også. Bilder med bare RE gjelder bare hvis
+  de er registrert som vurdert for TK (`vurdert_for`), ellers `uavklart_for_TK`;
+- RE-annotasjonene beholdes urørt og sporbare. RE-tallene (forekomster og antall ulike rør)
+  rapporteres ved siden av TK;
+- ingen trening før Casper har godkjent `fp-tk-v1`, splitten og kravene.
+
+**Senere TK+RE-modell** (`fp-tk-re-v1`, fase 6). Kravene står i `server/dataset_taxonomies.json`:
 
 - minst 20 bokser per klasse;
 - klasseforhold høyst 3;
@@ -17,6 +40,7 @@ Etter det kommer modellregister og aktivering i appen.
 | Område | Fakta | Kilde |
 |---|---|---|
 | Datastatus | TK 3 og RE 48 er treningsklare, med 0 bekreftede negative. Fryseporten feiler med 0 av 1000 seeds. | `.codex_review/STATUS_CLAUDE_20261113.md` |
+| Datastatus for `fp-tk-v1` | 3 TK, 0 i test. 0 TK-negative. Feltet `vurdert_for` finnes ikke ennå, så ingen av de 48 RE-bildene er registrert som vurdert for TK. De er `uavklart_for_TK`. Selv om alt som venter blir godkjent, er det høyst 79 TK, mot omtrent 200 som trengs. | Codex-forslaget, avsnitt 2 |
 | Operatørkø | Ingen operatørbeslutninger er registrert siden 06.09: 0 av 20 TK-forslag fra 13.09, 0 av 30 kandidatnegative og 0 av 180 i `USER_REVIEW`. Av de 20 TK-ene foreslo Claude 14 som TK og 6 som `EXCLUDE`. Selv om alle 14 godkjennes, blir TK 3 + 14 = 17, under kravet på 20. | PR #13-dokumentet |
 | ML-009.2-kjøringen 17.12 | 8 TK og 4 RE venter (PENDING). 5 TK og 1 RE trenger manuell OCR. 18 av 33 rapporter har ingen video. Bare 24 av 768 videoer er koblet til en rapport. | `valideringsrapport.json` |
 | Funn 5A, splitt i `yolo_trainer` | `yolo_trainer` splitter per videofil, ikke per inspeksjon. | `yolo_trainer/dataset.py:300` (`group = row["video_id"]`) og `yolo_trainer/video_ingest.py:37` (hasher den relative stien) |
@@ -31,9 +55,9 @@ Etter det kommer modellregister og aktivering i appen.
 
 ## Antakelser (merket – ikke verifisert)
 
-- **A1.** Omfanget er den første FP-modellen (`fp-tk-re-v1`). RB/FS (`pipe-findings-v2-draft`) og ESP32 kommer etterpå. Grunnlag: CLAUDE.md sier at aktiv taksonomi er `fp-tk-re-v1`.
+- **A1.** *Avklart 17.12.2026, ikke lenger en antakelse:* omfanget er den første modellen, som bare er TK (`fp-tk-v1`). TK+RE-modellen med FP (`fp-tk-re-v1`), RB/FS (`pipe-findings-v2-draft`) og ESP32 kommer etterpå. CLAUDE.md sier fortsatt at aktiv intern taksonomi er `fp-tk-re-v1`, og den endres ikke.
 - **A2.** Casper er eneste operatør. Det er hans vurderingstid som begrenser tempoet, ikke kode.
-- **A3.** Slutt-treningen går gjennom app/server-ruten: frosset manifest → `server/dataset_preparation.py`. Den ruten er låst og tilhører Codex. `yolo_trainer/` er en egen rute og brukes ikke til slutt-trening før 5A og 5B er rettet.
+- **A3.** Slutt-treningen går gjennom app/server-ruten: frosset manifest → `server/dataset_preparation.py`. Den ruten er låst og tilhører Codex. `yolo_trainer/` er en egen rute og brukes ikke til slutt-trening før 5A og 5B er rettet. For `fp-tk-v1` må Codex først ha lagt inn taksonomien og den endrede valideringen (Codex-forslaget, avsnitt 3.1).
 - **A4.** Arbeidsdelingen i CLAUDE.md gjelder hele veien.
 
 ## Kritisk sti
@@ -126,21 +150,27 @@ Dette er det billigste datapåfyllet. Rekkefølgen følger hvor mye hver beslutn
    - Minstekravet er 20 bekreftede. Målet er minst 30, fra minst 15 inspeksjonsgrupper, så både val og test får negative.
    - Kandidatene hentes fra `CANDIDATE_NEGATIVE` (117).
    - Uklare bilder settes til `EXCLUDE`, aldri til negativ.
+   - For `fp-tk-v1` teller en negativ bare når `negative_scope` dekker `fp-tk-v1`. Negative under `fp-tk-re-v1` dekker også `fp-tk-v1` (Codex-forslaget, avsnitt 3.3).
+   - Et bilde med bare RE blir TK-negativ bare hvis det er registrert som vurdert for TK. Ellers er det `uavklart_for_TK`. Vurderingen må gjelde hele bildet.
+   - Eksisterende negative uten scope (`negative_confirmed` og `NEGATIVE`) telles først. Ingen migrering.
 4. **USER_REVIEW** (180 rader, TK 63 og RE 117). TK-radene tas først. 64 av de 180 radene trenger tidskontekst (`TEMPORAL_CONTEXT_NEEDED`), og de vises med nabobilder.
 
 **[Claude]** For hver pakke lages kontaktark og en CSV med beslutningsfelt. Etter hver pakke:
-- tell TK, RE, negative, EXCLUDE og uavklarte;
-- kjør fryseporten tørt og rapporter avstanden til kravene.
+- tell TK, RE, negative, EXCLUDE og uavklarte, og i tillegg `uavklart_for_TK`, TK-negative og adressegrupper med TK;
+- rapporter avstanden til kravene for `fp-tk-v1` (se Kontekst);
+- kjør fryseporten tørt med `training/simulate_freeze_gate.py --taxonomy fp-tk-v1` når Codex har lagt inn taksonomien. Verktøyet kjenner ikke `fp-tk-v1` i dag, og det sjekker ikke kravet om 30 TK og 10 adressegrupper i test.
 
-**Utgangsport.** Alle pakkene er vurdert. Telleren viser nøyaktig hvor mange TK som mangler.
+**Utgangsport.** Alle pakkene er vurdert. Telleren viser nøyaktig hvor mange TK og TK-negative som mangler for kravene i `fp-tk-v1`.
 
 ---
 
 ## Fase 3 – Nye TK-data (kun hvis TK fortsatt er under kravet)
 
-**Mål.** Minst 20 TK-bokser fordelt på minst 20–25 inspeksjonsgrupper.
+**Mål** (`fp-tk-v1`). Minst 30 TK i test fra minst 10 ulike adressegrupper. Med 70/15/15 betyr det omtrent 200 TK totalt. Bare omtrent 15 % av adressegruppene havner i test, så TK må komme fra langt flere enn 10 adressegrupper totalt. Minimum i frysepolicyen (20 TK-bokser) er ikke nok.
 
-**Hvorfor.** Med 70/15/15-splitt er sannsynligheten for at TK havner i både val og test:
+Hvert nytt TK-bilde må ha en adressegruppe for å kunne brukes. Bilder uten kjent adresse slås først opp i den lokale koblingstabellen (`video_mapping.local.csv`) på Caspers PC. Uten treff holdes de utenfor `fp-tk-v1` og telles som `uten_adressegruppe` (avgjort av Casper 22.12.2026; Codex-forslaget, avsnitt 3.5).
+
+**Hvorfor få grupper er en risiko.** Tabellen er fra PR #13 og gjaldt det tidligere målet (minst 20 TK). Den viser sannsynligheten for at TK havner i både val og test med 70/15/15-splitt:
 
 | Grupper | Sannsynlighet |
 |---:|---:|
@@ -162,45 +192,52 @@ Opptrappingsrekkefølgen er fra billigst til dyrest. Neste trinn tas bare hvis k
    - Ingen umerkede bilder går inn som negative.
 4. **[Casper]** Nye inspeksjoner eller opptak er siste utvei. Det er en egen beslutning.
 
-**Utgangsport.** TK er minst 20, RE/TK er høyst 3, og TK finnes i nok grupper til at fryseporten består ved den låste seeden.
+**Utgangsport.** Med den låste seeden er kravene i `fp-tk-v1` oppfylt: minst 30 TK i test fra minst 10 adressegrupper, minst 20 TK-negative, og TK og negative i hver splitt. RE/TK-forholdet gjelder ikke for `fp-tk-v1`. RE-tallene rapporteres ved siden av.
 
 ---
 
 ## Fase 4 – Kandidat v3 og frysing (Claude bygger, Codex fryser i appen)
 
 1. **[Casper]** Lås seed for splitten **før** v3 bygges, og dokumenter den. Hvis fryseporten feiler, er løsningen mer data, ikke ny seed.
-2. **[Claude]** Bygg v3 i en ny mappe. Originaldata og v2 skal ikke endres. Byggingen skal:
-   - bruke inspeksjonsbasert splitt;
+2. **[Claude]** Bygg v3 for `fp-tk-v1` i en ny mappe. Originaldata og v2 skal ikke endres. Byggingen skal:
+   - splitte per pseudonymisert adressegruppe (`ADR-…`, HMAC med en lokal nøkkel som aldri ligger i git). Grupper som deler video eller inspeksjon, slås sammen (Codex-forslaget, avsnitt 3.5);
+   - skrive `negative_scope` og `vurdert_for` per bilde (Codex-forslaget, avsnitt 3.3);
+   - beholde RE-annotasjonene urørt og sporbare;
    - holde de 15 ugyldiggjorte kandidatene ute;
    - ikke ha D:-stier (det var årsaken til at v2 feilet);
    - ta med beslutningene om nær-duplikater.
 3. **Porter som alle må bestå:**
-   - fryseporten (`fp-tk-re-v1`);
-   - kildelekkasje over **alle** kilder (fase 1b);
+   - fryseporten for `fp-tk-v1`;
+   - testkravet: minst 30 TK i test fra minst 10 adressegrupper. Kravet håndheves i Claudes verktøy, ikke i `freezePolicy` (Codex-forslaget, avsnitt 3.6);
+   - kildelekkasje over **alle** kilder (fase 1b), og ingen adressegruppe i mer enn én splitt;
    - duplikater, både eksakte og nær-duplikater, på tvers av grupper;
    - komponenter for video-ID og SHA-256 (PR #20);
-   - 100 % sporbarhet fra hver boks til kilde og beslutning.
-4. **[Codex]** Importer manifestet og frys i appen. Bare godkjente rader går inn, og ugyldiggjorte rader blokkeres. Dette er PR #20-flyten med `scripts/invalidate_ml009_candidates.mjs`, og kjøres først uten `--commit`.
+   - 100 % sporbarhet fra hver boks til kilde og beslutning;
+   - ingen adresser eller nøkler i manifestet, `split_manifest.csv` eller feilmeldinger.
+4. **[Codex]** Importer manifestet og frys i appen. Bare godkjente rader går inn, og ugyldiggjorte rader blokkeres. Dette er PR #20-flyten med `scripts/invalidate_ml009_candidates.mjs`, og kjøres først uten `--commit`. Det krever at `fp-tk-v1` er lagt inn i appen.
 
-**Utgangsport.** Alle porter er grønne på samme commit, og Casper godkjenner v3 skriftlig.
+**Utgangsport.** Alle porter er grønne på samme commit. Casper godkjenner v3, `fp-tk-v1`, splitten og kravene skriftlig. Først da settes `trainingSupported` til `true` i `fp-tk-v1`.
 
 ---
 
 ## Fase 5 – Første slutt-trening og aktivering (egen beslutning fra Casper)
 
-1. **[Casper]** Skriv ned akseptansekravene **før** treningen: recall og presisjon per klasse og for FP på test, og maksimalt antall bommer. Claude leverer et forslag. Ingen tall finnes på.
-2. **[Codex]** Tren via server-ruten på frosset v3, med låst seed og loggført konfigurasjon.
+1. **[Casper]** Skriv ned akseptansekravene **før** treningen: recall og presisjon for TK på test, og maksimalt antall bommer. `fp-tk-v1` har ikke FP-aggregat, så det settes ingen FP-krav. Allerede vedtatt i ML-planen: grunnlinjen er modellen som er aktiv i appen nå, evaluert på nytt på samme frosne testsett (beslutning 2), og recall per klasse kan falle høyst 0,05 (beslutning 3). Claude leverer et forslag til resten. Ingen tall finnes på.
+2. **[Codex]** Tren via server-ruten på frosset v3 (`fp-tk-v1`), med låst seed og loggført konfigurasjon.
 3. **[Claude]** Evaluer:
-   - per klasse og for FP;
+   - TK: presisjon, recall, F1 og bommer, med RE-tallene (forekomster og antall ulike rør) rapportert ved siden av. Ingen FP-tall;
+   - sammenligningen med grunnlinjen gjøres med `training/sammenlign_modeller.py` (PR #22) når TK-støtten er lagt inn (ML-planen, avsnitt 5, punkt 5);
    - en visuell gjennomgang av bommene (allerede et krav i README);
    - OOD-sjekk med verktøyet fra ML-007 (PR #14) som separat rapport;
    - terskelen fastsettes på val og brukes uendret på test.
-4. **[Casper]** Aktiver modellen i modellregisteret bare hvis kravene i punkt 1 er oppfylt.
+4. **[Casper]** Aktiver modellen i modellregisteret bare hvis kravene i punkt 1 er oppfylt. I appen vises TK fra `fp-tk-v1` aldri som FP (Codex-forslaget, avsnitt 3.2).
 
 ---
 
-## Fase 6 – Senere (etter første FP-modell)
+## Fase 6 – Senere (etter første modell)
 
+- **TK+RE-modellen med FP** (`fp-tk-re-v1`). RE-annotasjonene ligger urørt og sporbare. Kravene i `fp-tk-re-v1` gjelder (Kontekst), og ML-planens beslutning 1 og 1b: minst 25 positive per klasse i test fra minst 10 inspeksjoner.
+- **VLM (Qwen)** beholdes som eksperiment til den er målt på testsettet etter reglene i ML-planen (beslutning 17).
 - **`pipe-findings-v2`** (RB og FS). Rapportene har bare 2 RB og 21 FS, så RB trenger egen datainnsamling før taksonomien kan aktiveres.
 - **ML-010** (PR #18): live OCR og segmentutfylling.
 - **ML-002, ML-004 og ML-007** som eksperimenter mot frosset v3.
@@ -223,6 +260,8 @@ Opptrappingsrekkefølgen er fra billigst til dyrest. Neste trinn tas bare hvis k
 | 9 | Rekkefølge for PR-ene | Som i fase 1d. Stabelen #12/#15/#16 tas først etter fase 0. |
 | 10 | Kilde til nye TK | Følg opptrappingen i fase 3. Nye opptak er siste utvei. |
 | 11 | Akseptansekrav for modellen | Fastsettes før trening (fase 5). |
+
+Beslutningene fra 17.12.2026 om første modell (bare TK) står i ML-planen, beslutning 7–18. De går foran denne planen der de to er uenige.
 
 ---
 
