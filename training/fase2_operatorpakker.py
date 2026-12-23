@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import functools
 import hashlib
 import importlib.util
 import io
@@ -43,6 +44,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from decimal import Decimal
 from pathlib import Path, PureWindowsPath
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -61,6 +63,7 @@ DEFAULT_SOURCES = {
 DEFAULT_BASELINE = REVIEW / "reviewed_candidate_v2_freeze_gate_result_20260905.json"
 BASELINE_SEED = 42
 SIM_PATH = REPO_ROOT / "training" / "simulate_freeze_gate.py"
+FULL_PRECISION_PATH = REPO_ROOT / "training" / "full_precision_bbox.py"
 
 FORMAT_VERSION = "fase2-operatorpakker-v1"
 MANIFEST_FILE = "pakke_manifest.json"
@@ -86,10 +89,16 @@ BOX_DECISION_COLUMNS = ["beslutning", "ny_klasse", "ny_boks", "annen_tk_i_bildet
 IMAGE_FIXED = ["nr", "pakke", "runde", "stem", "gruppe", "bilde_funnet", "kontaktark", "tidligere_grunnlag"]
 IMAGE_DECISION_COLUMNS = ["beslutning", "vurdert_for_tk", "vurdert_for_re", "bokser", "vurdert_av", "dato",
                           "merknad"]
-# Kolonnene som identifiserer en rad. Endres de, avviser «tell» filen.
-IDENTITY = {"A": ("nr", "run", "review_id", "stem", "gruppe"),
-            "D": ("nr", "run", "review_id", "stem", "gruppe"),
+# Kolonnene som identifiserer en rad. Endres de, avviser «tell» filen. Boksene er med, så KEEP og
+# CLAUDE_BOKS alltid kontrolleres mot boksen pakken ble laget med.
+IDENTITY = {"A": ("nr", "run", "review_id", "stem", "gruppe", "opprinnelig_boks", "forslag_boks"),
+            "D": ("nr", "run", "review_id", "stem", "gruppe", "opprinnelig_boks", "forslag_boks"),
             "C": ("nr", "stem", "gruppe")}
+
+# Presisjonen til originalboksen. Boks-CSV-ene er avrundet til 6 desimaler; kildefilene har flere.
+PRECISION_SOURCE = "kilde"
+PRECISION_ROUNDED = "6_desimaler"
+PRECISION_MISMATCH = "kilde_avviker"
 
 # fp-tk-v1 finnes ikke i server/dataset_taxonomies.json ennå. Tallene er hentet fra
 # beslutning 10 i ML-planen (PR #22) og utgangsporten for fase 3 i PLAN_RESTEN (PR #25).
@@ -151,6 +160,29 @@ def file_stem(path_text: str) -> str:
 
 def format_box(box: tuple[float, float, float, float]) -> str:
     return ";".join(f"{v:.6f}" for v in box)
+
+
+def format_box_exact(box: tuple[float, float, float, float]) -> str:
+    """Som format_box, men uten avrunding: teksten leses tilbake til nøyaktig samme tall."""
+    return ";".join(format(Decimal(repr(v)), "f") for v in box)
+
+
+@functools.lru_cache(maxsize=1)
+def _full_precision_module():
+    spec = importlib.util.spec_from_file_location("_fase2_full_precision", FULL_PRECISION_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def full_precision_box(review_id: str, origin: str, run: str) -> tuple[float, float, float, float] | None:
+    """Originalboksen med kildefilens egen presisjon, eller None hvis kilden ikke finnes.
+
+    En boks helt inntil bildekanten kan etter avrunding til 6 desimaler havne et hårstrå utenfor og feile
+    boksporten. Oppslaget er det samme som build_reviewed_candidate_v2.py bruker.
+    """
+    box = _full_precision_module().get_full_precision_bbox(review_id, origin, run, REPO_ROOT)
+    return None if box is None else tuple(float(box[k]) for k in ("cx", "cy", "w", "h"))
 
 
 def parse_box(text: str) -> tuple[float, float, float, float]:
@@ -406,15 +438,21 @@ def plan_rows(src: dict[str, list[dict]]) -> dict[str, list[dict]]:
         stem = stem_of(review_id)
         others = [rid for other_run, rid in by_stem[stem] if (other_run, rid) != (run, review_id)]
         claude_box = (proposal or {}).get("claude_ny_bbox_cx_cy_w_h", "").strip()
+        csv_box = tuple(float(original[k]) for k in ("cx", "cy", "w", "h"))
+        exact = full_precision_box(review_id, original.get("origin", ""), run)
+        precision = PRECISION_SOURCE if exact else PRECISION_ROUNDED
+        if exact and max(abs(a - b) for a, b in zip(exact, csv_box)) > 1e-6:
+            exact, precision = None, PRECISION_MISMATCH  # kildefilen er endret etter at CSV-en ble laget
         return {
             "nr": str(nr), "pakke": package, "run": run, "review_id": review_id, "stem": stem,
             "gruppe": original["inspection_group"], "kategori": category(source["post_check_reason"]),
-            "opprinnelig_boks": format_box(tuple(float(original[k]) for k in ("cx", "cy", "w", "h"))),
+            "opprinnelig_boks": format_box_exact(exact or csv_box),
             "forslag": (proposal or {}).get("claude_forslag", ""),
             "forslag_boks": format_box(parse_box(claude_box)) if claude_box else "",
             "forslag_begrunnelse": (proposal or {}).get("claude_begrunnelse", ""),
             "tidligere_begrunnelse": source["post_check_reason"],
             "andre_bokser": ";".join(others),
+            "_precision": precision,
             "_source_path": original["source_path"] or source["path"],
             "_neighbors": [p for p in original.get("neighbor_paths", "").split(";") if p],
             "_others": [(rid, boxes[o_run][rid]) for o_run, rid in by_stem[stem] if (o_run, rid) != (run, review_id)],
@@ -494,6 +532,10 @@ def build(args) -> int:
         status = Counter(e["bildeStatus"] for e in manifest["pakker"][key]["rader"])
         print(f"{folder}: {sum(status.values())} rader, bilde funnet {status['funnet']}, "
               f"mangler {status['mangler']}, tvetydig {status['tvetydig']}")
+        if key != "C":
+            precision = Counter(e["opprinneligBoksPresisjon"] for e in manifest["pakker"][key]["rader"])
+            print(f"  originalboks med kildens presisjon {precision[PRECISION_SOURCE]}, bare 6 desimaler "
+                  f"{precision[PRECISION_ROUNDED]}, kilden avviker {precision[PRECISION_MISMATCH]}")
     print(f"Pakkene ligger i {out.resolve()}")
     return 0
 
@@ -532,6 +574,7 @@ def write_packages(out: Path, rows: dict[str, list[dict]], finder: ImageFinder, 
                 **{c: row[c] for c in IDENTITY[key]},
                 "bildeStatus": status, "bilde": str(image) if image else "",
                 "bildeSha256": finder.digest(image) if image else "",
+                **({} if key == "C" else {"opprinneligBoksPresisjon": row["_precision"]}),
             })
         if key == "C":
             write_csv(target / DECISION_FILE, IMAGE_FIXED + IMAGE_DECISION_COLUMNS, rows[key])
@@ -583,7 +626,7 @@ def common_checks(row: dict) -> None:
         raise RowError("dato er ikke en gyldig dato") from exc
 
 
-def interpret_box_row(sim, row: dict) -> dict | None:
+def interpret_box_row(sim, row: dict, precision: str = PRECISION_SOURCE) -> dict | None:
     """Returner beslutningen for én boksrad, None hvis den ikke er vurdert ennå."""
     decision = row.get("beslutning", "").strip().upper()
     if not decision:
@@ -601,7 +644,15 @@ def interpret_box_row(sim, row: dict) -> dict | None:
     if decision in ("KEEP", "CLAUDE_BOKS", "NO_FINDING", "EXCLUDE", "UNRESOLVED") and (new_class or new_box):
         raise RowError(f"ny_klasse og ny_boks skal være tomme ved {decision}")
     if decision == "KEEP":
-        result.update({"class": row["run"], "box": checked_box(sim, row["opprinnelig_boks"])})
+        try:
+            box = checked_box(sim, row["opprinnelig_boks"])
+        except RowError as exc:
+            if precision in (PRECISION_ROUNDED, PRECISION_MISMATCH):
+                raise RowError(f"{exc}. Originalboksen har bare 6 desimaler, fordi kildefilen ikke ble funnet eller "
+                               "var endret da pakken ble laget, og kan feile porten bare på grunn av avrunding. "
+                               "Bygg pakkene på PC-en med originalfilene, eller bruk ADJUST") from exc
+            raise
+        result.update({"class": row["run"], "box": box})
     elif decision == "CLAUDE_BOKS":
         if not row.get("forslag_boks", "").strip():
             raise RowError("CLAUDE_BOKS krever at raden har en foreslått boks")
@@ -660,12 +711,12 @@ def interpret_image_row(sim, row: dict) -> dict | None:
 def image_outcome_from_boxes(decisions: list[dict | None]) -> dict:
     """Slå sammen boksradene for ett bilde til ett utfall."""
     outcome = {"status": "", "classes": Counter(), "pending": Counter(), "scope": None, "tk_checked": False}
+    kinds = {d["decision"] for d in decisions if d is not None}
+    if "EXCLUDE" in kinds:  # gjelder hele bildet, også om andre rader for bildet ikke er fylt ut
+        outcome["status"] = "EXCLUDE"
+        return outcome
     if any(d is None for d in decisions):
         outcome["status"] = "IKKE_VURDERT" if all(d is None for d in decisions) else "IKKE_FERDIG"
-        return outcome
-    kinds = {d["decision"] for d in decisions}
-    if "EXCLUDE" in kinds:
-        outcome["status"] = "EXCLUDE"
         return outcome
     if "UNRESOLVED" in kinds:
         outcome["status"] = "UNRESOLVED"
@@ -726,6 +777,8 @@ def load_package(folder: Path, key: str, manifest_rows: list[dict]) -> list[dict
                            "Rader skal ikke legges til eller slettes.")
     for row, expected in zip(rows, manifest_rows):
         for column in IDENTITY[key]:
+            if column not in expected:  # pakker laget før kolonnen ble en del av identiteten
+                continue
             if row.get(column, "").strip() != expected[column]:
                 raise PackageError(f"{folder.name} rad {expected['nr']}: kolonnen {column} er endret eller "
                                    "radene er sortert om. Bruk den opprinnelige rekkefølgen.")
@@ -748,7 +801,8 @@ def count(args) -> int:
         counter: Counter = Counter()
         for row, entry in zip(rows, info["rader"]):
             try:
-                decision = interpret_image_row(sim, row) if key == "C" else interpret_box_row(sim, row)
+                decision = (interpret_image_row(sim, row) if key == "C" else
+                            interpret_box_row(sim, row, entry.get("opprinneligBoksPresisjon", PRECISION_SOURCE)))
             except (RowError, ValueError) as exc:
                 errors.append(f"{info['mappe']} rad {entry['nr']} ({entry.get('review_id') or entry['stem']}): {exc}")
                 continue
@@ -981,7 +1035,7 @@ ikke nødvendigvis nabobilder i tid.
 | ADJUST | Klassen er riktig, men boksen må flyttes | tom | `cx;cy;w;h` eller `{DRAW}` |
 | RECLASS | Funnet er en annen klasse | TK, RE, RB eller FS | `cx;cy;w;h` eller `{DRAW}` |
 | NO_FINDING | Boksen er ikke et funn | tom | tom |
-| EXCLUDE | Bildet er uklart. Hele bildet tas ut | tom | tom |
+| EXCLUDE | Bildet er uklart. Hele bildet tas ut, også de andre radene for bildet | tom | tom |
 | UNRESOLVED | Kan ikke avgjøres nå | tom | tom |
 
 `annen_tk_i_bildet` og `annen_re_i_bildet`: NEI betyr at hele bildet er kontrollert og at det ikke finnes

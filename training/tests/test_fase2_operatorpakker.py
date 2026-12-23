@@ -345,3 +345,77 @@ def test_failed_build_leaves_no_folder(sources, monkeypatch):
     assert fase2.main(argv) == 2
     assert not out.exists()
     assert not list(sources["tmp"].glob(".tmp-*"))
+
+
+def add_user_review_row(sources, run, review_id, reason="OTHER: oppdiktet"):
+    path = sources["files"]["user_review"]
+    data = fase2.read_csv(path)
+    template = dict(data[0])
+    template.update({"run": run, "review_id": review_id, "post_check_reason": reason})
+    write(path, UR_COLUMNS, data + [template])
+
+
+def set_box(sources, name, review_id, **values):
+    path = sources["files"][name]
+    data = fase2.read_csv(path)
+    for row in data:
+        if row["review_id"] == review_id:
+            row.update({k: str(v) for k, v in values.items()})
+    write(path, BOX_COLUMNS, data)
+
+
+def test_exclude_on_one_row_excludes_the_whole_image(sources):
+    d2 = sources["stems"]["d2"]
+    add_user_review_row(sources, "RE", f"{d2}#B2")
+    out = build(sources)
+    by_id = {r["review_id"]: r["nr"] for r in rows(out, "D")}
+    fill(out, "D", {by_id[f"{d2}#B1"]: signed(beslutning="EXCLUDE")})  # #B2 står tom
+    assert tell(sources, out) == 0
+    r = report(out)
+    assert r["bilder"]["EXCLUDE"] == 1 and "IKKE_FERDIG" not in r["bilder"]
+
+
+# Kant-eksempelet fra gjennomgangen: venstre kant er nøyaktig 0 med kildens presisjon, men
+# -0,0000005 etter avrunding til 6 desimaler.
+EDGE_EXACT = (0.1234563, 0.5, 0.2469126, 0.2)
+EDGE_ROUNDED = dict(cx=0.123456, cy=0.5, w=0.246913, h=0.2)
+
+
+def test_keep_uses_source_precision_for_a_box_at_the_image_edge(sources, monkeypatch):
+    d1 = sources["stems"]["d1"]
+    set_box(sources, "tk_boxes", f"{d1}#B1", **EDGE_ROUNDED)
+    monkeypatch.setattr(fase2, "full_precision_box",
+                        lambda review_id, origin, run: EDGE_EXACT if review_id == f"{d1}#B1" else None)
+    out = build(sources)
+    row = next(r for r in rows(out, "D") if r["review_id"] == f"{d1}#B1")
+    assert row["opprinnelig_boks"] == "0.1234563;0.5;0.2469126;0.2"
+    manifest = json.loads((out / fase2.MANIFEST_FILE).read_text(encoding="utf-8"))
+    entry = next(e for e in manifest["pakker"]["D"]["rader"] if e["review_id"] == f"{d1}#B1")
+    assert entry["opprinneligBoksPresisjon"] == fase2.PRECISION_SOURCE
+    fill(out, "D", {row["nr"]: signed(beslutning="KEEP")})
+    assert tell(sources, out) == 0
+    assert report(out)["nyeBokserKlare"] == {"TK": 1}
+
+
+@pytest.mark.parametrize("source_box,precision", [(None, "6_desimaler"),
+                                                   ((0.3, 0.5, 0.2, 0.2), "kilde_avviker")])
+def test_keep_without_source_precision_explains_the_rounding(sources, monkeypatch, source_box, precision):
+    d1 = sources["stems"]["d1"]
+    set_box(sources, "tk_boxes", f"{d1}#B1", **EDGE_ROUNDED)
+    monkeypatch.setattr(fase2, "full_precision_box", lambda review_id, origin, run: source_box)
+    out = build(sources)
+    row = next(r for r in rows(out, "D") if r["review_id"] == f"{d1}#B1")
+    assert row["opprinnelig_boks"] == "0.123456;0.5;0.246913;0.2"
+    manifest = json.loads((out / fase2.MANIFEST_FILE).read_text(encoding="utf-8"))
+    assert next(e for e in manifest["pakker"]["D"]["rader"]
+                if e["review_id"] == f"{d1}#B1")["opprinneligBoksPresisjon"] == precision
+    fill(out, "D", {row["nr"]: signed(beslutning="KEEP")})
+    assert tell(sources, out) == 1
+    assert "bare 6 desimaler" in (out / "telling.md").read_text(encoding="utf-8")
+
+
+def test_changed_original_box_stops_the_count(sources, capsys):
+    out = build(sources)
+    fill(out, "D", {"1": {"opprinnelig_boks": "0.5;0.5;0.3;0.3"}})
+    assert tell(sources, out) == 2
+    assert "kolonnen opprinnelig_boks er endret" in capsys.readouterr().err

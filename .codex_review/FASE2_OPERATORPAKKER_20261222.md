@@ -51,11 +51,14 @@ skriver `telling.md` og `telling.json` i pakkemappen. Tellingen dekker:
 | Regel | Kilde |
 |---|---|
 | NO_FINDING på en boks gjør aldri bildet negativt alene | CLAUDE.md, `build_reviewed_candidate_v2.py` |
+| EXCLUDE på én rad tar ut hele bildet, også om de andre radene for bildet ikke er fylt ut | CLAUDE.md (uklart bilde er EXCLUDE) |
 | Et negativt bilde krever at hele bildet er kontrollert for TK. Med kontroll også for RE gjelder det `fp-tk-re-v1`. Uten RE-kontroll gjelder det bare `fp-tk-v1` | Beslutning 9 i ML-planen (PR #22) |
 | Et RE-bilde teller som TK-negativ i `fp-tk-v1` bare når det er registrert som kontrollert for TK. Ellers er det `uavklart_for_TK` | Beslutning 9 |
 | Uklart bilde er EXCLUDE, aldri negativt | CLAUDE.md |
 | En klasse uten boks (`TEGNES`) telles som ventende, ikke som treningsklar | `REVIEW_QUEUE_MANIFEST_SCHEMA_V1.md` (`suggestedDecision`) |
 | Bokser må bestå den tekniske boksporten (innenfor bildet, side ≤ 0,9, areal ≤ 0,45). KEEP på en for stor originalboks avvises | `simulate_freeze_gate.box_passes_gate` |
+| Originalboksen hentes med kildefilens egen presisjon. Boks-CSV-ene har bare 6 desimaler, og 7 bokser i pakke D (4 TK, 3 RE) ligger så nær bildekanten at de feiler porten etter avrundingen. Finnes ikke kildefilen, merkes raden `6_desimaler`, og en KEEP som feiler, får en forklaring | `full_precision_bbox.py`, som i v2 |
+| `opprinnelig_boks` og `forslag_boks` kan ikke endres i CSV-en | Sporbarhet |
 | Hver beslutning har `vurdert_av` og `dato` | Sporbarhet |
 | Rader kan ikke legges til, slettes, sorteres om eller få endret identitet | Sporbarhet |
 | CSV med semikolon (Excel med norsk oppsett) leses | – |
@@ -93,8 +96,8 @@ Krever `opencv-python-headless` og `numpy`, som allerede står i `training/requi
 
 ## Tester
 
-- `python -m pytest training/tests/test_fase2_operatorpakker.py -q`: 27 bestått.
-- `python -m pytest training/tests scripts -q`: 249 bestått og 2 hoppet over (grunnlinjen var 222).
+- `python -m pytest training/tests/test_fase2_operatorpakker.py -q`: 32 bestått.
+- `python -m pytest training/tests scripts -q`: 254 bestått og 2 hoppet over (grunnlinjen var 222).
 - `python -m pytest server -q`: 29 bestått.
 - Ruff (E, F og W, linjelengde 120) er ren på de nye filene.
 - **Mutasjonskontroll:** åtte bevisste feil ble satt inn én om gangen. Hver ble fanget av minst én test,
@@ -107,12 +110,19 @@ Krever `opencv-python-headless` og `numpy`, som allerede står i `training/requi
   6. NEGATIVE godtas uten TK-kontroll;
   7. annen TK = JA blir ignorert;
   8. et negativt bilde godtas med bokser.
+
+  Etter Codex-gjennomgangen av PR #30 kom fire til, også fanget av hver sin test: EXCLUDE på én rad tar ikke
+  ut hele bildet, kildens presisjon blir ignorert, avvik mot kildefilen blir ikke oppdaget, og en endret
+  `opprinnelig_boks` blir ikke stoppet.
 - **Prøvekjøring i Linux-containeren** med de sporede bildene i `data/cleaned_pool_v2_20260820/images`.
   Bare de finnes her: 0 av 20 i A, 3 av 117 i C og 80 av 160 i D. To kontaktark er kontrollert visuelt.
   Prøvemappen er slettet etterpå.
 
 ## Ikke kontrollert
 
+- At kildefilene for originalboksene finnes på Caspers PC (`D:\Ny mappe` og `D:\YOLO_reannotation_broad_boxes_v1`,
+  som i `full_precision_bbox.py`). Her finnes de ikke, så alle 180 radene ble merket `6_desimaler` i prøvekjøringen.
+  Byggingen skriver ut hvor mange rader som fikk kildens presisjon.
 - Kjøring på Windows med de ekte stiene. Bildene leses med `np.fromfile` og `cv2.imdecode`, så æ, ø og å
   i stier skal fungere, men det er ikke prøvd på Windows.
 - Kontaktark for A og for de fleste bildene i C. Bildene finnes ikke i containeren.
