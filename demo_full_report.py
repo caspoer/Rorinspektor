@@ -25,6 +25,10 @@ findings_root = Path(r"C:\rorinspektor-training\reports_parsed")
 findings = json.loads((findings_root / "findings_with_video.json").read_text(encoding="utf-8"))
 job_findings = [f for f in findings if f["address"] == ADDRESS and f["kode"] != "IA"]
 print(f"{len(job_findings)} funn for {ADDRESS}")
+if not job_findings:
+    # Ingen funn betyr manglende datagrunnlag, ikke et rør uten skader.
+    sys.exit("Ingen funn for denne adressen i findings_with_video.json. Sjekk at adressen er "
+             "skrevet nøyaktig slik den står i filen. Rapport lages ikke.")
 
 bnb_config = BitsAndBytesConfig(
     load_in_4bit=True, bnb_4bit_quant_type="nf4",
@@ -62,11 +66,15 @@ def generate(prompt_text, image=None, max_new_tokens=150, free_text=False):
 
 print("\n=== TASK A: modellens egne funn per bilde ===")
 model_findings = []
+undersokt = 0  # bilder som finnes og er sendt til modellen
+tolket = 0     # modellsvar med en gyldig observasjoner-liste
 for f in job_findings:
     src_rel = f.get("video_frame") or f.get("image")
     img_path = findings_root / src_rel
     if not img_path.exists():
+        print(f"Mangler bilde: {img_path}")
         continue
+    undersokt += 1
     img = Image.open(img_path).convert("RGB")
     raw = generate(TASK_A_PROMPT, image=img)
     print(f"\n[{f['posisjon_m']}m, fasit={f['kode']}] -> {raw.strip()}")
@@ -74,13 +82,25 @@ for f in job_findings:
     if m:
         try:
             parsed = json.loads(m.group(0))
-            for obs in parsed.get("observasjoner", []):
-                obs["avstand"] = f["posisjon_m"]
-                model_findings.append(obs)
         except json.JSONDecodeError:
-            pass
+            continue
+        observasjoner = parsed.get("observasjoner")
+        if not isinstance(observasjoner, list) or not all(isinstance(o, dict) for o in observasjoner):
+            # {} eller feil form er ingen vurdering. En tom liste er modellens «ingen avvik».
+            print("Svaret mangler en gyldig observasjoner-liste og telles ikke som tolket.")
+            continue
+        tolket += 1
+        for obs in observasjoner:
+            obs["avstand"] = f["posisjon_m"]
+            model_findings.append(obs)
 
-print(f"\n{len(model_findings)} funn hentet ut fra modellens egne svar")
+print(f"\n{undersokt} av {len(job_findings)} bilder vurdert, {tolket} svar tolket, "
+      f"{len(model_findings)} funn hentet ut fra modellens egne svar")
+if tolket == 0:
+    sys.exit("Ingen bilder ble vurdert med et tolkbart svar fra modellen. Rapport lages ikke, "
+             "fordi «Ingen avvik registrert» da ville vært uten grunnlag.")
+if tolket < len(job_findings):
+    print(f"ADVARSEL: bare {tolket} av {len(job_findings)} funn har et tolket modellsvar.")
 
 # Samme skille som src/constants/observations.js sin isInfoType(): disse kodene
 # er IKKE avvik/skader — de er posisjonsmarkører brukt til planlegging (f.eks.
