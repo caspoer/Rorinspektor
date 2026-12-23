@@ -4,6 +4,10 @@ Dato: 17.12.2026. Skrevet av Claude etter Copilot-anmeldelsen av PR #17
 (caspoer/Rorinspektor#17, tråd `discussion_r4961662290`, «Medium severity»). Anmeldelsen kom etter at
 PR-en var merget, så funnet er ikke rettet.
 
+**Status 23.12.2026:** Casper valgte alle tre anbefalingene. Claude har gjort endringen i
+caspoer/Rorinspektor#31 (gren `claude/demo-rapport-grunnlag`, commit `a659622`, draft mot
+`claude/kind-allen-mhgaw9`). Copilot-tråden på PR #17 har fått svar med lenke og er løst.
+
 ## Hvor koden ligger
 
 - `demo_full_report.py` og `training/demo_full_report.py` på `claude/kind-allen-mhgaw9` (PR #16),
@@ -131,14 +135,15 @@ Ikke kontrollert: kjøring med ekte modell, GPU og ekte `findings_with_video.jso
 brukeren bør kjøre skriptet én gang på maskinen med treningsdataene, med en kjent adresse og
 med en bevisst feilskrevet adresse.
 
-## Beslutninger som trenger brukeren
+## Beslutninger (avgjort av Casper 23.12.2026: alle tre anbefalingene)
 
 1. **Skal delvis dekning stoppe rapporten, eller bare gi advarsel?**
    Anbefaling: bare advarsel. Dette er et demoskript, og advarselen viser tallene. For produksjonsflyten
-   i appen bør regelen være strengere, men den bruker ikke dette skriptet.
+   i appen bør regelen være strengere, men den bruker ikke dette skriptet. **Valgt: bare advarsel.**
 2. **Hvem gjør endringen?**
    Anbefaling: Claude, i en egen gren fra `claude/kind-allen-mhgaw9` med draft-PR mot den, fordi
    filene er Python-skript i Claudes del av arbeidsdelingen og ikke er låst. Alternativ: Codex, etter
-   dette forslaget.
+   dette forslaget. **Valgt: Claude, i PR #31.**
 3. **Skal Copilot-tråden på PR #17 få et svar som peker til dette forslaget?**
-   Anbefaling: ja, når endringen er gjort, med lenke til PR-en som retter den.
+   Anbefaling: ja, når endringen er gjort, med lenke til PR-en som retter den. **Valgt: ja. Svaret er
+   lagt inn, og tråden er løst.**
