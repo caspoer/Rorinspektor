@@ -5,6 +5,10 @@ commit `e94d4e5`). Alle 12 automatiske porter var bestått; de to manuelle porte
 venter på vurdering. Kjøringen avdekket tre svakheter i verktøyene, som er rettet
 i avsnittet *Endringer etter første kjøring*. Ingen modelltrening. Ikke merget.
 
+Oppfølging 23.12.2026: ML-009 Final Validation (ugyldige kandidater, gjenbruk,
+sporbarhet, uavhengig stikkprøve) har egen kjøreplan i
+`ML009_FINAL_VALIDERING_20261223.md`. Den erstatter kjøreplanen nedenfor.
+
 ## Endringer etter første kjøring (17.12.2026)
 
 Første kjøring ga 12 OCR-godkjente rader i køen. Utvalget etter OCR fikk bare 3
