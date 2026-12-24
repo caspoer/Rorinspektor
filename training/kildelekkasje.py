@@ -38,6 +38,17 @@ Resultatet er ok bare når ingen komponent har mer enn én split, og alle
 grupper har en split. Uten --fro og uten split-kolonne kan kontrollen ikke
 konkludere, og den svarer da ikke ok.
 
+Videoidentitet: VideoID er et alias for SHA-256 og er 1:1 med det bare via
+koblingstabellen. En VideoID som ikke kan oversettes, kan ikke møte samme video
+oppgitt som SHA-256 i en annen kilde, og heller ikke inspeksjonskoden. Derfor:
+  - med --koblingstabell: en VideoID som ikke står i tabellen, gjør resultatet
+    ikke ok (videoid_ukjent_i_koblingstabell);
+  - uten tabell: finnes det SHA-256 i noen kilde, må hver VideoID stå sammen
+    med nøyaktig ett SHA-256 i minst én rad. Ellers er resultatet ikke ok
+    (videoid_uten_kobling_til_sha256, blandet_videonokkel).
+En rad med nøyaktig én VideoID og ett SHA-256 må stemme med tabellen, eller 1:1
+med de andre radene. Ellers er det en inndatafeil (exit 2).
+
 Krevde kilder (--krev-kilde NAVN, kan gjentas): kontrollen er bare så god som
 kildene den får. En kilde som er krevd, men ikke gitt eller uten grupper, gjør
 resultatet ikke ok. Bruk det for alle kilder som skal inn i et frosset datasett.
@@ -149,18 +160,42 @@ def _kolonner(felt: list[str], kandidater: tuple[str, ...]) -> list[str]:
     return [k for k in kandidater if k in felt]
 
 
-def _videonode(verdi: str, per_id: dict[str, str], radnr: int, kolonne: str, tall: Counter
-               ) -> tuple[str, str]:
+def _videonode(verdi: str, per_id: dict[str, str] | None, radnr: int, kolonne: str) -> tuple[str, str]:
+    """Videonoden for en verdi: SHA-256 når den er kjent, ellers VideoID.
+
+    `per_id` er VideoID -> SHA-256 fra koblingstabellen, eller None uten tabell.
+    En VideoID som ikke kan slås opp, blir stående som VideoID-node. Den kan da
+    ikke møte samme video oppgitt som SHA-256 i en annen kilde; det avgjøres i
+    kontroller_kilder.
+    """
     v = verdi.strip()
     if SHA256_RE.match(v.lower()):
         return ("v", v.lower())
     if VIDEO_ID_RE.match(v.upper()):
-        sha = per_id.get(v.upper())
-        if sha:
-            return ("v", sha)
-        tall["videoid_ukjent_i_koblingstabell"] += 1
-        return ("v", v.upper())
+        sha = per_id.get(v.upper()) if per_id is not None else None
+        return ("v", sha) if sha else ("v", v.upper())
     raise KildeFeil(f"rad {radnr}: {kolonne} er verken VideoID (V-<16 heks>) eller SHA-256")
+
+
+def _er_videoid_node(node: tuple[str, str]) -> bool:
+    return bool(VIDEO_ID_RE.match(node[1]))
+
+
+def _kontroller_par(vid: str, sha: str, per_id: dict[str, str] | None, tabell_sha_til_id: dict[str, str],
+                    laerte_par: dict[str, str], laerte_sha: dict[str, str], hvor: str) -> None:
+    """En rad med nøyaktig én VideoID og ett SHA-256 sier at de er samme video.
+
+    Med koblingstabell må paret stemme med den. Uten tabell læres paret, og det
+    må stemme 1:1 med parene i de andre radene. Meldingen viser ikke verdiene.
+    """
+    if per_id is not None:
+        if (vid in per_id and per_id[vid] != sha) or (sha in tabell_sha_til_id and tabell_sha_til_id[sha] != vid):
+            raise KildeFeil(f"{hvor}: VideoID og SHA-256 i raden stemmer ikke med koblingstabellen")
+        return
+    if laerte_par.get(vid, sha) != sha or laerte_sha.get(sha, vid) != vid:
+        raise KildeFeil(f"{hvor}: VideoID og SHA-256 er ikke 1:1 med de andre radene")
+    laerte_par[vid] = sha
+    laerte_sha[sha] = vid
 
 
 def les_kilde(navn: str, sti: Path) -> tuple[list[dict[str, str]], dict[str, list[str]]]:
@@ -204,9 +239,15 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
 
     uf = _UnionFind()
     grupper: dict[str, _Gruppe] = {}
-    tall: Counter = Counter()
     per_kilde: dict[str, dict] = {}
-    per_id = {v.video_id: sha for sha, v in koblingstabell.videoer.items()} if koblingstabell else {}
+    per_id = {v.video_id: sha for sha, v in koblingstabell.videoer.items()} if koblingstabell else None
+    # VideoID-forekomster som ikke ble oversatt av koblingstabellen: (kilde, VideoID).
+    uoversatt: list[tuple[str, str]] = []
+    tabell_sha_til_id = {sha: v.video_id for sha, v in koblingstabell.videoer.items()} if koblingstabell else {}
+    # Uten koblingstabell: VideoID -> SHA-256 fra rader som har nøyaktig én av hver.
+    laerte_par: dict[str, str] = {}
+    laerte_sha: dict[str, str] = {}
+    har_sha = False
 
     if koblingstabell:
         for sha, video in koblingstabell.videoer.items():
@@ -242,16 +283,31 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
                     g.koblet_via.add("inspeksjonskode")
 
             har_video = False
+            rad_sha: set[str] = set()
+            rad_id: set[str] = set()
             for k in kol["video"]:
                 for verdi in (rad.get(k) or "").split(";"):
                     if not verdi.strip():
                         continue
                     try:
-                        vnode = _videonode(verdi, per_id, radnr, k, tall)
+                        vnode = _videonode(verdi, per_id, radnr, k)
                     except KildeFeil as exc:
                         raise KildeFeil(f"{kildenavn}: {exc}") from exc
                     uf.slaa_sammen(node, vnode)
                     har_video = True
+                    v = verdi.strip()
+                    if SHA256_RE.match(v.lower()):
+                        rad_sha.add(v.lower())
+                        har_sha = True
+                    else:
+                        rad_id.add(v.upper())
+                        if _er_videoid_node(vnode):
+                            uoversatt.append((kildenavn, v.upper()))
+                        else:
+                            har_sha = True  # oversatt av koblingstabellen
+            if len(rad_sha) == 1 and len(rad_id) == 1:
+                _kontroller_par(next(iter(rad_id)), next(iter(rad_sha)), per_id, tabell_sha_til_id,
+                                laerte_par, laerte_sha, f"{kildenavn}: rad {radnr}")
             if har_video:
                 k_tall["rader_med_video"] += 1
                 g.koblet_via.add("video")
@@ -333,6 +389,21 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
                 "lekkasje": "ja" if lekk else "nei",
             })
 
+    # Med koblingstabell er en ukjent VideoID en video som ikke er verifisert, og den
+    # kan ikke kobles til inspeksjonskoden eller til samme video oppgitt som SHA-256.
+    # Uten tabell er en VideoID trygg bare når alle kildene bruker VideoID, eller
+    # når en rad har vist hvilket SHA-256 den hører til.
+    if koblingstabell is not None:
+        uten_oppslag = uoversatt
+        blandet = False
+    else:
+        # Uten SHA-256 i noen kilde er det ingenting en VideoID kan gå glipp av.
+        uten_oppslag = [(k, v) for k, v in uoversatt if v not in laerte_par] if har_sha else []
+        blandet = bool(uten_oppslag)
+    videoid_feil = (koblingstabell is not None and bool(uten_oppslag)) or blandet
+    for kildenavn in per_kilde:
+        per_kilde[kildenavn]["videoid_uten_oppslag"] = sum(1 for k, _ in uten_oppslag if k == kildenavn)
+
     uten_split = sum(1 for k in splitkilde.values() if k == "mangler")
     rader_uten_gruppe = sum(k["rader_uten_gruppe"] for k in per_kilde.values())
     krevd_mangler = sorted(set(krevde) - set(per_kilde))
@@ -341,7 +412,9 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
         "kilder": per_kilde,
         "koblingstabell": {"brukt": koblingstabell is not None,
                            "videoer": len(koblingstabell.videoer) if koblingstabell else 0},
-        "videoid_ukjent_i_koblingstabell": tall["videoid_ukjent_i_koblingstabell"],
+        "videoid_ukjent_i_koblingstabell": len(uten_oppslag) if koblingstabell is not None else 0,
+        "videoid_uten_kobling_til_sha256": len(uten_oppslag) if koblingstabell is None else 0,
+        "blandet_videonokkel": blandet,
         "fro": fro,
         "grupper": len(grupper),
         "grupper_med_faktisk_split": sum(1 for k in splitkilde.values() if k == "faktisk"),
@@ -370,7 +443,7 @@ def kontroller_kilder(kilder: list[tuple[str, Path]], koblingstabell: Koblingsta
         "krevde_kilder": {"krevd": sorted(set(krevde)), "mangler": krevd_mangler,
                           "uten_grupper": krevd_uten_grupper},
         "ok": (lekk_komp == 0 and uten_split == 0 and rader_uten_gruppe == 0
-               and not krevd_mangler and not krevd_uten_grupper),
+               and not krevd_mangler and not krevd_uten_grupper and not videoid_feil),
         "merk": ("Forventet split forutsetter at gruppenavnet brukes uendret som group_id/inspection_group "
                  "i serveren. En stor komponent betyr at mange grupper må splittes sammen; da kan 70/15/15 "
                  "bli skjev. Gruppenavn står bare i de lokale CSV-filene."),
@@ -430,7 +503,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(oppsummering, ensure_ascii=False, indent=2))
     if not oppsummering["ok"]:
         print("IKKE OK: samme video eller inspeksjon står i flere splitter, grupper mangler split, "
-              "eller en krevd kilde mangler.", file=sys.stderr)
+              "en krevd kilde mangler, eller en VideoID kan ikke kobles til SHA-256.", file=sys.stderr)
         return 1
     return 0
 

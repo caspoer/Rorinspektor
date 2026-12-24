@@ -226,7 +226,10 @@ Ikke kjørt: npm-testene. Ingen JavaScript er endret i denne leveransen.
 3. VideoID-ene i `review_inventory.csv` fra `pseudonymize_zapit_media.py` antas å
    være de samme som i `video_mapping.local.csv`. Er de ikke det, teller
    rapporten dem i `videoid_ukjent_i_koblingstabell`, og koblingen via video
-   mangler for de radene.
+   mangler for de radene. Fra 24.12.2026 gjør det også at
+   `ingen_lekkasje_mellom_splitter` ikke er bestått, og at `kildelekkasje.py`
+   svarer ikke ok, fordi samme video eller inspeksjon i andre kilder da ikke kan
+   oppdages.
 
 ## Beslutninger som trenger Casper
 
