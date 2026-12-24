@@ -8,9 +8,19 @@ unike video. OneDrive har originalene, med adresse i filnavnet.
 Hvorfor både SHA-256 og VideoID:
   - SHA-256 er identiteten til innholdet. To filer med samme SHA-256 er samme
     video uansett navn og mappe, og telles, søkes og splittes som én.
-  - VideoID (V-...) er et nøytralt navn på den samme videoen, 1:1 med SHA-256.
-    Det kan stå i køer, manifest og datasett uten å avsløre adressen. Formatet
-    er det samme som scripts/pseudonymize_zapit_media.py lager.
+  - VideoID (V-...) er et nøytralt navn på den samme videoen. Det kan stå i
+    køer, manifest og datasett uten å avsløre adressen. Formatet er det samme
+    som scripts/pseudonymize_zapit_media.py lager.
+  - VideoID er 64 bit og SHA-256 er 256 bit. VideoID er derfor ikke 1:1 med
+    SHA-256 i seg selv, og SHA-256 kan ikke regnes ut fra VideoID. Paret er
+    1:1 bare fordi les_koblingstabell() nekter en tabell der én VideoID peker
+    på flere SHA-256, eller ett SHA-256 har flere VideoID-er. SHA-256 er den
+    autoritative identiteten. VideoID er et unikt alias som slås opp i
+    koblingstabellen.
+  - Sammenlikning skjer på SHA-256. En VideoID oversettes til SHA-256 med
+    koblingstabellen (videoaliaser) før grupper slås sammen eller lekkasje
+    kontrolleres. Uten koblingstabell nektes rader som blander SHA-256 og
+    VideoID, fordi samme video da ikke kan kjennes igjen på tvers av dem.
   - Originalnavnet (med adresse) brukes bare lokalt, til å finne hvilke videoer
     som hører til en rapport. Det skrives aldri til delbare filer, og
     feilmeldingene her viser bare radnummer og VideoID.
@@ -34,6 +44,8 @@ Bruk (Windows):
     python training\\video_identity.py kontroller-splitt ^
         --csv <datasett>.csv --split-kolonne split --video-kolonne video_sha256 ^
         --krev-videoidentitet
+    (Står VideoID i noen kilder og SHA-256 i andre: legg til
+     --koblingstabell C:\\rorinspektor-training\\video_mapping.local.csv)
 
 Skriptet leser bare. Det endrer ingen videoer, ingen koblingstabell og intet
 inventar.
@@ -95,11 +107,93 @@ def inspeksjonskode(navn: str) -> str | None:
 
 
 def videonokkel(verdi: str) -> str:
-    """Normaliser en VideoID eller SHA-256 for sammenlikning."""
+    """Normaliser og valider en VideoID eller et SHA-256.
+
+    SHA-256 får små bokstaver og VideoID store. Alt annet nektes: en avkortet
+    hash eller et filnavn ville ellers blitt en egen «video» som aldri møter
+    den riktige. Meldingen viser ikke verdien, fordi den kan være et
+    originalnavn med adresse.
+    """
     v = (verdi or "").strip()
     if SHA256_RE.match(v.lower()):
         return v.lower()
-    return v.upper()
+    if VIDEO_ID_RE.match(v.upper()):
+        return v.upper()
+    raise VideoIdentitetFeil("Videoidentitet er verken SHA-256 (64 heks-tegn) eller VideoID (V-<16 heks>)")
+
+
+BLANDET_NOKKEL_MELDING = (
+    "Radene blander SHA-256 og VideoID som ikke kan slås opp i koblingstabellen. Samme video kan da "
+    "ikke kjennes igjen på tvers av dem. Gi koblingstabellen (--koblingstabell), eller bruk samme "
+    "nøkkeltype i alle kilder."
+)
+
+
+def kanoniske_videonokler(verdier: Iterable[str | None],
+                          aliaser: Mapping[str, str] | None = None) -> tuple[list[str | None], int]:
+    """Gjør videoidentiteter sammenliknbare. Tomme verdier blir None.
+
+    Med `aliaser` (VideoID -> SHA-256, se videoaliaser) oversettes hver kjent
+    VideoID til SHA-256. Etter oppslaget må alle nøkler være av samme type:
+    enten bare SHA-256, eller bare VideoID. En blanding nektes, fordi en VideoID
+    og et SHA-256 for samme video ellers blir to ulike videoer, og grupper eller
+    splitter som deler videoen ikke oppdages.
+
+    Returnerer nøklene i samme rekkefølge og antall VideoID-er som ikke fantes
+    i `aliaser` (0 uten aliaser).
+    """
+    ut: list[str | None] = []
+    ukjente = 0
+    for verdi in verdier:
+        if verdi is None or not str(verdi).strip():
+            ut.append(None)
+            continue
+        nokkel = videonokkel(str(verdi))
+        if aliaser is not None and VIDEO_ID_RE.match(nokkel):
+            sha = aliaser.get(nokkel)
+            if sha is None:
+                ukjente += 1
+            else:
+                nokkel = videonokkel(sha)
+                if not SHA256_RE.match(nokkel):
+                    raise VideoIdentitetFeil(f"Koblingen for {videonokkel(str(verdi))} er ikke et SHA-256")
+        ut.append(nokkel)
+    typer = {"sha256" if SHA256_RE.match(n) else "videoid" for n in ut if n}
+    if len(typer) > 1:
+        raise VideoIdentitetFeil(BLANDET_NOKKEL_MELDING)
+    return ut, ukjente
+
+
+def aliaser_fra_rader(rader: Iterable[Mapping[str, str]], id_felt: str = "video_id",
+                      sha_felt: str = "video_sha256",
+                      aliaser: Mapping[str, str] | None = None) -> dict[str, str]:
+    """VideoID -> SHA-256 fra rader som har begge feltene, kontrollert som 1:1.
+
+    Starter med `aliaser` (typisk fra koblingstabellen) og legger til parene i
+    radene. Nekter når én VideoID peker på to SHA-256, eller ett SHA-256 har
+    to VideoID-er, i radene eller mot `aliaser`. Rader med bare ett av feltene
+    hoppes over her; de slås opp senere med kanoniske_videonokler().
+    """
+    id_til_sha: dict[str, str] = {}
+    sha_til_id: dict[str, str] = {}
+
+    def legg_til(vid_raa: str, sha_raa: str, hvor: str) -> None:
+        vid, sha = videonokkel(vid_raa), videonokkel(sha_raa)
+        if not VIDEO_ID_RE.match(vid) or not SHA256_RE.match(sha):
+            raise VideoIdentitetFeil(f"{hvor}: {id_felt} må være VideoID og {sha_felt} SHA-256")
+        if id_til_sha.get(vid, sha) != sha or sha_til_id.get(sha, vid) != vid:
+            raise VideoIdentitetFeil(f"{hvor}: {vid} og SHA-256 er ikke 1:1 med de andre koblingene")
+        id_til_sha[vid] = sha
+        sha_til_id[sha] = vid
+
+    for vid, sha in (aliaser or {}).items():
+        legg_til(vid, sha, f"koblingen for {vid}")
+    for nr, rad in enumerate(rader, 1):
+        vid = (rad.get(id_felt) or "").strip()
+        sha = (rad.get(sha_felt) or "").strip()
+        if vid and sha:
+            legg_til(vid, sha, f"post {nr}")
+    return id_til_sha
 
 
 def les_csv(sti: Path, kolonner: Iterable[str]) -> list[dict[str, str]]:
@@ -370,15 +464,42 @@ def verifiser(koblingstabell: Path, inventar: Path | None = None, unikt_inventar
     return rapport
 
 
-def splittgrupper(par: Iterable[tuple[str, str | None]]) -> dict[str, str]:
+def videoaliaser(tabell: Koblingstabell) -> dict[str, str]:
+    """VideoID -> SHA-256 fra en koblingstabell som les_koblingstabell() har godkjent.
+
+    Tabellen er allerede kontrollert som 1:1, så hver VideoID har nøyaktig ett
+    SHA-256. Ingen originalnavn eller stier følger med.
+    """
+    return {v.video_id: v.sha256 for v in tabell.videoer.values()}
+
+
+def splittgrupper(par: Iterable[tuple[str, str | None]],
+                  aliaser: Mapping[str, str] | None = None) -> dict[str, str]:
     """Slå sammen grupper som deler minst én video.
 
-    `par` er (gruppe, videonøkkel). Grupper som har samme videonøkkel
-    (SHA-256 eller VideoID) havner i samme komponent. Returnerer
-    gruppe -> splittgruppe, der splittgruppen er det minste gruppenavnet i
-    komponenten. Grupper uten delt video beholder sitt eget navn. Splittes det
-    etter splittgruppen, kan samme video ikke havne i to splitter.
+    `par` er (gruppe, videonøkkel). Nøkkelen er SHA-256 eller VideoID. Med
+    `aliaser` oversettes VideoID til SHA-256 først (kanoniske_videonokler), og
+    en blanding av nøkkeltyper som ikke lar seg oversette nektes. Grupper med
+    samme nøkkel havner i samme komponent, også transitivt (A–B via én video,
+    B–C via en annen gir A, B og C). Returnerer gruppe -> splittgruppe, der
+    splittgruppen er det minste gruppenavnet i komponenten (Unicode-
+    kodepunktrekkefølge, samme som Pythons sortering). Resultatet avhenger
+    ikke av rekkefølgen på radene. Splittes det etter splittgruppen, kan samme
+    video ikke havne i to splitter.
+
+    Merk: nye data kan slå sammen komponenter og gi et annet minste navn. Da
+    regnes splitten for hele komponenten ut på nytt, og bilder kan bytte split.
+    Et datasett bygget på nytt med flere data skal derfor få ny versjon, og
+    resultater fra ulike versjoner kan ikke sammenliknes direkte.
     """
+    par = list(par)
+    for gruppe, _ in par:
+        if not gruppe:
+            raise VideoIdentitetFeil("En rad mangler gruppe; kan ikke splitte trygt")
+    nokler, ukjente = kanoniske_videonokler((video for _, video in par), aliaser)
+    if ukjente:
+        raise VideoIdentitetFeil(f"{ukjente} VideoID-er finnes ikke i koblingstabellen; kan ikke splitte trygt")
+
     forelder: dict[str, str] = {}
 
     def finn(x: str) -> str:
@@ -390,13 +511,10 @@ def splittgrupper(par: Iterable[tuple[str, str | None]]) -> dict[str, str]:
         return rot
 
     eier: dict[str, str] = {}
-    for gruppe, video in par:
-        if not gruppe:
-            raise VideoIdentitetFeil("En rad mangler gruppe; kan ikke splitte trygt")
+    for (gruppe, _), nokkel in zip(par, nokler):
         forelder.setdefault(gruppe, gruppe)
-        if not video:
+        if not nokkel:
             continue
-        nokkel = videonokkel(video)
         if nokkel not in eier:
             eier[nokkel] = gruppe
             continue
@@ -407,11 +525,37 @@ def splittgrupper(par: Iterable[tuple[str, str | None]]) -> dict[str, str]:
     return {g: finn(g) for g in sorted(forelder)}
 
 
+def splittgrupper_fra_rader(rader: Iterable[Mapping[str, str]], gruppe_felt: str = "inspection_group",
+                            id_felt: str = "video_id", sha_felt: str = "video_sha256",
+                            aliaser: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Som splittgrupper(), men for rader som kan ha VideoID, SHA-256 eller begge.
+
+    Rader med begge feltene kontrolleres som 1:1 (aliaser_fra_rader) og gir
+    oppslag for rader som bare har VideoID. `aliaser` er koblingstabellen
+    (videoaliaser). Er den ikke gitt, og ingen rad har begge feltene, må alle
+    rader bruke samme nøkkeltype. Dette er referanseregelen for de delte
+    testvektorene i training/tests/fixtures/videoidentitet_vektorer.json.
+    """
+    rader = list(rader)
+    kjente = aliaser_fra_rader(rader, id_felt, sha_felt, aliaser)
+    par: list[tuple[str, str | None]] = []
+    for rad in rader:
+        sha = (rad.get(sha_felt) or "").strip()
+        vid = (rad.get(id_felt) or "").strip()
+        par.append(((rad.get(gruppe_felt) or "").strip(), sha or vid or None))
+    return splittgrupper(par, kjente if (aliaser is not None or kjente) else None)
+
+
 def finn_splittlekkasje(rader: Iterable[Mapping[str, str]], split_felt: str = "split",
-                        video_felt: str = "video_sha256") -> dict:
-    """Finn videoer som står i mer enn én datasplitt."""
-    per_video: dict[str, set[str]] = defaultdict(set)
+                        video_felt: str = "video_sha256",
+                        aliaser: Mapping[str, str] | None = None) -> dict:
+    """Finn videoer som står i mer enn én datasplitt.
+
+    Videoidentiteten gjøres sammenliknbar med kanoniske_videonokler(): ugyldig
+    format og blanding av SHA-256 og VideoID uten koblingstabell nektes.
+    """
     antall = uten_video = uten_split = 0
+    med_video: list[tuple[str, str]] = []
     for rad in rader:
         antall += 1
         split = (rad.get(split_felt) or "").strip()
@@ -422,16 +566,27 @@ def finn_splittlekkasje(rader: Iterable[Mapping[str, str]], split_felt: str = "s
         if not video:
             uten_video += 1
             continue
-        per_video[videonokkel(video)].add(split)
+        med_video.append((split, video))
+    nokler, ukjente = kanoniske_videonokler((video for _, video in med_video), aliaser)
+    per_video: dict[str, set[str]] = defaultdict(set)
+    for (split, _), nokkel in zip(med_video, nokler):
+        per_video[nokkel].add(split)
     lekkasjer = [{"video": v, "splitter": sorted(s)} for v, s in sorted(per_video.items()) if len(s) > 1]
+    nokkeltype = None
+    if per_video:
+        nokkeltype = "sha256" if SHA256_RE.match(next(iter(per_video))) else "videoid"
     return {
         "rader": antall,
         "unike_videoer": len(per_video),
+        "nokkeltype": nokkeltype,
+        "koblingstabell_brukt": aliaser is not None,
+        "videoid_ukjent_i_koblingstabell": ukjente,
         "rader_uten_split": uten_split,
         "rader_uten_videoidentitet": uten_video,
         "per_split": dict(sorted(Counter(s for ss in per_video.values() for s in ss).items())),
         "lekkasjer": lekkasjer,
-        "ok": not lekkasjer and not uten_split,
+        # Med koblingstabell er en ukjent VideoID en video som ikke er verifisert.
+        "ok": not lekkasjer and not uten_split and not ukjente,
     }
 
 
@@ -455,7 +610,11 @@ def main(argv: list[str] | None = None) -> int:
                        help="CSV med én rad per bilde. Kan gjentas; radene vurderes samlet.")
     p_spl.add_argument("--split-kolonne", default="split")
     p_spl.add_argument("--video-kolonne", default="video_sha256",
-                       help="Kolonnen med SHA-256 eller VideoID (de er 1:1)")
+                       help="Kolonnen med SHA-256 eller VideoID. Uten --koblingstabell må alle rader "
+                            "bruke samme type.")
+    p_spl.add_argument("--koblingstabell", type=Path,
+                       help="video_mapping.local.csv: oversetter VideoID til SHA-256, slik at kilder "
+                            "med ulik nøkkeltype kan kontrolleres samlet")
     p_spl.add_argument("--krev-videoidentitet", action="store_true",
                        help="Feil også når en rad mangler videoidentitet")
     args = parser.parse_args(argv)
@@ -471,7 +630,8 @@ def main(argv: list[str] | None = None) -> int:
             rader: list[dict[str, str]] = []
             for sti in args.csv:
                 rader.extend(les_csv(sti, (args.split_kolonne, args.video_kolonne)))
-            resultat = finn_splittlekkasje(rader, args.split_kolonne, args.video_kolonne)
+            aliaser = videoaliaser(les_koblingstabell(args.koblingstabell)) if args.koblingstabell else None
+            resultat = finn_splittlekkasje(rader, args.split_kolonne, args.video_kolonne, aliaser)
             ok = resultat["ok"] and not (args.krev_videoidentitet and resultat["rader_uten_videoidentitet"])
             resultat["ok"] = ok
     except VideoIdentitetFeil as exc:
