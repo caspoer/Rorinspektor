@@ -482,6 +482,11 @@ def _porter(kjoring: Kjoring, verifisering: dict, res: dict, original: dict, arb
         krav = lek["krevde_kilder"]
         port("ingen_lekkasje_mellom_splitter", IKKE_BESTATT,
              f"krevde kilder mangler {krav['mangler']} eller er uten grupper {krav['uten_grupper']}")
+    elif lek.get("videoid_ukjent_i_koblingstabell") or lek.get("blandet_videonokkel"):
+        ukjente = lek.get("videoid_ukjent_i_koblingstabell", 0) or lek.get("videoid_uten_kobling_til_sha256", 0)
+        port("ingen_lekkasje_mellom_splitter", IKKE_BESTATT,
+             f"{ukjente} VideoID-forekomster kan ikke kobles til SHA-256 i koblingstabellen; samme video eller "
+             "inspeksjon i andre kilder kan da ikke oppdages")
     elif lek["grupper_uten_split"] or lek["rader_uten_gruppe"]:
         port("ingen_lekkasje_mellom_splitter", IKKE_KONKLUDERT,
              f"{lek['grupper_uten_split']} grupper uten split; gi --split-fro eller en kilde med split-kolonne")

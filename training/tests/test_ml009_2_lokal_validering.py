@@ -416,6 +416,21 @@ def test_krevd_kilde_uten_grupper_gir_ikke_bestatt_lekkasjeport(miljo, capsys):
     capsys.readouterr()
 
 
+def test_ukjent_videoid_i_ekstra_kilde_gir_ikke_bestatt_lekkasjeport(miljo, capsys):
+    """En VideoID som ikke står i koblingstabellen, kan ikke kobles til samme video i
+    andre kilder. Porten skal ikke bestå, selv om ingen lekkasje er funnet."""
+    batch = _ps_csv(miljo["tmp"] / "videobatch_ukjent.csv", ["media_id", "group_id"],
+                    [{"media_id": "V-00000000000000FF", "group_id": "G-00000000000000FF"}])
+    argv = [*miljo["argv"], "--kilde", f"videobatch={batch}"]
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["ingen_lekkasje_mellom_splitter"]
+    assert port["status"] == lv.IKKE_BESTATT and "VideoID" in port["grunnlag"]
+    assert rapport["kildelekkasje"]["videoid_ukjent_i_koblingstabell"] == 1
+    assert rapport["kildelekkasje"]["lekkasje"]["komponenter"] == 0
+    capsys.readouterr()
+
+
 def test_endret_originaldata_oppdages(miljo, capsys):
     pdf = next(miljo["rapporter"].glob("*.pdf"))
     original = lv.kjor_kommando
