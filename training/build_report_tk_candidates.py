@@ -343,7 +343,10 @@ def _video_candidates(finding: dict) -> list[dict]:
 
 
 def _video_key(candidate: dict) -> str | None:
-    """SHA-256 når den finnes, ellers VideoID (1:1). None uten videoidentitet."""
+    """SHA-256 når den finnes, ellers VideoID. None uten videoidentitet.
+
+    VideoID er 1:1 med SHA-256 bare via koblingstabellen. splittgrupper() nekter
+    derfor at noen kandidater har SHA-256 og andre bare VideoID."""
     value = candidate.get("video_sha256") or candidate.get("video_id")
     return videonokkel(str(value)) if value else None
 
