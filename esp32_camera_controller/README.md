@@ -60,7 +60,7 @@ dimensjonerte forsyning. Ikke driv kameraet fra hovedkortets 3V3-pin.
 ## Bruk
 
 1. Start hovedstyreren og kameraet.
-2. Koble mobil eller PC til **Rorinspektor**, passord **RorKamera2026**.
+2. Koble mobil eller PC til Wi-Fi-nettverket med `WIFI_NAME` og `WIFI_PASSWORD` fra `secrets.h`.
 3. Bli på nettverket selv om telefonen melder «ingen internett».
 4. Åpne **http://192.168.4.1** (HTTP).
 5. Vent på «Kamera tilkoblet». Video starter automatisk.

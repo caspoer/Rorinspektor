@@ -56,15 +56,17 @@ Kameraets innebygde hvite lys bruker GPIO4.
 
 ## Bruk
 
-1. Last opp de nye sketchene til begge kort og koble som tabellen viser.
+1. Kopier `HovedstyrerKabel/secrets.h.example` til `HovedstyrerKabel/secrets.h` og sett
+   `WIFI_NAME` og et eget `WIFI_PASSWORD`. `secrets.h` er i `.gitignore` og skal ikke i git.
+   Last deretter opp de nye sketchene til begge kort og koble som tabellen viser.
 2. Start begge kortene. Kameraets Serial Monitor skal vise «KABLET kamera».
-3. Koble mobil/PC til `Rorinspektor`, passord `RorKamera2026`.
+3. Koble mobil/PC til Wi-Fi-nettverket med navnet og passordet fra `HovedstyrerKabel/secrets.h`.
 4. Åpne **http://192.168.4.1**. Last siden på nytt hvis du har den gamle siden åpen.
 5. Siden skal vise «Kamera via kabel» og bilder på 320 × 240 piksler.
 6. Bruk Start/Stopp og lysknappene. Kameralyset slukkes automatisk etter omtrent
    10 sekunder. En pågående bildeoverføring kan forsinke dette noe.
 
-Bytt Wi-Fi-passord i `HovedstyrerKabel.ino` før vanlig bruk. Kameraet trenger ikke
+Wi-Fi-passordet settes bare i `HovedstyrerKabel/secrets.h`. Kameraet trenger ikke
 Wi-Fi-passord. Nettverket er ment for betrodde brukere; alle tilkoblede kan se
 bilder og styre lyset. Det er ikke separat innlogging eller TLS.
 

@@ -234,6 +234,10 @@ def forhandssjekk(args: argparse.Namespace) -> dict:
             feil.append(f"--kilde {navn} finnes ikke")
         if navn in {"rapportko", "manuell_ocr"}:
             feil.append(f"--kilde-navnet {navn} er reservert for køen fra denne kjøringen")
+    gitte_kilder = {"rapportko", "manuell_ocr"} | {navn for navn, _ in args.kilde}
+    for navn in args.krev_kilde:
+        if navn not in gitte_kilder:
+            feil.append(f"--krev-kilde {navn} er ikke gitt som --kilde")
 
     ut = args.ut.resolve()
     if ut.exists() and any(ut.iterdir()):
@@ -334,7 +338,7 @@ def _kildelekkasje(kjoring: Kjoring) -> None:
     kilder = [("rapportko", ko / "report_tk_review_queue.csv"), ("manuell_ocr", ko / "manual_ocr_check.csv")]
     kilder += list(a.kilde)
     tabell = les_koblingstabell(a.koblingstabell)
-    oppsummering, detaljer = kontroller_kilder(kilder, tabell, a.split_fro)
+    oppsummering, detaljer = kontroller_kilder(kilder, tabell, a.split_fro, a.krev_kilde)
     skriv_resultat(kjoring.mappe("kildelekkasje"), oppsummering, detaljer)
     kjoring.data["kildelekkasje"] = oppsummering
 
@@ -474,12 +478,17 @@ def _porter(kjoring: Kjoring, verifisering: dict, res: dict, original: dict, arb
     elif lek["lekkasje"]["komponenter"]:
         port("ingen_lekkasje_mellom_splitter", IKKE_BESTATT,
              f"{lek['lekkasje']['komponenter']} komponenter står i flere splitter")
+    elif (lek.get("krevde_kilder") or {}).get("mangler") or (lek.get("krevde_kilder") or {}).get("uten_grupper"):
+        krav = lek["krevde_kilder"]
+        port("ingen_lekkasje_mellom_splitter", IKKE_BESTATT,
+             f"krevde kilder mangler {krav['mangler']} eller er uten grupper {krav['uten_grupper']}")
     elif lek["grupper_uten_split"] or lek["rader_uten_gruppe"]:
         port("ingen_lekkasje_mellom_splitter", IKKE_KONKLUDERT,
              f"{lek['grupper_uten_split']} grupper uten split; gi --split-fro eller en kilde med split-kolonne")
     else:
         port("ingen_lekkasje_mellom_splitter", BESTATT,
-             f"{lek['komponenter']} komponenter, {len(lek['kilder'])} kilder, ingen i flere splitter")
+             f"{lek['komponenter']} komponenter, {len(lek['kilder'])} kilder "
+             f"({', '.join(sorted(lek['kilder']))}), ingen i flere splitter")
     port("originaldata_uendret", BESTATT if original.get("ok") else IKKE_BESTATT,
          f"{original.get('filer')} filer, {original.get('endret')} endret, {original.get('forsvunnet')} borte")
     port("arbeidstre_uendret",
@@ -610,7 +619,7 @@ def kjor(args: argparse.Namespace) -> int:
                       "fro_stikkprove_for_ocr": a.fro_stikkprove, "fro_rekkefolge_alle_godkjente": a.fro_stikkprove + 1,
                       "split_fro_gitt": a.split_fro is not None, "kjente_bildemapper": len(a.known_images),
                       "tidligere_stikkprover_utelatt": len(a.forrige_stikkprove),
-                      "ekstra_kilder": [n for n, _ in a.kilde]},
+                      "ekstra_kilder": [n for n, _ in a.kilde], "krevde_kilder": sorted(a.krev_kilde)},
         "steg": kj.steg,
         "verifisering": verifisering,
         "resultater": res,
@@ -803,6 +812,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Tidligere stikkprove.csv; funnene der trekkes ikke på nytt. Kan gjentas.")
     k.add_argument("--kilde", type=_kilde_arg, action="append", default=[],
                    help="NAVN=STI til en annen datakilde for lekkasjekontrollen. Kan gjentas.")
+    k.add_argument("--krev-kilde", action="append", default=[], metavar="NAVN",
+                   help="Kilde som må være med i lekkasjekontrollen og ha grupper. Kan gjentas.")
     k.add_argument("--split-fro", type=int, default=None, help="Serverens split-frø (forventet split)")
     k.add_argument("--forvent-unike", type=int, default=768)
     k.add_argument("--rehash-antall", type=int, default=5)
