@@ -96,6 +96,27 @@ def normaliser_navn(s: str) -> str:
     return s
 
 
+def adresse_i_navn(adresse: str, navn: str) -> bool:
+    """Om den normaliserte adressen er en del av det normaliserte navnet.
+
+    Slutter adressen på et siffer (husnummer uten sted), må tallet slutte der
+    også i navnet: «Testveien 1» treffer «Testveien 1, 1234 Prøveby», men ikke
+    «Testveien 12».
+    """
+    mal = normaliser_navn(adresse)
+    if len(mal) < MIN_DELSTRENG or mal not in normaliser_navn(navn):
+        return False
+    if not mal[-1].isdigit():
+        return True
+    # Skilletegn mellom to sifre beholdes som «|», slik at tallgrensen er synlig.
+    ascii_navn = unicodedata.normalize("NFKD", navn).encode("ascii", "ignore").decode().lower()
+    ascii_navn = re.sub(r"\s*\(\d+\)\s*$", "", ascii_navn)
+    med_grenser = re.sub(r"(?<=\d)[^a-z0-9]+(?=\d)", "|", ascii_navn)
+    med_grenser = re.sub(r"[^a-z0-9|]", "", med_grenser)
+    monster = r"\|?".join(re.escape(tegn) for tegn in mal)
+    return re.search(monster + r"(?!\d)", med_grenser) is not None
+
+
 def filnavn(sti: str) -> str:
     """Filnavnet i en sti fra Windows (\\) eller POSIX (/)."""
     return PureWindowsPath(sti).name
@@ -255,13 +276,15 @@ class Koblingstabell:
 
     def finn_for_adresse(self, adresse: str) -> list[Video]:
         """Unike videoer (etter SHA-256) for en rapport, samme regel som
-        match_videos.find_videos_for_address: eksakt navn foran delstreng."""
+        match_videos.find_videos_for_address: eksakt navn foran delstreng
+        (se adresse_i_navn for husnummer)."""
         mal = normaliser_navn(adresse)
         if not mal:
             return []
         shas = {sha for stem, sha in self._sok if stem == mal}
         if not shas and len(mal) >= MIN_DELSTRENG:
-            shas = {sha for stem, sha in self._sok if mal in stem}
+            shas = {sha for sha, video in self.videoer.items()
+                    if any(adresse_i_navn(adresse, PureWindowsPath(n).stem) for n in video.originalnavn)}
         return sorted((self.videoer[s] for s in shas), key=lambda v: v.video_id)
 
 
