@@ -17,7 +17,12 @@ Fase 1, `kjor` (automatisk):
   6  kildelekkasje     samme video/inspeksjon i flere splitter på tvers av kilder
   7  stikkprove_for    ny stikkprøve før OCR (sammenlignbar med 58,3 %), med OCR-utfall
   8  alle_godkjente    alle OCR-godkjente rader i køen, til full gjennomgang (kravet om 95 %)
-  9  tester            pytest training/tests (valgfritt, --kjor-tester)
+  8b gjenbruk_ugyldige ingen av de 15 ugyldige kandidatene (--ugyldige-kandidater) i køen,
+                       manuell OCR-kontroll eller gjennomgangen (SHA-256)
+  8c sporbarhet        hver rad i køen: rapport, rørstrekk, video, meterstand og kandidat,
+                       kontrollert mot findings_with_video.json og koblingstabellen
+  8d uavhengig_stikkprove  ingen funn fra forrige stikkprøve i den nye, og alle gjenfunnet
+  9  tester            pytest training/tests scripts server (valgfritt, --kjor-tester)
   10 etterkontroll     originaldata og arbeidstreet uendret, ingen kundedata i rapporten
 
 Fase 2, `evaluer` (etter manuell vurdering av de to stikkprove.csv-filene):
@@ -50,6 +55,7 @@ Bruk (Windows, fra repo-roten):
         --pseudonym-map C:\\rorinspektor-training\\report_pseudonyms.local.json ^
         --known-images "<mappen med eksisterende treningsbilder>" ^
         --forrige-stikkprove "<forrige stikkprove.csv>" ^
+        --ugyldige-kandidater C:\\rorinspektor-training\\ml009_ugyldige_kandidater_20261217\\ugyldige_kandidater.json ^
         --kilde frosset=.codex_review\\tk_re_group_split_v3_20260819.csv ^
         --split-fro <serverens split-frø> ^
         --ut C:\\rorinspektor-training\\ml009_2_validering_20261218
@@ -87,6 +93,15 @@ sys.path.insert(0, str(HER))
 sys.path.insert(0, str(REPO / "scripts"))
 
 from kildelekkasje import _kilde_arg, kontroller_kilder, skriv_resultat  # noqa: E402
+from ml009_ugyldige_kandidater import (  # noqa: E402
+    FORVENTET_ANTALL,
+    UgyldigeKandidaterFeil,
+    arkivfiler,
+    finn_gjenbruk,
+    les_register,
+    sha256_fil,
+)
+from ml009_ugyldige_kandidater import kontroller as kontroller_arkiv  # noqa: E402
 from video_identity import VideoIdentitetFeil, les_koblingstabell  # noqa: E402
 
 BESTATT, IKKE_BESTATT, IKKE_KONKLUDERT, VENTER = "bestatt", "ikke_bestatt", "ikke_konkludert", "venter"
@@ -106,8 +121,17 @@ MAPPER = {
     "kildelekkasje": "04_kildelekkasje",
     "stikkprove_for": "05_stikkprove_for_ocr",
     "alle_godkjente": "06_alle_ocr_godkjente",
+    "sporbarhet": "07_sporbarhet",
     "logger": "logger",
 }
+TESTMAPPER = ("training/tests", "scripts", "server")
+# Feltene som må være fylt ut for at en rad i køen er sporbar (rapport, rørstrekk, video, meterstand, kandidat).
+SPORBARHET_KREVD = ("report_group", "report_finding_index", "report_code", "report_position_m", "report_segment",
+                    "video_id", "video_sha256", "video_time_s", "ocr_video_position_m", "review_id", "source_image")
+SPORBARHET_FELTER = ["review_id", "report_class", "inspection_group", "report_group", "report_finding_index",
+                     "report_segment", "report_code", "report_position_m", "video_id", "video_sha256",
+                     "video_link_status", "video_time_s", "ocr_video_position_m", "ocr_avvik_m", "ocr_date_check",
+                     "source_image", "source_image_sha256", "reference_photo", "mangler", "avvik", "sporbar"]
 
 
 class ValideringsFeil(ValueError):
@@ -163,6 +187,12 @@ def originaldata(args: argparse.Namespace) -> dict[str, tuple[int, int]]:
     filer: list[Path] = [args.koblingstabell, args.inventar, args.unikt_inventar]
     filer += sorted(args.rapporter.glob("*.pdf"))
     filer += [sti for _, sti in args.kilde]
+    filer += list(args.forrige_stikkprove)
+    if getattr(args, "ugyldige_kandidater", None):
+        try:
+            filer += arkivfiler(les_register(args.ugyldige_kandidater))
+        except UgyldigeKandidaterFeil:
+            filer.append(args.ugyldige_kandidater)
     for mappe in args.known_images:
         filer += [p for p in mappe.rglob("*") if p.suffix.lower() in BILDEFILER]
     try:
@@ -229,6 +259,12 @@ def forhandssjekk(args: argparse.Namespace) -> dict:
     for sti in args.forrige_stikkprove:
         if not sti.is_file():
             feil.append("en --forrige-stikkprove finnes ikke")
+    register = None
+    if args.ugyldige_kandidater is not None:
+        try:
+            register = les_register(args.ugyldige_kandidater, kontroller_arkiv=True)
+        except UgyldigeKandidaterFeil as exc:
+            feil.append(f"--ugyldige-kandidater: {exc}")
     for navn, sti in args.kilde:
         if not sti.is_file():
             feil.append(f"--kilde {navn} finnes ikke")
@@ -257,6 +293,8 @@ def forhandssjekk(args: argparse.Namespace) -> dict:
         "git_gren": git("rev-parse", "--abbrev-ref", "HEAD"),
         "git_endrede_sporede_filer": len([linje for linje in (git("status", "--porcelain", "--untracked-files=no")
                                                               or "").splitlines() if linje.strip()]),
+        "ugyldige_kandidater": ({"antall": register.antall, "register_sha256": register.register_sha256}
+                                if register else None),
         "feil": feil,
         "ok": not feil,
     }
@@ -343,6 +381,143 @@ def _kildelekkasje(kjoring: Kjoring) -> None:
     kjoring.data["kildelekkasje"] = oppsummering
 
 
+def _gjenbruk(kjoring: Kjoring) -> None:
+    """Ingen av de ugyldige ML-009-kandidatene i køen, manuell OCR-kontroll eller gjennomgangen.
+
+    Stikkprøven før OCR telles for seg. Den måler koblingen for tilfeldige funn
+    og er ikke treningsdata; å fjerne kjente feil derfra ville gjort
+    treffprosenten for høy.
+    """
+    register = les_register(kjoring.args.ugyldige_kandidater)
+    ko = kjoring.mappe("ko")
+    mapper = {"ko": ko / "images", "manuell_ocr": ko / "manual_ocr_check",
+              "alle_godkjente": kjoring.mappe("alle_godkjente") / "bilder",
+              "stikkprove_for_ocr": kjoring.mappe("stikkprove_for") / "bilder"}
+    kjoring.data["gjenbruk"] = {"kandidater_i_register": register.antall,
+                                "register_sha256": register.register_sha256,
+                                "arkiv": kontroller_arkiv(register),
+                                "mapper": finn_gjenbruk(register, mapper)}
+
+
+def _tall(verdi) -> float | None:
+    try:
+        return float(str(verdi).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def sporbarhet_for_rad(rad: dict, funn: list[dict], video_sha: dict[str, str], bildemappe: Path,
+                       toleranse_m: float) -> dict:
+    """Kontroller én rad i køen mot rapportfunnet og koblingstabellen.
+
+    `video_sha` er VideoID -> SHA-256 (store bokstaver) fra koblingstabellen.
+    Returnerer raden for sporbarhet.csv med `mangler` (tomme felt) og `avvik`
+    (felt som ikke stemmer med kilden).
+    """
+    mangler = [f for f in SPORBARHET_KREVD if not str(rad.get(f) or "").strip()]
+    avvik: list[str] = []
+    bilde = bildemappe / str(rad.get("source_image") or "")
+    bilde_sha = ""
+    if rad.get("source_image") and bilde.is_file():
+        bilde_sha = sha256_fil(bilde)
+    else:
+        mangler.append("bildefil")
+
+    posisjon = _tall(rad.get("report_position_m"))
+    indeks = str(rad.get("report_finding_index") or "").strip()
+    f = funn[int(indeks)] if indeks.isdigit() and int(indeks) < len(funn) else None
+    if indeks and f is None:
+        avvik.append("funnindeks_finnes_ikke")
+    if f is not None:
+        if str(f.get("kode", "")).strip() != str(rad.get("report_code") or "").strip():
+            avvik.append("kode_avviker_fra_rapportfunnet")
+        if posisjon is None or abs(float(f.get("posisjon_m") or 0) - posisjon) > 0.005:
+            avvik.append("posisjon_avviker_fra_rapportfunnet")
+        if bool(f.get("strekk_overskrift")) != bool(str(rad.get("report_segment") or "").strip()):
+            avvik.append("strekk_avviker_fra_rapportfunnet")
+        kandidat_ider = {str(c.get("video_id")) for c in (f.get("video_frame_kandidater") or []) if c.get("video_id")}
+        if f.get("video_id"):
+            kandidat_ider.add(str(f["video_id"]))
+        if rad.get("video_id") and rad["video_id"] not in kandidat_ider:
+            avvik.append("video_ikke_blant_funnets_kandidater")
+    vid = str(rad.get("video_id") or "").strip()
+    if vid:
+        if vid not in video_sha:
+            avvik.append("video_id_ukjent_i_koblingstabellen")
+        elif rad.get("video_sha256") and video_sha[vid] != str(rad["video_sha256"]).upper():
+            avvik.append("video_sha256_avviker_fra_koblingstabellen")
+    ocr = _tall(rad.get("ocr_video_position_m"))
+    ocr_avvik = abs(ocr - posisjon) if ocr is not None and posisjon is not None else None
+    if ocr_avvik is not None and ocr_avvik > toleranse_m + 1e-9:
+        avvik.append("meterstand_utenfor_toleranse")
+    ut = {k: str(rad.get(k) or "") for k in SPORBARHET_FELTER if k in rad}
+    ut.update({"ocr_avvik_m": "" if ocr_avvik is None else f"{ocr_avvik:.2f}", "source_image_sha256": bilde_sha,
+               "mangler": ";".join(mangler), "avvik": ";".join(avvik), "sporbar": "nei" if mangler or avvik else "ja"})
+    return ut
+
+
+def _sporbarhet(kjoring: Kjoring) -> None:
+    ko = kjoring.mappe("ko")
+    rader = _les_csv(ko / "report_tk_review_queue.csv")
+    funn = json.loads((kjoring.mappe("rapporter") / "findings_with_video.json").read_text(encoding="utf-8"))
+    tabell = les_koblingstabell(kjoring.args.koblingstabell)
+    video_sha = {v.video_id: v.sha256.upper() for v in tabell.videoer.values()}
+    toleranse = float((_les_json(ko / "summary.json").get("ocr_gate") or {}).get("tolerance_m") or 0.5)
+    ut_rader = [sporbarhet_for_rad(r, funn, video_sha, ko / "images", toleranse) for r in rader]
+    mappe = kjoring.mappe("sporbarhet")
+    mappe.mkdir(parents=True, exist_ok=True)
+    with (mappe / "sporbarhet.csv").open("w", encoding="utf-8-sig", newline="") as h:
+        skriver = csv.DictWriter(h, fieldnames=SPORBARHET_FELTER, extrasaction="ignore")
+        skriver.writeheader()
+        skriver.writerows(ut_rader)
+    mangler = Counter(m for r in ut_rader for m in r["mangler"].split(";") if m)
+    avvik = Counter(a for r in ut_rader for a in r["avvik"].split(";") if a)
+    kjoring.data["sporbarhet"] = {
+        "rader_i_koen": len(ut_rader),
+        "fullt_sporbare": sum(1 for r in ut_rader if r["sporbar"] == "ja"),
+        "mangler_per_felt": dict(sorted(mangler.items())),
+        "avvik_per_type": dict(sorted(avvik.items())),
+        "toleranse_m": toleranse,
+        "manuell_ocr_rader_utenfor_kontrollen": len(_les_csv(ko / "manual_ocr_check.csv")),
+        "kjede": "rapport (RPT, funnindeks, kode, posisjon) -> rørstrekk (S-etikett) -> video (VideoID, SHA-256, tid) "
+                 "-> meterstand (OCR mot posisjon) -> kandidat (review_id, bilde, SHA-256)",
+    }
+
+
+def _uavhengighet(kjoring: Kjoring) -> None:
+    """Ny stikkprøve uten funn fra forrige, og alle tidligere funn gjenfunnet (ellers virker ikke utelatelsen)."""
+    from build_report_tk_candidates import load_pseudonyms
+    from match_videos import normalize
+    from ml009_stikkprove import _tidligere_nokler
+    forrige = list(kjoring.args.forrige_stikkprove)
+    ny = _tidligere_nokler([kjoring.mappe("stikkprove_for") / "stikkprove.csv"])
+    tidligere = _tidligere_nokler(forrige) if forrige else set()
+    mapping = load_pseudonyms(kjoring.args.pseudonym_map)
+    funn = json.loads((kjoring.mappe("rapporter") / "findings_with_video.json").read_text(encoding="utf-8"))
+    aktuelle = {(mapping.get(normalize(str(f.get("address", "")))) or "", str(f.get("kode", "")).strip(),
+                 f"{float(f.get('posisjon_m') or 0):.2f}") for f in funn}
+    kjoring.data["uavhengighet"] = {
+        "tidligere_stikkprover": len(forrige),
+        "tidligere_funn": len(tidligere),
+        "tidligere_funn_gjenfunnet": len(tidligere & aktuelle),
+        "ny_stikkprove_funn": len(ny),
+        "overlapp_med_ny_stikkprove": len(tidligere & ny),
+        "fro": kjoring.args.fro_stikkprove,
+    }
+
+
+def _per_klasse_og_gruppe(korader: list[dict], manuell: list[dict]) -> dict:
+    """Kandidater per inspeksjonsgruppe (splittgruppe, pseudonym) og klasse."""
+    ut: dict[str, dict[str, int]] = {}
+    for r in korader:
+        g = ut.setdefault(r.get("inspection_group") or "?", {"TK": 0, "RE": 0, "manuell_ocr": 0})
+        g[r.get("report_class") or "?"] = g.get(r.get("report_class") or "?", 0) + 1
+    for r in manuell:
+        g = ut.setdefault(r.get("inspection_group") or "?", {"TK": 0, "RE": 0, "manuell_ocr": 0})
+        g["manuell_ocr"] += 1
+    return dict(sorted(ut.items()))
+
+
 def _sensitive_strenger(kjoring: Kjoring) -> set[str]:
     """Strenger som aldri skal stå i den delbare rapporten."""
     ord_: set[str] = set()
@@ -407,6 +582,8 @@ def _resultater(kjoring: Kjoring) -> dict:
         "alle_utelatte_per_arsak": {k: v for k, v in sorted(c.items()) if k.startswith("hoppet_over_")},
         "per_klasse": ko.get("reconciliation", {}).get("per_class"),
         "per_inspeksjonsgruppe_i_koen": _gruppefordeling(korader),
+        "per_klasse_og_inspeksjonsgruppe": _per_klasse_og_gruppe(korader, manuell),
+        "ugyldige_ml009_kandidater": ko.get("ml009_invalid_candidates"),
         "rapportkoder_per_familie": {f: familier.get(f, 0) for f in KODEFAMILIER},
         "kandidater": {
             "TK": sum(1 for r in korader if r.get("report_class") == "TK"),
@@ -505,10 +682,97 @@ def _porter(kjoring: Kjoring, verifisering: dict, res: dict, original: dict, arb
     else:
         port("regresjonstester", BESTATT if test["status"] == "ok" else IKKE_BESTATT,
              kjoring.data.get("testsammendrag", test["status"]))
+    _ml009_porter(kjoring, port)
     port("stikkprove_minst_24_vurdert", VENTER, "fylles inn av `evaluer` etter manuell vurdering")
     port("minst_95_prosent_riktig_blant_godkjente", VENTER, "fylles inn av `evaluer` etter manuell vurdering")
     port("ingen_modelltrening", BESTATT, "skriptet har ingen treningssteg")
     return porter
+
+
+def _ml009_porter(kjoring: Kjoring, port) -> None:
+    """Portene for ML-009 Final Validation: ugyldige kandidater, treningsbilder, stikkprøve og sporbarhet."""
+    a = kjoring.args
+    ko_ok = kjoring.status("ko") == "ok"
+    ko_sum = _les_json(kjoring.mappe("ko") / "summary.json") if ko_ok else {}
+    ugyldig = ko_sum.get("ml009_invalid_candidates") or {}
+    gjenbruk = kjoring.data.get("gjenbruk")
+
+    if a.ugyldige_kandidater is None:
+        port("ugyldige_kandidater_registrert", IKKE_KONKLUDERT,
+             "--ugyldige-kandidater er ikke gitt; lag registeret med ml009_ugyldige_kandidater.py registrer")
+    elif gjenbruk is None or not ko_ok:
+        port("ugyldige_kandidater_registrert", IKKE_KONKLUDERT, "køen eller gjenbrukskontrollen ble ikke kjørt")
+    else:
+        brukt = ugyldig.get("register_given") and ugyldig.get("register_sha256") == gjenbruk["register_sha256"]
+        ok = gjenbruk["kandidater_i_register"] == FORVENTET_ANTALL and gjenbruk["arkiv"]["ok"] and brukt
+        port("ugyldige_kandidater_registrert", BESTATT if ok else IKKE_BESTATT,
+             f"{gjenbruk['kandidater_i_register']} kandidater i registeret (forventet {FORVENTET_ANTALL}); arkiv "
+             f"{gjenbruk['arkiv']['filer']} filer, {gjenbruk['arkiv']['mangler']} mangler, "
+             f"{gjenbruk['arkiv']['endret']} endret; købyggingen brukte samme register: {bool(brukt)}")
+
+    if gjenbruk is None:
+        port("ingen_gjenbruk_av_ugyldige_kandidater", IKKE_KONKLUDERT,
+             "ikke kontrollert (krever --ugyldige-kandidater og en bygget kø)")
+    else:
+        m = gjenbruk["mapper"]
+        sjekket = ("ko", "manuell_ocr", "alle_godkjente")
+        treff = sum(m[n]["treff"] for n in sjekket)
+        bilder = sum(m[n]["bilder"] for n in sjekket)
+        mangler = [n for n in ("ko", "alle_godkjente") if not m[n]["mappe_finnes"]]
+        grunnlag = (f"{treff} av {bilder} bildefiler i køen, manuell OCR-kontroll og gjennomgangen er byte-like "
+                    f"en ugyldig kandidat; købyggingen blokkerte {ugyldig.get('candidate_frames_blocked', 0)} "
+                    f"kandidatbilder ({ugyldig.get('findings_skipped', 0)} funn utelatt) og flagget "
+                    f"{ugyldig.get('near_duplicates_flagged', 0)} nærduplikater; stikkprøven før OCR har "
+                    f"{m['stikkprove_for_ocr']['treff']} (måler koblingen, er ikke treningsdata)")
+        if treff:
+            port("ingen_gjenbruk_av_ugyldige_kandidater", IKKE_BESTATT, grunnlag)
+        elif mangler:
+            port("ingen_gjenbruk_av_ugyldige_kandidater", IKKE_KONKLUDERT,
+                 f"mappene {', '.join(mangler)} finnes ikke; {grunnlag}")
+        else:
+            port("ingen_gjenbruk_av_ugyldige_kandidater", BESTATT, grunnlag)
+
+    if not ko_ok:
+        port("kontroll_mot_treningsbilder", IKKE_KONKLUDERT, "køen ble ikke bygget")
+    elif not a.known_images or not ko_sum.get("known_images_indexed"):
+        port("kontroll_mot_treningsbilder", IKKE_KONKLUDERT,
+             "ingen eksisterende treningsbilder indeksert; gi mappen(e) med --known-images")
+    else:
+        c = ko_sum.get("counts") or {}
+        port("kontroll_mot_treningsbilder", BESTATT,
+             f"{ko_sum['known_images_indexed']} kjente bilder indeksert; "
+             f"{c.get('hoppet_over_eksakt_duplikat_kjent', 0)} eksakte duplikater utelatt, "
+             f"{c.get('flagget_naer_duplikat', 0)} nærduplikater flagget for manuell kontroll")
+
+    u = kjoring.data.get("uavhengighet")
+    if u is None:
+        port("ny_uavhengig_stikkprove", IKKE_KONKLUDERT, "stikkprøven før OCR ble ikke laget")
+    elif not u["tidligere_stikkprover"]:
+        port("ny_uavhengig_stikkprove", IKKE_KONKLUDERT,
+             "ingen --forrige-stikkprove; uavhengighet fra forrige stikkprøve kan ikke kontrolleres")
+    elif u["overlapp_med_ny_stikkprove"]:
+        port("ny_uavhengig_stikkprove", IKKE_BESTATT,
+             f"{u['overlapp_med_ny_stikkprove']} funn fra forrige stikkprøve er trukket på nytt")
+    elif u["tidligere_funn_gjenfunnet"] < u["tidligere_funn"]:
+        port("ny_uavhengig_stikkprove", IKKE_KONKLUDERT,
+             f"{u['tidligere_funn'] - u['tidligere_funn_gjenfunnet']} av {u['tidligere_funn']} funn fra forrige "
+             "stikkprøve finnes ikke i rapportdataene (annen --pseudonym-map?); utelatelsen kan ikke bekreftes")
+    else:
+        port("ny_uavhengig_stikkprove", BESTATT,
+             f"{u['ny_stikkprove_funn']} nye funn, 0 overlapp; alle {u['tidligere_funn']} tidligere funn gjenfunnet "
+             f"og utelatt (frø {u['fro']})")
+
+    sp = kjoring.data.get("sporbarhet")
+    if sp is None:
+        port("full_sporbarhet", IKKE_KONKLUDERT, "sporbarhetskontrollen ble ikke kjørt")
+    elif not sp["rader_i_koen"]:
+        port("full_sporbarhet", IKKE_KONKLUDERT, "køen er tom; ingenting å spore")
+    else:
+        ok = sp["fullt_sporbare"] == sp["rader_i_koen"]
+        port("full_sporbarhet", BESTATT if ok else IKKE_BESTATT,
+             f"{sp['fullt_sporbare']} av {sp['rader_i_koen']} rader fullt sporbare; mangler "
+             f"{sp['mangler_per_felt'] or 0}, avvik {sp['avvik_per_type'] or 0}; detaljer i "
+             f"{MAPPER['sporbarhet']}/sporbarhet.csv")
 
 
 def _markdown(rapport: dict) -> str:
@@ -524,6 +788,11 @@ def _markdown(rapport: dict) -> str:
     if rapport.get("rapporter_uten_video"):
         linjer += ["## Rapporter uten video", "", "```json",
                    json.dumps(rapport["rapporter_uten_video"], ensure_ascii=False, indent=2), "```", ""]
+    for tittel, nokkel in (("Ugyldige ML-009-kandidater (gjenbruk)", "gjenbruk"), ("Sporbarhet", "sporbarhet"),
+                           ("Uavhengig stikkprøve", "uavhengighet")):
+        if rapport.get(nokkel):
+            linjer += [f"## {tittel}", "", "```json", json.dumps(rapport[nokkel], ensure_ascii=False, indent=2),
+                       "```", ""]
     if rapport.get("kildelekkasje"):
         linjer += ["## Kildelekkasje", "", "```json",
                    json.dumps(rapport["kildelekkasje"], ensure_ascii=False, indent=2), "```", ""]
@@ -589,6 +858,8 @@ def kjor(args: argparse.Namespace) -> int:
                "--pseudonym-map", str(a.pseudonym_map), "--out", str(kj.mappe("ko")), "--krev-videoidentitet"]
     for mappe in a.known_images:
         ko_argv += ["--known-images", str(mappe)]
+    if a.ugyldige_kandidater is not None:
+        ko_argv += ["--ugyldige-kandidater", str(a.ugyldige_kandidater)]
     kj.steg_kommando("ko", ko_argv, krever=("match_videos",))
     kj.steg_funksjon("manifest", lambda: _manifestsjekk(kj), krever=("ko",))
     kj.steg_funksjon("kildelekkasje", lambda: _kildelekkasje(kj), krever=("ko",))
@@ -602,9 +873,13 @@ def kjor(args: argparse.Namespace) -> int:
     kj.steg_kommando("alle_godkjente", [py("ml009_stikkprove.py"), "lag-godkjent", "--alle", "--ko-dir",
                                         str(kj.mappe("ko")), "--out", str(kj.mappe("alle_godkjente")),
                                         "--fro", str(a.fro_stikkprove + 1), *ekskl], krever=("ko",))
+    if a.ugyldige_kandidater is not None:
+        kj.steg_funksjon("gjenbruk_ugyldige", lambda: _gjenbruk(kj), krever=("ko",))
+    kj.steg_funksjon("sporbarhet", lambda: _sporbarhet(kj), krever=("ko",))
+    kj.steg_funksjon("uavhengig_stikkprove", lambda: _uavhengighet(kj), krever=("stikkprove_for",))
     if a.kjor_tester:
         if finnes_modul("pytest"):
-            kj.steg_kommando("tester", ["-m", "pytest", str(REPO / "training" / "tests"), "-q", "-p",
+            kj.steg_kommando("tester", ["-m", "pytest", *(str(REPO / m) for m in TESTMAPPER), "-q", "-p",
                                         "no:cacheprovider"])
             siste = [linje for linje in (kj.data.get("stdout_tester") or "").splitlines() if linje.strip()]
             kj.data["testsammendrag"] = siste[-1] if siste else "ingen utdata"
@@ -624,12 +899,17 @@ def kjor(args: argparse.Namespace) -> int:
                       "fro_stikkprove_for_ocr": a.fro_stikkprove, "fro_rekkefolge_alle_godkjente": a.fro_stikkprove + 1,
                       "split_fro_gitt": a.split_fro is not None, "kjente_bildemapper": len(a.known_images),
                       "tidligere_stikkprover_utelatt": len(a.forrige_stikkprove),
+                      "ugyldige_kandidater_gitt": a.ugyldige_kandidater is not None,
+                      "testmapper": list(TESTMAPPER) if a.kjor_tester else [],
                       "ekstra_kilder": [n for n, _ in a.kilde], "krevde_kilder": sorted(a.krev_kilde)},
         "steg": kj.steg,
         "verifisering": verifisering,
         "resultater": res,
         "rapporter_uten_video": kj.data.get("uten_video"),
         "kildelekkasje": kj.data.get("kildelekkasje"),
+        "gjenbruk": kj.data.get("gjenbruk"),
+        "sporbarhet": kj.data.get("sporbarhet"),
+        "uavhengighet": kj.data.get("uavhengighet"),
         "manifest": kj.data.get("manifest"),
         "stikkprover": {
             "for_ocr": _les_json(kj.mappe("stikkprove_for") / "oppsummering.json"),
@@ -710,6 +990,24 @@ def _port_95(alle: dict, dekning: dict, samsvar: dict) -> dict:
                         f"{alle['min_rader_for_statistisk_dokumentasjon']} rader uten feil"}
 
 
+def _sammenligning(tp: dict) -> dict | None:
+    """Endring i prosentpoeng mot treffprosenten fra forrige stikkprøve (f.eks. 58,3 %)."""
+    tidligere = tp.get("tidligere_oppgitt")
+    if tidligere is None:
+        return None
+
+    def pp(verdi):
+        return None if verdi is None else round((verdi - tidligere) * 100, 1)
+
+    return {"tidligere_prosent": round(tidligere * 100, 1),
+            "for_ocr_prosent": None if tp.get("for_ocr_alle") is None else round(tp["for_ocr_alle"] * 100, 1),
+            "etter_ocr_prosent": None if tp.get("etter_ocr") is None else round(tp["etter_ocr"] * 100, 1),
+            "endring_for_ocr_prosentpoeng": pp(tp.get("for_ocr_alle")),
+            "endring_etter_ocr_prosentpoeng": pp(tp.get("etter_ocr")),
+            "merk": ("Før OCR er sammenlignbar med forrige stikkprøve (samme type utvalg). Etter OCR gjelder bare "
+                     "OCR-godkjente rader og er ikke et tilfeldig utvalg av alle funn.")}
+
+
 def godkjente(args: argparse.Namespace) -> int:
     """Lag 06_alle_ocr_godkjente for en kjøring som allerede finnes."""
     from ml009_stikkprove import StikkproveError, lag_godkjent
@@ -775,6 +1073,7 @@ def evaluer_kjoring(args: argparse.Namespace) -> int:
             "tidligere_oppgitt": args.tidligere_treffprosent / 100 if args.tidligere_treffprosent else None,
         },
     }
+    evaluering["sammenligning_med_tidligere"] = _sammenligning(evaluering["treffprosent"])
     porter = rapport["porter"]
     # Kravet gjelder stikkprøven før OCR alene, slik at den kan sammenlignes med den forrige.
     porter["stikkprove_minst_24_vurdert"] = {
@@ -819,12 +1118,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="NAVN=STI til en annen datakilde for lekkasjekontrollen. Kan gjentas.")
     k.add_argument("--krev-kilde", action="append", default=[], metavar="NAVN",
                    help="Kilde som må være med i lekkasjekontrollen og ha grupper. Kan gjentas.")
+    k.add_argument("--ugyldige-kandidater", type=Path, default=None,
+                   help="Registeret fra ml009_ugyldige_kandidater.py (de 15 gamle kandidatene)")
     k.add_argument("--split-fro", type=int, default=None, help="Serverens split-frø (forventet split)")
     k.add_argument("--forvent-unike", type=int, default=768)
     k.add_argument("--rehash-antall", type=int, default=5)
     k.add_argument("--antall", type=int, default=MIN_VURDERT, help="Funn per stikkprøve")
     k.add_argument("--fro-stikkprove", type=int, default=STANDARD_FRO_STIKKPROVE)
-    k.add_argument("--kjor-tester", action="store_true", help="Kjør pytest training/tests til slutt")
+    k.add_argument("--kjor-tester", action="store_true",
+                   help="Kjør pytest training/tests, scripts og server til slutt")
     k.add_argument("--ut", type=Path, required=True, help="Ny, tom mappe utenfor git-arbeidstreet")
     g = sub.add_parser("godkjente", help="Lag 06_alle_ocr_godkjente for en kjøring som allerede finnes")
     g.add_argument("--ut", type=Path, required=True, help="Mappen fra `kjor`")
