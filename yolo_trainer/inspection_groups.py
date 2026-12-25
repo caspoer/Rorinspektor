@@ -196,23 +196,19 @@ def resolve_split_groups(
             "eller bygg med allow_video_split for et eksperiment (fryseporten feiler da).",
         )
 
+    # Alle rader kobler, også videoer uten bilder i datasettet. Ellers kan to
+    # grupper som er samme inspeksjon havne i hver sin splitt.
     union = _UnionFind()
+    for groups in (*groups_of.values(), *groups_of_key.values()):
+        ordered = sorted(groups)
+        union.add(ordered[0])
+        for other in ordered[1:]:
+            union.add(other)
+            union.union(ordered[0], other)
     relevant = video_ids & set(groups_of)
     used_groups = {group for video in relevant for group in groups_of[video]}
-    for group in used_groups:
-        union.add(group)
-    merged = 0
-    several = 0
-    for video in sorted(relevant):
-        groups = sorted(groups_of[video])
-        if len(groups) > 1:
-            several += 1
-        for other in groups[1:]:
-            merged += union.union(groups[0], other)
-    for key in sorted(groups_of_key):
-        groups = sorted(group for group in groups_of_key[key] if group in used_groups)
-        for other in groups[1:]:
-            merged += union.union(groups[0], other)
+    several = sum(len(groups_of[video]) > 1 for video in relevant)
+    merged = len(used_groups) - len({union.find(group) for group in used_groups})
 
     split_group: dict[str, str] = {}
     for video in sorted(video_ids):

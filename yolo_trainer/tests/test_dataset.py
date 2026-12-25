@@ -8,6 +8,7 @@ from pathlib import Path
 import yolo_trainer.config as config
 from yolo_trainer.config import TrainerError
 from yolo_trainer.dataset import build_dataset, load_dataset, verify_fingerprint, verify_locked_files
+from yolo_trainer.inspection_groups import GroupRow, resolve_split_groups
 from yolo_trainer.project import (
     add_frames_to_project,
     confirmed_negatives,
@@ -420,6 +421,22 @@ class InspectionSplitTests(WorkspaceTestCase):
         self.assertEqual(result["manifest"]["videoGroups"]["vid1"], "ZZ9001")
         splits = self._files_by_video(result)
         self.assertEqual(splits["vid0"], splits["vid1"])
+
+    def test_video_outside_dataset_still_connects_groups(self) -> None:
+        # v2 har ingen bilder i datasettet, men viser at A og B er samme inspeksjon.
+        def resolve(rows):
+            return resolve_split_groups(
+                {"v1", "v3"}, rows, allow_video_fallback=False, path=Path("inspection_groups.csv")
+            )
+
+        by_video = resolve([GroupRow(2, "v1", "A", None), GroupRow(3, "v2", "A", None),
+                            GroupRow(4, "v2", "B", None), GroupRow(5, "v3", "B", None)])
+        by_key = resolve([GroupRow(2, "v1", "A", None), GroupRow(3, "v2", "A", "k"),
+                          GroupRow(4, "v4", "B", "k"), GroupRow(5, "v3", "B", None)])
+        for result in (by_video, by_key):
+            self.assertEqual(result.split_group, {"v1": "A", "v3": "A"})
+            self.assertEqual(result.aliases, {"A": "A", "B": "A"})
+            self.assertEqual(result.merged_groups, 1)
 
     def test_conflicting_video_keys_are_rejected(self) -> None:
         self.make_project(write_groups=False)
