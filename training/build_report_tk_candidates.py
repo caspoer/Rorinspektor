@@ -560,6 +560,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         chosen, chosen_rank, ocr_values, missing_on_disk, invalid_seen = None, 0, [], 0, 0
         chosen_date: str | None = None
         date_rejected: list[float | None] = []
+        ocr_candidates: list[dict] = []  # samme rekkefølge og lengde som ocr_values
         for rank, candidate in enumerate(_video_candidates(finding), 1):
             candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
             if not candidate.get("video_frame") or not candidate_path.is_file():
@@ -577,6 +578,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 date_rejected.append(value)
                 continue
             ocr_values.append(value)
+            ocr_candidates.append(candidate)
             if value is not None and abs(value - position) <= ocr_tolerance_m:
                 chosen, chosen_rank, chosen_date = candidate, rank, video_date
                 break
@@ -595,10 +597,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 review_id = f"MOCR-{len(manual_rows) + 1:04d}"
                 manual_dir.mkdir(exist_ok=True)
                 images = []
-                readable = [c for c in _video_candidates(finding)
-                            if c.get("video_frame") and (parsed_dir / str(c["video_frame"])).is_file()
-                            and not is_invalid(parsed_dir / str(c["video_frame"]))]
-                for rank, candidate in enumerate(readable, 1):
+                for rank, candidate in enumerate(ocr_candidates, 1):
                     src = parsed_dir / str(candidate["video_frame"])
                     name = f"{group}__{review_id}_k{rank}{src.suffix.lower() or '.jpg'}"
                     shutil.copy2(src, manual_dir / name)
@@ -611,7 +610,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 manual_rows.append({
                     "report_group": report_group_of[id(finding)],
                     "report_finding_index": str(finding_index[id(finding)]),
-                    "candidate_video_ids": ";".join(str(c.get("video_id") or "") for c in readable),
+                    "candidate_video_ids": ";".join(str(c.get("video_id") or "") for c in ocr_candidates),
                     "video_link_status": status,
                     "video_link_notes": notes,
                     "review_id": review_id,
@@ -623,7 +622,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                     "report_text": str(finding.get("observasjon", "")),
                     "candidate_images": ";".join(images),
                     "candidate_scores": ";".join(
-                        "" if c.get("score") is None else f"{float(c['score']):.4f}" for c in readable),
+                        "" if c.get("score") is None else f"{float(c['score']):.4f}" for c in ocr_candidates),
                     "ocr_video_positions_m": ";".join("uleselig" if v is None else f"{v:.2f}" for v in ocr_values),
                     "ocr_report_photo_position_m": _fmt_m(photo_ocr),
                     "reference_photo": reference,

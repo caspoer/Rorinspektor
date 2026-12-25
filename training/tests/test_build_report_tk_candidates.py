@@ -463,6 +463,21 @@ def test_datokontroll_velger_kandidat_med_samme_dato(tmp_path):
     assert len(rows) == 1 and rows[0]["video_candidate_rank"] == "2"
 
 
+def test_manuell_kontroll_utelater_kandidat_fra_annen_inspeksjonsdato(tmp_path):
+    # k1 er avvist på dato. Ble den eksportert, pekte bildene og OCR-listen på ulike kandidater.
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3), ("k2.jpg", 0.7, None)], photo_ocr=6.3)
+    photo = json.loads((parsed / "findings_with_video.json").read_text(encoding="utf-8"))[0]["image"]
+    dates = {"k1.jpg": "18-03-2026", "k2.jpg": "24-03-2025", Path(photo).name: "24-03-2025"}
+    out = tmp_path / "out"
+    build(parsed, out, tmp_path / "map.local.json", [], None, 6,
+          date_reader=lambda p: dates.get(Path(p).name))
+    row = _manual(out)[0]
+    images = row["candidate_images"].split(";")
+    assert row["ocr_video_positions_m"] == "uleselig" and len(images) == 1
+    assert row["candidate_scores"] == "0.7000"
+    assert (out / "manual_ocr_check" / images[0]).read_bytes() == (parsed / "video_frames" / "k2.jpg").read_bytes()
+
+
 def test_uleselig_dato_avgjor_ingenting(tmp_path):
     parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
     build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6,
