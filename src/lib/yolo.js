@@ -62,6 +62,54 @@ function detectMaterialTransitions(materialPerFrame) {
   return bca
 }
 
+// Only report known schema fields and error categories. FastAPI may include
+// the entire rejected input (including image data) in validation responses.
+function validationField(loc) {
+  if (!Array.isArray(loc) || loc[0] !== 'body') return 'forespørsel'
+  if (loc.length === 2 && ['dim', 'material', 'frames'].includes(loc[1])) return loc[1]
+  if (loc[1] === 'frames' && Number.isInteger(loc[2]) && loc[2] >= 0 && loc[2] < BATCH_SIZE) {
+    if (loc.length === 3) return 'frames[' + loc[2] + ']'
+    if (loc.length === 4 && ['base64Jpeg', 'timeSeconds', 'distanceMeters'].includes(loc[3])) {
+      return 'frames[' + loc[2] + '].' + loc[3]
+    }
+  }
+  return 'forespørsel'
+}
+
+function validationReason(type) {
+  switch (type) {
+    case 'missing': return 'mangler'
+    case 'string_type': return 'må være tekst'
+    case 'float_type':
+    case 'float_parsing':
+    case 'int_type':
+    case 'int_parsing':
+    case 'finite_number': return 'må være et gyldig tall'
+    case 'list_type': return 'må være en liste'
+    case 'json_invalid': return 'ugyldig JSON'
+    default: return 'ugyldig verdi'
+  }
+}
+
+async function analyzeHttpError(res, batchNumber, batchCount) {
+  const batch = 'batch ' + batchNumber + '/' + batchCount
+  if (res.status === 422) {
+    const payload = await res.json().catch(() => null)
+    const detail = Array.isArray(payload?.detail) ? payload.detail : []
+    const fields = [...new Set(detail.slice(0, 10).map(error =>
+      validationField(error?.loc) + ': ' + validationReason(error?.type)
+    ))].slice(0, 4)
+    return new Error('YOLO-server avviste forespørselen (422, ' + batch + '). ' +
+      (fields.length ? fields.join('; ') + '. ' : '') + 'Analysen er ikke fullført.')
+  }
+  if (res.status === 503) {
+    return new Error('YOLO-server svarte 503 (' + batch + '). ' +
+      'Modellen eller serveren er ikke tilgjengelig for analyse. Kontroller /health og inference.operationalReady.')
+  }
+  return new Error('YOLO-server svarte ' + res.status + ' (' + batch +
+    '). Analysen er ikke fullført.')
+}
+
 export async function analyzeFrames(frames, jobInfo, onProgress) {
   const url = getServerUrl()
   if (!url) throw new Error('YOLO server-URL mangler. Gå til Innstillinger → AI-leverandør og legg inn server-URL.')
@@ -82,13 +130,15 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
           timeSeconds: f.timeSeconds,
           distanceMeters: f.distanceMeters,
         })),
-        dim: jobInfo.dim,
+        dim: typeof jobInfo.dim === 'number' && Number.isFinite(jobInfo.dim)
+          ? String(jobInfo.dim)
+          : jobInfo.dim,
         material: jobInfo.material || jobInfo.rortype || 'Plast',
       }),
     })
 
     if (!res.ok) {
-      throw new Error(`YOLO-server svarte ${res.status}. Sjekk at serveren kjører og URL er riktig.`)
+      throw await analyzeHttpError(res, b + 1, batches.length)
     }
 
     const data = await res.json()
