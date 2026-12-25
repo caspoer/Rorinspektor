@@ -12,7 +12,7 @@ Excel-rapport.
 src/            React 19 + Vite frontend (Capacitor → Android APK)
   pages/        Jobb → NewJob → Analyze → Review → Report, pluss Dataset/Settings
   lib/ai.js     Velger AI-motor basert på innstilling (claude | gemini | yolo)
-  lib/anthropic.js, gemini.js   Kaller Anthropic/Google direkte fra klienten
+  lib/anthropic.js, gemini.js   Lager AI-forespørselen; lib/aiApi.js sender den til app_server
   lib/yolo.js   Kaller egen FastAPI-server for lokal/egentrent deteksjon
   lib/storage.js  Jobber/innstillinger i localStorage, treningsdatasett i IndexedDB
 
@@ -30,17 +30,18 @@ colab_yolo_training.ipynb   Tren YOLOv8 på GPU i Google Colab fra app-eksporter
 
 **Tre AI-motorer, valgfritt per bruker** (Innstillinger → AI-motor):
 
-1. **Claude** (Anthropic, standard) — sender frames direkte fra enheten til Anthropic sin API.
-2. **Gemini** (Google) — samme mønster, gratis kvote.
+1. **Claude** (Anthropic, standard) — sender frames via `app_server` til Anthropic sin API.
+2. **Gemini** (Google) — samme mønster.
 3. **YOLOv8** — kjører mot en selvhostet FastAPI-server (Render/Railway/Docker/egen VM).
    Serveren har også trenings-endepunkter: brukerens bekreftede funn i appen kan
    sendes til `/train` for å finetune en egen deteksjonsmodell, slik at man over
    tid kan gå bort fra betalte cloud-kall.
 
-Alle tre er **bring-your-own-key** — nøkler/URL legges inn i Innstillinger og
-lagres kun lokalt på enheten (`localStorage`), ikke i et delt backend.
-Se [ANDROID_BYGG.md](ANDROID_BYGG.md) for hvorfor en delt nøkkel aldri bør
-bakes inn i en distribuert APK.
+Nøklene til Claude og Gemini ligger bare på appserveren
+(`APP_ANTHROPIC_API_KEY` og `APP_GEMINI_API_KEY`). Klienten kaller
+`POST /api/ai/claude` eller `/api/ai/gemini`, som krever innlogging, og får bare
+teksten tilbake. Modellen velges på serveren. URL til YOLO-serveren legges
+fortsatt inn i Innstillinger.
 
 ## Kom i gang
 
@@ -49,8 +50,9 @@ npm install
 npm run dev          # web, http://localhost:5173
 ```
 
-Legg Anthropic-nøkkel i `.env` (kun for lokal utvikling, se `.env.example`)
-eller under Innstillinger i appen.
+Appen krever også at appserveren kjører (`npm run app-server`). Legg AI-nøklene i
+`.env` i prosjektmappen, se `.env.example`. Bruk aldri `VITE_` foran en nøkkel,
+for slike verdier bygges inn i klienten.
 
 For Android-bygg, se [ANDROID_BYGG.md](ANDROID_BYGG.md).
 For YOLO-serveren, se [server/README.md](server/README.md).
@@ -73,6 +75,11 @@ Viktige servervariabler:
 - `APP_OPERATIONAL_MODEL_DIR`: katalogen der en eksplisitt godkjent modell
   distribueres som `best.pt` og `model_contract.json`. Standard er `server/`.
 - `APP_ALLOWED_ORIGINS`: kommaseparerte nettleser-origin som får bruke API-et.
+- `APP_ANTHROPIC_API_KEY` og `APP_GEMINI_API_KEY`: AI-nøkler. Uten nøkkel er
+  motoren slått av, og appen viser at den ikke er satt opp.
+- `APP_ANTHROPIC_MODEL` og `APP_GEMINI_MODEL`: valgfri overstyring av modell.
+
+`npm run app-server` leser `.env` hvis filen finnes (krever Node.js 22.16 eller nyere).
 
 Ved import av en ny review-kø tar serveren automatisk én full databasebackup
 før køen opprettes, og en ny backup rett før kontrollert cutover. Begge
@@ -141,7 +148,7 @@ promoteres til flerklassedatasett, fordi «ingen TK/RE» ikke betyr «ingen RB/F
 
 ## Sikkerhet
 
-- API-nøkler er bring-your-own-key og lagres kun lokalt — se over.
+- AI-nøkler ligger bare i miljøet til `app_server`, aldri i klienten — se over.
 - `server/main.py` har **ingen autentisering**. `ALLOWED_ORIGINS`
   (kommaseparert) kan settes som miljøvariabel for å begrense hvilke
   nettsteder som kan lese svar fra serveren via nettleser; dette stopper ikke

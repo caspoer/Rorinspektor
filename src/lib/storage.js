@@ -223,13 +223,13 @@ export function saveSettings(settings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
 }
 
-export function getApiKey() {
-  const key = getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
-  return key.trim()
-}
-
-export function getGeminiKey() {
-  return (getSettings().geminiApiKey || '').trim()
+// AI-nøkler ligger på appserveren. Eldre versjoner lagret dem på enheten.
+export function removeStoredAiKeys() {
+  const settings = getSettings()
+  if (!('apiKey' in settings) && !('geminiApiKey' in settings)) return
+  delete settings.apiKey
+  delete settings.geminiApiKey
+  saveSettings(settings)
 }
 
 export function getFrameInterval() {

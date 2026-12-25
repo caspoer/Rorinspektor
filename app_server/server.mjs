@@ -6,6 +6,7 @@ import { basename, dirname, extname, resolve } from 'node:path'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
+import { createAiProxy } from './aiProxy.mjs'
 import { clearSessionCookie, newSessionToken, normalizeEmail, parseCookies, passwordRecord, sessionCookie, tokenHash, verifyPassword } from './auth.mjs'
 import { json, nowIso, openDatabase, parseJson } from './db.mjs'
 import { approvalChecklistComplete, REPORT_REVIEW_CHECKLIST_VERSION, REPORT_SCHEMA_VERSION, validateReportSnapshot } from '../src/lib/reportSnapshot.js'
@@ -694,7 +695,9 @@ export function createAppServer({
   secureCookies = false,
   sessionTtlMs = 12 * 60 * 60 * 1000,
   maxUploadBytes = DEFAULT_UPLOAD_LIMIT,
+  ai = {},
 } = {}) {
+  const aiProxy = createAiProxy(ai)
   const db = openDatabase(dbPath)
   const uploads = resolve(storageDir)
   const tempUploads = resolve(uploads, '.tmp')
@@ -983,6 +986,12 @@ export function createAppServer({
 
       if (req.method === 'GET' && pathname === '/api/auth/me') {
         return sendJson(res, 200, { user: publicUser(authenticate(req)) }, headers)
+      }
+
+      if (pathname.startsWith('/api/ai/')) {
+        if (req.method !== 'GET') assertMutationOrigin(req)
+        authenticate(req)
+        return await aiProxy.handle(req, res, { pathname, headers })
       }
 
       if (req.method === 'POST' && pathname === '/api/users') {
@@ -2169,6 +2178,12 @@ export function startFromEnvironment() {
     allowedOrigins,
     secureCookies: process.env.APP_SECURE_COOKIES === 'true',
     maxUploadBytes: Number(process.env.APP_MAX_UPLOAD_BYTES || DEFAULT_UPLOAD_LIMIT),
+    ai: {
+      anthropicApiKey: process.env.APP_ANTHROPIC_API_KEY,
+      geminiApiKey: process.env.APP_GEMINI_API_KEY,
+      anthropicModel: process.env.APP_ANTHROPIC_MODEL,
+      geminiModel: process.env.APP_GEMINI_MODEL,
+    },
   })
   app.server.listen(port, host, () => console.log(`[app-api] http://${host}:${port}`))
   return app

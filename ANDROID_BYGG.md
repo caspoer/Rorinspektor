@@ -49,17 +49,12 @@ npm run android:sync        # Bygger web + synkroniserer til Android
 
 Deretter bygg APK på nytt i Android Studio eller med Gradle.
 
-## API-nøkkel på Android
+## AI-nøkler og Android
 
-**Ikke bygg inn en delt API-nøkkel i APK-en for produksjon.** En nøkkel satt via
-`.env` (`VITE_ANTHROPIC_API_KEY`) bakes inn i JS-bundlen ved `npm run build` og
-kan hentes ut av hvem som helst som pakker ut/dekompilerer APK-en — de bruker
-da din Anthropic-konto og faktureres deg.
+APK-en inneholder ingen AI-nøkler, og appen spør ikke etter dem. Alt i en APK kan
+pakkes ut, så nøklene ligger bare på appserveren (se README.md). Legg aldri en
+nøkkel i en variabel som starter med `VITE_`, for den bygges inn i APK-en.
 
-Den tiltenkte løsningen er **bring-your-own-key**: hver bruker legger inn sin
-egen Anthropic-/Gemini-nøkkel under **Innstillinger** i appen. Nøkkelen lagres
-kun lokalt på enheten (`localStorage`) og sendes direkte fra enheten til
-Anthropic/Google — den går aldri via en delt server.
-
-`.env`/`VITE_ANTHROPIC_API_KEY` bør kun brukes som en midlertidig snarvei
-under lokal utvikling (`npm run dev`), aldri i en APK som distribueres videre.
+Appen kaller appserveren på relative adresser (`/api/...`). En APK bygget med
+`capacitor.config.json` slik den er nå, har ingen serveradresse og når derfor ikke
+appserveren. Det gjelder innlogging og all annen bruk av API-et, ikke bare AI.

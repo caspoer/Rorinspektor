@@ -1,12 +1,9 @@
 import { OBSERVATIONS } from '../constants/observations.js'
-import { getApiKey } from './storage.js'
+import { generateText } from './aiApi.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
 export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = []) {
-  const API_KEY = getApiKey()
-  if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
-
   const BATCH_SIZE = 5
   const results = []
   const batches = []
@@ -23,16 +20,13 @@ export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = 
     if (normalFrames.length > 0) {
       content.push({ type: 'text', text: `REFERANSEBILDER — normalt rør uten avvik (${normalFrames.length} stk). Bruk disse til å forstå hva normalt ser ut i dette rørsystemet:` })
       for (const b64 of normalFrames) {
-        content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } })
+        content.push({ type: 'image', data: b64 })
       }
       content.push({ type: 'text', text: '--- FRAMES TIL ANALYSE:' })
     }
 
     for (const frame of batch) {
-      content.push({
-        type: 'image',
-        source: { type: 'base64', media_type: 'image/jpeg', data: frame.base64Jpeg },
-      })
+      content.push({ type: 'image', data: frame.base64Jpeg })
       content.push({
         type: 'text',
         text: `Frame ved ${frame.timeSeconds.toFixed(1)}s / ${frame.distanceMeters}m fra start`,
@@ -71,31 +65,7 @@ Regler:
 - confidence er 0-100`,
     })
 
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': API_KEY,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
-        max_tokens: 1500,
-        messages: [{ role: 'user', content }],
-      }),
-    })
-
-    if (!res.ok) {
-      const err = await res.text()
-      if (res.status === 401) {
-        throw new Error('API-nøkkel ugyldig (401). Sjekk at nøkkelen i Innstillinger starter med sk-ant- og er aktiv på console.anthropic.com.')
-      }
-      throw new Error(`Anthropic API feil: ${res.status} ${err}`)
-    }
-
-    const data = await res.json()
-    const text = data.content?.find(b => b.type === 'text')?.text || '[]'
+    const text = await generateText('claude', content)
     const clean = text.replace(/```json|```/g, '').trim()
 
     try {
@@ -127,27 +97,13 @@ Regler:
 }
 
 export async function generateReport(job, confirmedObs) {
-  const API_KEY = getApiKey()
-  if (!API_KEY) throw new Error('API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Anthropic API-nøkkel')
-
   const obsText = confirmedObs
     .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad}`)
     .join('\n')
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': API_KEY,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: 'claude-sonnet-4-5',
-      max_tokens: 1000,
-      messages: [{
-        role: 'user',
-        content: `Skriv en profesjonell rørinspeksjonsrapport på norsk (RIN T25:2012).
+  return generateText('claude', [{
+    type: 'text',
+    text: `Skriv en profesjonell rørinspeksjonsrapport på norsk (RIN T25:2012).
 
 Jobb:
 Kunde: ${job.kunde}
@@ -167,10 +123,5 @@ Skriv:
 3. Anbefalt tiltak
 
 Faglig og kortfattet. Ingen intro som "Her er rapporten".`,
-      }],
-    }),
-  })
-
-  const data = await res.json()
-  return data.content?.find(b => b.type === 'text')?.text || 'Rapport ikke tilgjengelig.'
+  }])
 }

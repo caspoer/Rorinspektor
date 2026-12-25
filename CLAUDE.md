@@ -49,6 +49,13 @@ Codex arbeider med Node.js-app, database, rapportflyt, PDF, operatørgodkjenning
 
 Hvis en nødvendig endring berører en låst fil, dokumenter forslaget i en ny fil under `.codex_review/` i stedet for å endre den låste filen.
 
+### Unntak: AI-nøkler ut av klienten (godkjent av Casper 2026-12-25)
+
+Casper har opphevet låsen for disse filene, bare for å flytte AI-kallene til appserveren:
+`app_server/server.mjs` (ruten `/api/ai/` og miljøvariablene), `src/lib/storage.js` (fjernet
+nøkkellesing, sletting av lagrede nøkler) og `src/pages/NewJob.jsx` (varsel om AI-oppsett).
+Alle andre endringer i disse filene følger fortsatt låsen over.
+
 ## Leveranseformat fra Claude
 
 Oppgi alltid:
