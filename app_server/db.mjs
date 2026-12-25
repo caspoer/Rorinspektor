@@ -84,6 +84,22 @@ export function openDatabase(dbPath) {
     const violations = db.prepare('PRAGMA foreign_key_check').all()
     if (violations.length) throw new Error('Migrering av vurderingskøens beslutninger brøt databasens fremmednøkler.')
   }
+  // Add video provenance after the pre-existing legacy queue migration.
+  const videoColumns = {
+    video_id: "TEXT NOT NULL DEFAULT ''",
+    video_sha256: "TEXT NOT NULL DEFAULT ''",
+    video_link_status: "TEXT NOT NULL DEFAULT ''",
+    video_link_notes: "TEXT NOT NULL DEFAULT ''",
+    report_group: "TEXT NOT NULL DEFAULT ''",
+    video_link_confirmed: 'INTEGER NOT NULL DEFAULT 0',
+    invalidated_reason: "TEXT NOT NULL DEFAULT ''",
+  }
+  for (const table of ['dataset_items', 'review_queue_items']) {
+    const existingColumns = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name))
+    for (const [column, definition] of Object.entries(videoColumns)) {
+      if (!existingColumns.has(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+    }
+  }
   const reviewQueueColumns = new Set(db.prepare('PRAGMA table_info(review_queues)').all().map(column => column.name))
   const reviewQueueMigrations = {
     import_backup_name: "TEXT NOT NULL DEFAULT ''",

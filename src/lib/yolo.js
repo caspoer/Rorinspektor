@@ -161,6 +161,11 @@ export async function startTraining(datasetEntries, epochs = 50, datasetVersion 
       source_file: e.source_file || '',
       group_id: e.group_id || '',
       inspection_group: e.inspection_group || '',
+      video_id: e.video_id || '',
+      video_sha256: e.video_sha256 || '',
+      video_link_status: e.video_link_status || '',
+      video_link_confirmed: e.video_link_confirmed === true,
+      report_group: e.report_group || '',
       verified: e.verified === true,
       negative_confirmed: e.negative_confirmed === true,
     })))
