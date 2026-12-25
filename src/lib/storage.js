@@ -185,9 +185,10 @@ export async function getFrozenTrainingDataset() {
     throw new Error('Datasettversjonen må kontrolleres og fryses før trening.')
   }
   const remote = await appApi.listDatasetItems(activeDatasetVersionId)
+  if ((remote.items || []).some(item => item.invalidatedReason && item.split)) throw new Error('Frosset datasett inneholder ugyldiggjorte bilder. Opprett en kontrollert ny versjon før trening.')
   return {
     dataset: { ...activeDatasetVersion },
-    entries: (remote.items || []).flatMap(datasetItemToTrainingEntries),
+    entries: (remote.items || []).filter(item => !item.invalidatedReason).flatMap(datasetItemToTrainingEntries),
   }
 }
 
@@ -418,9 +419,13 @@ function datasetItemToEntry(item) {
     lockedFromReviewQueue: annotations.some(value => Boolean(value.metadata?.reviewQueueId)),
     source_file: metadata.source_file || item.sourceImagePath,
     group_id: item.inspectionGroup,
+    video_id: item.videoId || '', video_sha256: item.videoSha256 || '',
+    video_link_status: item.videoLinkStatus || '', video_link_confirmed: Boolean(item.videoLinkConfirmed),
+    video_link_notes: item.videoLinkNotes || '', report_group: item.reportGroup || '',
+    invalidatedReason: item.invalidatedReason || '',
     split: item.split,
-    verified: item.reviewStatus === 'approved',
-    negative_confirmed: item.isNegative && item.reviewStatus === 'approved',
+    verified: !item.invalidatedReason && item.reviewStatus === 'approved',
+    negative_confirmed: !item.invalidatedReason && item.isNegative && item.reviewStatus === 'approved',
     serverDatasetItemId: item.id,
     serverDatasetVersionId: item.datasetVersionId,
     serverImageFileId: item.imageFileId,
@@ -439,8 +444,11 @@ function datasetItemToTrainingEntries(item) {
       bbox: annotation.bbox || null,
       source_file: metadata.source_file || item.sourceImagePath,
       group_id: item.inspectionGroup,
+      video_id: item.videoId || '', video_sha256: item.videoSha256 || '',
+      video_link_status: item.videoLinkStatus || '', video_link_confirmed: Boolean(item.videoLinkConfirmed),
+      video_link_notes: item.videoLinkNotes || '', report_group: item.reportGroup || '',
       split: item.split,
-      verified: item.reviewStatus === 'approved',
+      verified: !item.invalidatedReason && item.reviewStatus === 'approved',
       negative_confirmed: false,
       serverDatasetItemId: item.id,
       serverDatasetVersionId: item.datasetVersionId,
@@ -482,6 +490,9 @@ async function syncDatasetEntry(entry) {
     clientEntryId: entry.id,
     imageFileId,
     inspectionGroup: entry.group_id || entry.inspection_group || entry.source_file,
+    videoId: entry.video_id || entry.videoId || '', videoSha256: entry.video_sha256 || entry.videoSha256 || '',
+    videoLinkStatus: entry.video_link_status || '', videoLinkNotes: entry.video_link_notes || '',
+    videoLinkConfirmed: entry.video_link_confirmed === true, reportGroup: entry.report_group || '',
     sourceImagePath: entry.source_file || `app:${entry.id}`,
     split: null,
     isNegative,

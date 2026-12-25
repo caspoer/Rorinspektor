@@ -72,7 +72,8 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
    ```
 
    Prosjektet ligger i `yolo_trainer/workspace/projects/zapit-batch-1` med
-   `images/`, `labels/` og `annotations/confirmed_negatives.txt`. Nye
+   `images/`, `labels/`, `annotations/confirmed_negatives.txt` og
+   `annotations/inspection_groups.csv`. Nye
    kandidatframes kan legges til samme prosjekt uten å røre merkede bilder:
 
    ```powershell
@@ -86,10 +87,31 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
 
    - én tett boks per synlig funn, med riktig klasse;
    - TK-boksen dekker bare tilkoblingspunktet, RE bare den lokale overgangen;
-   - tom label-fil = bekreftet negativt bilde;
-   - stem i `annotations/confirmed_negatives.txt` = bekreftet negativt bilde;
+   - stem i `annotations/confirmed_negatives.txt` = bekreftet negativt bilde.
+     Det er den eneste måten å bekrefte et negativt bilde på;
+   - tom label-fil uten markering er **ikke** negativ. Den skiller ikke et
+     vurdert bilde fra et som bare er lagret uten bokser. Slike bilder holdes
+     utenfor, telles som `emptyLabelUnconfirmed` og listes i
+     `empty_label_unconfirmed.txt` i datasettmappen;
    - bilde uten label-fil og uten markering er *umerket* og holdes utenfor;
    - uklart bilde skal EXCLUDE, aldri merkes negativt.
+
+   **Prosjekter laget før 17.12.2026** fikk beskjed om at tom label-fil var
+   nok. Bygg datasettet, gå gjennom `empty_label_unconfirmed.txt`, og før
+   stemmene som virkelig er negative inn i `confirmed_negatives.txt`.
+
+   **Inspeksjonsgrupper.** Før hver `video_id` fra prosjektets `manifest.csv`
+   inn i `annotations/inspection_groups.csv`:
+
+   ```csv
+   video_id,inspeksjonsgruppe,video_key
+   <video_id>,ZZ9001,<SHA-256 eller V-<16 heks>>
+   ```
+
+   `inspeksjonsgruppe` er f.eks. AM-koden (`ZZ9001` over er oppdiktet). `video_key` er valgfri, men gjør at
+   kopier av samme video under ulike navn havner i samme gruppe. Grupper som
+   deler en video (samme `video_id` eller `video_key`), slås sammen. Samme
+   `video_id` med to ulike `video_key` avvises.
 
 4. Bygg datasett:
 
@@ -97,7 +119,11 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
    python -m yolo_trainer.cli build --project zapit-batch-1 --seed 42
    ```
 
-   Splitten skjer på video-ID. Val og test låses med SHA-256 per datasett-ID.
+   Splitten skjer per inspeksjonsgruppe, aldri per videofil. Mangler en video
+   gruppe, nektes byggingen (409). `--allow-video-split` bygger likevel for et
+   eksperiment, men fryseporten feiler, så datasettet kan ikke trenes. Val og
+   test låses med SHA-256 per datasett-ID. `split_manifest.json` har
+   `videoGroups`, `groupAliases` og `splitGrouping`.
 
 5. Sjekk fryseporten:
 
@@ -106,8 +132,8 @@ data, og `YOLO_TRAINER_HOST`/`YOLO_TRAINER_PORT` for å overstyre adressen.
    ```
 
    Porten krever minst 20 bokser per klasse, klasseforhold ≤ 3, minst 20
-   bekreftede negativer, og hver klasse og negativer i hver splitt. Trening
-   nektes til porten er bestått.
+   bekreftede negativer, hver klasse og negativer i hver splitt, og at hver
+   video har inspeksjonsgruppe. Trening nektes til porten er bestått.
 
 6. Start trening:
 

@@ -5,6 +5,10 @@ commit `e94d4e5`). Alle 12 automatiske porter var bestått; de to manuelle porte
 venter på vurdering. Kjøringen avdekket tre svakheter i verktøyene, som er rettet
 i avsnittet *Endringer etter første kjøring*. Ingen modelltrening. Ikke merget.
 
+Oppfølging 23.12.2026: ML-009 Final Validation (ugyldige kandidater, gjenbruk,
+sporbarhet, uavhengig stikkprøve) har egen kjøreplan i
+`ML009_FINAL_VALIDERING_20261223.md`. Den erstatter kjøreplanen nedenfor.
+
 ## Endringer etter første kjøring (17.12.2026)
 
 Første kjøring ga 12 OCR-godkjente rader i køen. Utvalget etter OCR fikk bare 3
@@ -65,7 +69,8 @@ inspeksjon. Dette er kontrollert i koden:
 
 | Kilde | Gruppenavn | Hvor |
 |---|---|---|
-| Eldre datasett / Zapit-kø / frosset gruppesplitt | inspeksjonskoden (to bokstaver + fire siffer) | `build_zapit_review_queue.py`, `.codex_review/tk_re_group_split_v3_20260819.csv` |
+| Eldre datasett / frosset gruppesplitt | inspeksjonskoden (to bokstaver + fire siffer) | `.codex_review/tk_re_group_split_v3_20260819.csv` |
+| Zapit-kø | `#` + inspeksjonskoden, første del av bildenavnet (104 av 115 rader i køen fra 20.08) | `build_zapit_review_queue.py::inspection_group` |
 | Videovurderingsbatcher | `G-<16 heks>` | `scripts/pseudonymize_zapit_media.py` (gren `feature/review-app-vurdering`) |
 | Rapportkøen | `RPT-xxxx` | `build_report_tk_candidates.py` |
 
@@ -73,13 +78,18 @@ Hver kilde kan være lekkasjefri for seg og likevel lekke samlet.
 `kildelekkasje.py` kobler gruppene med union-find:
 
 - gruppe – video: `video_sha256`, `video_id`, `media_id`, `candidate_video_ids` (VideoID slås opp til SHA-256)
-- gruppe – inspeksjon: gruppenavnet er en inspeksjonskode, eller kolonnen `inspeksjonskode`/`original_group`
+- gruppe – inspeksjon: gruppenavnet er en inspeksjonskode, med eller uten `#` foran, eller kolonnen `inspeksjonskode`/`original_group`
 - video – inspeksjon: koden i originalnavnet i koblingstabellen
 - gruppe – bilde: `image_sha256`, `source_image_sha256` eller `sha256` (som i serverens `split_manifest.csv`)
 
 Split per gruppe er enten **faktisk** (kolonnen `split`) eller **forventet**
 (`--fro`, samme formel som serveren; testen sammenligner med serverfunksjonen
 for 900 gruppenavn og 3 frø). Uten split konkluderer kontrollen ikke.
+
+**Rettet i fase 1 (gren `claude/fase1-fundament`):**
+
+- **`#`-koder.** Før rettingen godtok koden bare koder uten `#`. Grupper fra Zapit-køen ble derfor ikke koblet til samme inspeksjon i andre kilder, og en lekkasje mellom dem ville ikke blitt funnet. Kjøringen 17.12 hadde ikke Zapit-køen med (kildene var `rapportko`, `manuell_ocr` og `frosset`), så resultatet der er ikke påvirket.
+- **Krevde kilder.** `--krev-kilde NAVN` gjør at porten ikke består når en kilde som skal være med, mangler eller er uten grupper. Kontrollen er bare så god som kildene den får.
 
 ## Stikkprøvene: før og etter OCR
 
@@ -119,6 +129,8 @@ python training\ml009_2_lokal_validering.py kjor ^
   --kilde frosset=.codex_review\tk_re_group_split_v3_20260819.csv ^
   --kilde videobatch="<zapit_review_inventory_*.csv>" ^
   --kilde zapit="<zapit_tk_re_review_queue.csv>" ^
+  --kilde server="<serverens split_manifest.csv, hvis et datasett er bygd>" ^
+  --krev-kilde frosset --krev-kilde videobatch --krev-kilde zapit ^
   --split-fro <splitSeed fra det frosne splitmanifestet> ^
   --kjor-tester ^
   --ut C:\rorinspektor-training\ml009_2_validering_20261218
@@ -126,7 +138,10 @@ python training\ml009_2_lokal_validering.py kjor ^
 
 `--kilde` gjentas for hver datakilde som kan havne i samme treningssett. Enhver
 CSV med en gruppekolonne (`group_id`, `inspection_group`, `group`, `gruppe` eller
-`source_file`) kan brukes, også serverens `split_manifest.csv`.
+`source_file`) kan brukes, også serverens `split_manifest.csv`. Ta med
+`--krev-kilde` for hver kilde som skal være med, også `server` når den er gitt.
+Da stopper forhåndssjekken hvis en krevd kilde ikke er gitt. Er den gitt, men
+uten grupper, består ikke lekkasjeporten.
 
 Manuell vurdering: åpne `05_stikkprove_for_ocr\stikkprove.csv` og
 `06_alle_ocr_godkjente\stikkprove.csv` med kontaktarkene, og fyll ut
@@ -215,7 +230,10 @@ Ikke kjørt: npm-testene. Ingen JavaScript er endret i denne leveransen.
 3. VideoID-ene i `review_inventory.csv` fra `pseudonymize_zapit_media.py` antas å
    være de samme som i `video_mapping.local.csv`. Er de ikke det, teller
    rapporten dem i `videoid_ukjent_i_koblingstabell`, og koblingen via video
-   mangler for de radene.
+   mangler for de radene. Fra 24.12.2026 gjør det også at
+   `ingen_lekkasje_mellom_splitter` ikke er bestått, og at `kildelekkasje.py`
+   svarer ikke ok, fordi samme video eller inspeksjon i andre kilder da ikke kan
+   oppdages.
 
 ## Beslutninger som trenger Casper
 

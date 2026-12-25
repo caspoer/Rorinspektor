@@ -54,6 +54,7 @@ export default function ReviewQueue() {
   const [decision, setDecision] = useState('PENDING')
   const [boxes, setBoxes] = useState([])
   const [note, setNote] = useState('')
+  const [videoLinkConfirmed, setVideoLinkConfirmed] = useState(false)
   const [drawerDecision, setDrawerDecision] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -66,6 +67,7 @@ export default function ReviewQueue() {
     setDecision(initialDecision)
     setBoxes((item?.annotations || []).map(annotation => annotation.bbox))
     setNote(item?.reviewerNote || '')
+    setVideoLinkConfirmed(Boolean(item?.videoLinkConfirmed))
   }
 
   useEffect(() => {
@@ -139,7 +141,7 @@ export default function ReviewQueue() {
 
   const chooseDecision = (nextDecision) => {
     const selectedQueue = queues.find(queue => queue.id === queueId)
-    if (!current || current.promotedDatasetItemId || !selectedQueue?.cutoverAt) return
+    if (!current || current.invalidatedReason || current.promotedDatasetItemId || !selectedQueue?.cutoverAt) return
     const definition = DECISIONS[nextDecision]
     if (!definition || !current.allowedDecisions.includes(nextDecision)) return
     if (nextDecision === 'EXCLUDE' || nextDecision === 'NEGATIVE') {
@@ -166,6 +168,7 @@ export default function ReviewQueue() {
         decision,
         annotations: decisionAnnotations(decision, boxes),
         reviewerNote: note.trim(),
+        videoLinkConfirmed,
       })
       const updatedItems = items.map(item => item.id === result.item.id ? result.item : item)
       const nextVisible = filterItems(updatedItems, filter)
@@ -218,7 +221,11 @@ export default function ReviewQueue() {
   const selectedDataset = datasets.find(dataset => dataset.id === datasetId)
   const queueReady = Boolean(selectedQueue?.cutoverAt)
   const currentDefinition = DECISIONS[decision]
-  const canSave = queueReady && current && !current.promotedDatasetItemId && decision !== 'PENDING'
+  const unresolvedVideo = Boolean(current?.reportGroup || current?.videoLinkStatus)
+    && (!['entydig', 'tvetydig'].includes(current.videoLinkStatus) || !current.videoId || !current.videoSha256)
+  const canSave = queueReady && current && !current.invalidatedReason && !current.promotedDatasetItemId && decision !== 'PENDING'
+    && (!unresolvedVideo || decision === 'EXCLUDE')
+    && (current.videoLinkStatus !== 'tvetydig' || decision === 'EXCLUDE' || videoLinkConfirmed)
     && (currentDefinition?.count === 0 || boxes.length === currentDefinition?.count)
 
   return (
@@ -323,6 +330,17 @@ export default function ReviewQueue() {
                 <dt style={{ color: T.textMuted }}>Revisjon</dt><dd style={{ margin: 0, color: T.textBody }}>{current.revision}</dd>
               </dl>
 
+              {current.invalidatedReason && <p role="alert" style={{ color: T.danger }}>Ugyldiggjort: {current.invalidatedReason}. Ikke treningsdata.</p>}
+              {current.videoId && <p style={{ fontSize: 12, color: T.textMuted }}>Video: {current.videoId} · {current.reportGroup || '—'}</p>}
+              {unresolvedVideo && <p role="alert" style={{ color: T.warning }}>Uavklart videoidentitet. Bygg køen på nytt med video-mapping. Posten kan bare ekskluderes, ikke godkjennes.</p>}
+              {!unresolvedVideo && current.videoLinkStatus === 'tvetydig' && (
+                <div style={{ padding: 10, marginBottom: 10, background: T.warningLight, color: T.warning, borderRadius: 8, fontSize: 12 }}>
+                  <strong>Tvetydig videokobling.</strong> {current.videoLinkNotes || 'Kontroller videokilde og rørstrekk.'}
+                  <label style={{ display: 'block', marginTop: 8 }}>
+                    <input type="checkbox" checked={videoLinkConfirmed} disabled={Boolean(current.invalidatedReason || current.promotedDatasetItemId)} onChange={e => setVideoLinkConfirmed(e.target.checked)} /> Jeg har kontrollert at bildet tilhører rapportens rørstrekk.
+                  </label>
+                </div>
+              )}
               <div style={{ padding: '10px 11px', borderRadius: 9, background: T.accentWarmLight, border: `1px solid ${T.accentWarmBorder}`, color: T.accentWarm, fontSize: 11, lineHeight: 1.5 }}>
                 <strong>Boksregel:</strong> {current.boxRule || 'Følg standardregelen for valgt klasse.'}
               </div>
@@ -338,7 +356,7 @@ export default function ReviewQueue() {
                 {Object.entries(DECISIONS).map(([value, definition]) => {
                   const allowed = current.allowedDecisions.includes(value)
                   const selected = decision === value
-                  const enabled = allowed && queueReady && !current.promotedDatasetItemId
+                  const enabled = allowed && queueReady && !current.promotedDatasetItemId && (!unresolvedVideo || value === 'EXCLUDE')
                   return (
                     <button key={value} onClick={() => chooseDecision(value)} disabled={!enabled} style={{ padding: '10px 8px', border: `2px solid ${selected ? definition.color : T.border}`, borderRadius: 9, background: selected ? `${definition.color}14` : T.input, color: enabled ? (selected ? definition.color : T.textBody) : T.textMuted, cursor: enabled ? 'pointer' : 'not-allowed', fontSize: 12, fontWeight: 800, opacity: enabled ? 1 : 0.45 }}>
                       {definition.label}{definition.count ? ` · ${definition.count} ${definition.count === 1 ? 'boks' : 'bokser'}` : ''}
@@ -368,7 +386,7 @@ export default function ReviewQueue() {
                 </button>
               )}
 
-              {current.decision !== 'PENDING' && current.decision !== 'EXCLUDE' && !current.promotedDatasetItemId && (
+              {current.decision !== 'PENDING' && current.decision !== 'EXCLUDE' && !unresolvedVideo && !current.invalidatedReason && (current.videoLinkStatus !== 'tvetydig' || current.videoLinkConfirmed) && !current.promotedDatasetItemId && (
                 <button onClick={promote} disabled={!queueReady || !selectedDataset || saving} style={{ width: '100%', marginTop: 8, padding: 10, border: `1px solid ${T.successBorder}`, borderRadius: 9, background: queueReady && selectedDataset ? T.successLight : T.input, color: queueReady && selectedDataset ? T.success : T.textMuted, cursor: queueReady && selectedDataset && !saving ? 'pointer' : 'not-allowed', fontSize: 11, fontWeight: 800 }}>
                   Promoter lagret vurdering til {selectedDataset?.semanticVersion || 'datasettutkast'}
                 </button>

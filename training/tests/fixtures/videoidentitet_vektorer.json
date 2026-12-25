@@ -1,0 +1,147 @@
+{
+  "versjon": 1,
+  "beskrivelse": "Delte testvektorer for gruppesammenslåing på videoidentitet (ML-009.2). Alle verdier er syntetiske. Referanseimplementasjon: training/video_identity.py::splittgrupper_fra_rader. Samme vektorer bør kjøres mot app_server/video_identity.mjs::videoSplitGroups og server/dataset_preparation.py::_merge_video_groups, slik at de tre ikke glir fra hverandre.",
+  "regler": [
+    "SHA-256 er den autoritative identiteten: 64 heks-tegn, sammenliknes med små bokstaver.",
+    "VideoID har formatet V-<16 heks> og sammenliknes med store bokstaver. Den er et alias, ikke en avkortet hash.",
+    "En rad med både VideoID og SHA-256 må stemme 1:1 med koblingstabellen og med alle andre slike rader.",
+    "En rad med bare VideoID oversettes til SHA-256 via koblingstabellen eller via rader som har begge feltene.",
+    "Etter oversettelsen må alle nøkler være av samme type. Blanding av SHA-256 og VideoID som ikke kan oversettes, nektes.",
+    "Når en koblingstabell er gitt, nektes en VideoID som ikke står i den.",
+    "Grupper som deler en nøkkel slås sammen transitivt. Splittgruppen er det minste gruppenavnet i komponenten, i Unicode-kodepunktrekkefølge.",
+    "Resultatet skal ikke avhenge av rekkefølgen på radene."
+  ],
+  "feilkategorier": {
+    "format": "ugyldig SHA-256 eller VideoID",
+    "ikke_1_1": "VideoID og SHA-256 stemmer ikke 1:1",
+    "blandet": "SHA-256 og VideoID blandes uten mulig oversettelse",
+    "ukjent": "VideoID finnes ikke i den gitte koblingstabellen",
+    "mangler_gruppe": "rad uten gruppe"
+  },
+  "tilfeller": [
+    {
+      "navn": "samme_sha_i_to_kilder_ulik_bokstavstorrelse",
+      "rader": [
+        {"gruppe": "RPT-0001", "video_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+        {"gruppe": "G-0002", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "forventet": {"G-0002": "G-0002", "RPT-0001": "G-0002"}
+    },
+    {
+      "navn": "transitiv_sammenslaaing",
+      "rader": [
+        {"gruppe": "RPT-0003", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "RPT-0002", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "RPT-0002", "video_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+        {"gruppe": "RPT-0004", "video_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+        {"gruppe": "RPT-0001", "video_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+        {"gruppe": "RPT-0005"}
+      ],
+      "forventet": {"RPT-0001": "RPT-0001", "RPT-0002": "RPT-0002", "RPT-0003": "RPT-0002",
+                    "RPT-0004": "RPT-0002", "RPT-0005": "RPT-0005"}
+    },
+    {
+      "navn": "bro_via_rad_med_begge_felt",
+      "rader": [
+        {"gruppe": "C-1", "video_id": "V-000000000000000A"},
+        {"gruppe": "B-1", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "A-1", "video_id": "V-000000000000000A",
+         "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "forventet": {"A-1": "A-1", "B-1": "A-1", "C-1": "A-1"}
+    },
+    {
+      "navn": "koblingstabell_oversetter_videoid",
+      "koblingstabell": [["V-000000000000000A", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],
+      "rader": [
+        {"gruppe": "G-0001", "video_id": "v-000000000000000a"},
+        {"gruppe": "RPT-0009", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "forventet": {"G-0001": "G-0001", "RPT-0009": "G-0001"}
+    },
+    {
+      "navn": "bare_videoid_uten_koblingstabell",
+      "rader": [
+        {"gruppe": "B", "video_id": "V-000000000000000A"},
+        {"gruppe": "A", "video_id": "V-000000000000000A"},
+        {"gruppe": "C", "video_id": "V-000000000000000B"}
+      ],
+      "forventet": {"A": "A", "B": "A", "C": "C"}
+    },
+    {
+      "navn": "unicode_kodepunktrekkefolge",
+      "rader": [
+        {"gruppe": "Å-1", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "Z-1", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "a-1", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "forventet": {"Z-1": "Z-1", "a-1": "Z-1", "Å-1": "Z-1"}
+    },
+    {
+      "navn": "blandet_uten_oversettelse",
+      "rader": [
+        {"gruppe": "A", "video_id": "V-000000000000000A"},
+        {"gruppe": "B", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "feil": "blandet"
+    },
+    {
+      "navn": "samme_videoid_to_sha",
+      "rader": [
+        {"gruppe": "A", "video_id": "V-000000000000000A",
+         "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "B", "video_id": "V-000000000000000A",
+         "video_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ],
+      "feil": "ikke_1_1"
+    },
+    {
+      "navn": "samme_sha_to_videoid",
+      "rader": [
+        {"gruppe": "A", "video_id": "V-000000000000000A",
+         "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"gruppe": "B", "video_id": "V-000000000000000B",
+         "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "feil": "ikke_1_1"
+    },
+    {
+      "navn": "rad_motsier_koblingstabell",
+      "koblingstabell": [["V-000000000000000A", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],
+      "rader": [
+        {"gruppe": "A", "video_id": "V-000000000000000A",
+         "video_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ],
+      "feil": "ikke_1_1"
+    },
+    {
+      "navn": "ukjent_videoid_med_koblingstabell",
+      "koblingstabell": [["V-000000000000000A", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]],
+      "rader": [
+        {"gruppe": "A", "video_id": "V-000000000000000B"}
+      ],
+      "feil": "ukjent"
+    },
+    {
+      "navn": "avkortet_sha",
+      "rader": [
+        {"gruppe": "A", "video_sha256": "aaaaaaaaaaaaaaaa"}
+      ],
+      "feil": "format"
+    },
+    {
+      "navn": "videoid_feil_lengde",
+      "rader": [
+        {"gruppe": "A", "video_id": "V-123"}
+      ],
+      "feil": "format"
+    },
+    {
+      "navn": "rad_uten_gruppe",
+      "rader": [
+        {"gruppe": "", "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ],
+      "feil": "mangler_gruppe"
+    }
+  ]
+}

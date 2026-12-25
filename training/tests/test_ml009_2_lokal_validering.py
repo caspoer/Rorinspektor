@@ -9,7 +9,11 @@ manifest, lekkasjekontroll og stikkprøver kjører den ekte koden.
 
 Oppsett: 16 rapporter med 6 funn hver. Per rapport: funn 0 uleselig OCR
 (manuell kontroll), funn 1 feil meterstand (avvist), funn 2–4 godkjent,
-funn 5 er ikke TK/RE.
+funn 5 er ikke TK/RE. Alle funn har en strekkoverskrift.
+
+ML-009 Final Validation: registeret over de 15 ugyldige kandidatene lages fra
+en syntetisk gammel kø (egne bilder, ingen er like dagens videoframer), og en
+forrige stikkprøve med to funn gis med --forrige-stikkprove.
 """
 import contextlib
 import csv
@@ -27,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training"))
 
 import ml009_2_lokal_validering as lv  # noqa: E402
+import ml009_ugyldige_kandidater as uk  # noqa: E402
 from build_report_tk_candidates import build  # noqa: E402
 from kildelekkasje import split_for_group  # noqa: E402
 from ml009_stikkprove import main as stikkprove_main  # noqa: E402
@@ -61,6 +66,28 @@ def _adresse(a: int) -> str:
 
 def _kode(a: int) -> str:
     return f"ZZ{9100 + a}"
+
+
+GAMMEL_KO_FELTER = ["review_id", "inspection_group", "observation_bundle", "source_image", "source_path",
+                    "report_code", "report_position_m", "reference_photo", "final_decision"]
+
+
+def lag_gammel_ko(mappe: Path, antall: int = 15, bilde_seed=lambda i: 70000 + i, kode: str = "TK") -> Path:
+    """Gammel TK-kø i formatet fra 17.12.2026 (RTK-xxxx, uten report_class)."""
+    rader = []
+    for i in range(antall):
+        rid = f"RTK-{i + 1:04d}"
+        navn = f"RPT-{i % 4 + 1:04d}__{rid}.jpg"
+        _bilde(mappe / "images" / navn, bilde_seed(i))
+        rader.append({"review_id": rid, "inspection_group": f"RPT-{i % 4 + 1:04d}",
+                      "observation_bundle": f"RPT-{i % 4 + 1:04d}::{i}.00m", "source_image": navn,
+                      "source_path": "", "report_code": kode, "report_position_m": f"{i}.00",
+                      "reference_photo": "", "final_decision": "TKx1"})
+    with (mappe / "report_tk_review_queue.csv").open("w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, fieldnames=GAMMEL_KO_FELTER)
+        w.writeheader()
+        w.writerows(rader)
+    return mappe
 
 
 @pytest.fixture
@@ -109,6 +136,7 @@ def miljo(tmp_path, monkeypatch):
                 "video_kobling_status": "entydig", "video_kobling_merknader": [],
                 "video_frame_kandidater": [{"video_frame": frame, "score": 0.8, "time_s": 2.0 * k,
                                             "video_id": v["VideoID"], "video_sha256": v["SHA256"].lower()}],
+                "strekk_overskrift": "Foto fra K1 til K2",
             })
     oppsummering = {"identitetskilde": "koblingstabell", "funn": len(funn), "rapporter": RAPPORTER,
                     "rapporter_uten_video": 0, "unike_videoer_i_koblingstabell": RAPPORTER,
@@ -147,10 +175,12 @@ def miljo(tmp_path, monkeypatch):
             elif skript == "build_report_tk_candidates.py":
                 verdi = {argv[i]: argv[i + 1] for i in range(1, len(argv) - 1) if argv[i].startswith("--")}
                 kjente_mapper = [Path(argv[i + 1]) for i in range(len(argv)) if argv[i] == "--known-images"]
+                register = verdi.get("--ugyldige-kandidater") if not hooks.get("ignorer_register") else None
                 build(Path(verdi["--parsed-dir"]), Path(verdi["--out"]), Path(verdi["--pseudonym-map"]),
                       kjente_mapper, None, 6, ocr_reader=lambda p: OCR.get(Path(p).name),
                       date_reader=hooks.get("date_reader", lambda p: "2026-01-01"),
-                      require_video_identity="--krev-videoidentitet" in argv)
+                      require_video_identity="--krev-videoidentitet" in argv,
+                      invalid_register=Path(register) if register else None)
                 kode = 0
             elif skript == "ml009_stikkprove.py":
                 kode = stikkprove_main(argv[1:])
@@ -165,12 +195,25 @@ def miljo(tmp_path, monkeypatch):
     monkeypatch.setattr(lv, "tesseract_versjon", lambda: "5.3.0")
     frosset = _ps_csv(tmp_path / "frosset.csv", ["group", "split"],
                       [{"group": _kode(0), "split": split_for_group("RPT-0001", SPLIT_FRO)}])
+    uk.registrer(lag_gammel_ko(tmp_path / "gammel_ko"), tmp_path / "arkiv_ugyldige")
+    register = tmp_path / "arkiv_ugyldige" / uk.REGISTERFIL
+    forrige = tmp_path / "forrige_stikkprove.csv"
+    with forrige.open("w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, fieldnames=["sample_id", "inspection_group", "report_code", "report_position_m",
+                                          "riktig_sted"])
+        w.writeheader()
+        w.writerows([{"sample_id": "ML009-001", "inspection_group": "RPT-0001", "report_code": "TK-PG",
+                      "report_position_m": "3.00", "riktig_sted": "ja"},
+                     {"sample_id": "ML009-002", "inspection_group": "RPT-0002", "report_code": "TK-PG",
+                      "report_position_m": "4.00", "riktig_sted": "nei"}])
     argv = ["kjor", "--koblingstabell", str(mapping), "--inventar", str(inventar), "--unikt-inventar", str(unikt),
             "--rapporter", str(rapporter), "--pseudonym-map", str(tmp_path / "data" / "rapporter.local.json"),
             "--known-images", str(kjente), "--forvent-unike", str(RAPPORTER), "--kilde", f"frosset={frosset}",
-            "--split-fro", str(SPLIT_FRO), "--kjor-tester", "--ut", str(tmp_path / "ut")]
+            "--split-fro", str(SPLIT_FRO), "--ugyldige-kandidater", str(register),
+            "--forrige-stikkprove", str(forrige), "--kjor-tester", "--ut", str(tmp_path / "ut")]
     yield {"argv": argv, "ut": tmp_path / "ut", "kall": kall, "hooks": hooks, "rapporter": rapporter,
-           "oppsummering": oppsummering, "tmp": tmp_path}
+           "oppsummering": oppsummering, "tmp": tmp_path, "register": register, "forrige": forrige,
+           "funn": funn}
     OCR.clear()
 
 
@@ -199,7 +242,7 @@ def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
     assert all(v == lv.BESTATT for k, v in porter.items() if k not in venter), porter
     assert [s["steg"] for s in rapport["steg"]] == [
         "verifiser", "parse_reports", "match_videos", "rapporter_uten_video", "ko", "manifest", "kildelekkasje",
-        "stikkprove_for", "alle_godkjente", "tester"]
+        "stikkprove_for", "alle_godkjente", "gjenbruk_ugyldige", "sporbarhet", "uavhengig_stikkprove", "tester"]
     assert all(s["status"] == "ok" for s in rapport["steg"])
 
     res = rapport["resultater"]
@@ -223,6 +266,29 @@ def test_kjor_gir_delbar_rapport_og_bestatte_porter(miljo, capsys):
     alle = rapport["stikkprover"]["alle_ocr_godkjente"]
     assert alle["utvalgstype"] == "alle_ocr_godkjente" and alle["utvalg"] == alle["rader_i_koen"] == RAPPORTER * 3
     assert "for 48 av 48 rader" in rapport["porter"]["datokontroll"]["grunnlag"].replace("sammenlignet ", "")
+
+    # ML-009 Final Validation
+    assert res["per_klasse_og_inspeksjonsgruppe"]["RPT-0001"] == {"TK": 3, "RE": 0, "manuell_ocr": 1}
+    assert len(res["per_klasse_og_inspeksjonsgruppe"]) == RAPPORTER
+    assert res["ugyldige_ml009_kandidater"]["register_given"] is True
+    assert res["ugyldige_ml009_kandidater"]["candidate_frames_blocked"] == 0
+    gjenbruk = rapport["gjenbruk"]
+    assert gjenbruk["kandidater_i_register"] == 15 and gjenbruk["arkiv"]["ok"]
+    assert all(m["treff"] == 0 for m in gjenbruk["mapper"].values())
+    sp = rapport["sporbarhet"]
+    assert sp["rader_i_koen"] == sp["fullt_sporbare"] == RAPPORTER * 3
+    assert sp["manuell_ocr_rader_utenfor_kontrollen"] == RAPPORTER
+    spor = _les_rader(ut / lv.MAPPER["sporbarhet"] / "sporbarhet.csv")
+    assert len(spor) == RAPPORTER * 3 and all(r["sporbar"] == "ja" and len(r["source_image_sha256"]) == 64
+                                              for r in spor)
+    assert {r["report_segment"] for r in spor} == {"S1"}
+    u = rapport["uavhengighet"]
+    assert (u["tidligere_funn"], u["tidligere_funn_gjenfunnet"], u["overlapp_med_ny_stikkprove"]) == (2, 2, 0)
+    assert rapport["stikkprover"]["for_ocr"]["utelatt_fra_tidligere_stikkprover"] == 2
+    for navn in ("ugyldige_kandidater_registrert", "ingen_gjenbruk_av_ugyldige_kandidater",
+                 "kontroll_mot_treningsbilder", "ny_uavhengig_stikkprove", "full_sporbarhet"):
+        assert porter[navn] == lv.BESTATT, navn
+    assert rapport["parametre"]["testmapper"] == list(lv.TESTMAPPER)
 
     # Delbar: ingen adresser, inspeksjonskoder, originalnavn eller stier.
     for navn in (lv.RAPPORT_JSON, lv.RAPPORT_MD):
@@ -273,6 +339,10 @@ def test_evaluer_avgjor_stikkprovekravene(miljo, capsys):
     tp = ev["treffprosent"]
     assert tp["etter_ocr"] == 1.0 and tp["tidligere_oppgitt"] == pytest.approx(0.583)
     assert tp["for_ocr_tk_re"] < 1.0
+    sml = ev["sammenligning_med_tidligere"]
+    assert sml["tidligere_prosent"] == 58.3 and sml["etter_ocr_prosent"] == 100.0
+    assert sml["endring_etter_ocr_prosentpoeng"] == pytest.approx(41.7)
+    assert sml["endring_for_ocr_prosentpoeng"] == pytest.approx(round(tp["for_ocr_alle"] * 100 - 58.3, 1))
     assert "Prøvegata" not in (ut / "valideringsrapport_endelig.md").read_text(encoding="utf-8")
 
     # 48 rader tåler 2 feil; 3 gir under 95 %.
@@ -397,6 +467,40 @@ def test_uten_split_fro_konkluderer_ikke_lekkasjeporten(miljo, capsys):
     capsys.readouterr()
 
 
+def test_krevd_kilde_som_ikke_er_gitt_stopper_for_kjoring(miljo, capsys):
+    argv = [*miljo["argv"], "--krev-kilde", "zapit"]
+    assert lv.main(argv) == 2
+    assert miljo["kall"] == [] and not miljo["ut"].exists()
+    assert "--krev-kilde zapit er ikke gitt som --kilde" in capsys.readouterr().out
+
+
+def test_krevd_kilde_uten_grupper_gir_ikke_bestatt_lekkasjeport(miljo, capsys):
+    tom = _ps_csv(miljo["tmp"] / "zapit_tom.csv", ["review_id", "inspection_group"], [])
+    argv = [*miljo["argv"], "--kilde", f"zapit={tom}", "--krev-kilde", "zapit", "--krev-kilde", "frosset"]
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["ingen_lekkasje_mellom_splitter"]
+    assert port["status"] == lv.IKKE_BESTATT and "zapit" in port["grunnlag"]
+    assert rapport["kildelekkasje"]["krevde_kilder"]["uten_grupper"] == ["zapit"]
+    assert rapport["parametre"]["krevde_kilder"] == ["frosset", "zapit"]
+    capsys.readouterr()
+
+
+def test_ukjent_videoid_i_ekstra_kilde_gir_ikke_bestatt_lekkasjeport(miljo, capsys):
+    """En VideoID som ikke står i koblingstabellen, kan ikke kobles til samme video i
+    andre kilder. Porten skal ikke bestå, selv om ingen lekkasje er funnet."""
+    batch = _ps_csv(miljo["tmp"] / "videobatch_ukjent.csv", ["media_id", "group_id"],
+                    [{"media_id": "V-00000000000000FF", "group_id": "G-00000000000000FF"}])
+    argv = [*miljo["argv"], "--kilde", f"videobatch={batch}"]
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["ingen_lekkasje_mellom_splitter"]
+    assert port["status"] == lv.IKKE_BESTATT and "VideoID" in port["grunnlag"]
+    assert rapport["kildelekkasje"]["videoid_ukjent_i_koblingstabell"] == 1
+    assert rapport["kildelekkasje"]["lekkasje"]["komponenter"] == 0
+    capsys.readouterr()
+
+
 def test_endret_originaldata_oppdages(miljo, capsys):
     pdf = next(miljo["rapporter"].glob("*.pdf"))
     original = lv.kjor_kommando
@@ -444,3 +548,139 @@ def test_diagnosen_varsler_naar_den_ikke_stemmer_med_match_videos(miljo, capsys)
     uten = _rapport(miljo["ut"])["rapporter_uten_video"]
     assert uten["rapporter_uten_video"] == 0 and uten["samsvar_med_match_videos"] is False
     capsys.readouterr()
+
+
+# --- ML-009 Final Validation: ugyldige kandidater, sporbarhet, uavhengighet, treningsbilder ---------
+
+def _bytt_arg(argv: list[str], flagg: str, verdi: str | None) -> list[str]:
+    """Bytt verdien til flagg, eller fjern flagget (verdi None)."""
+    argv = list(argv)
+    i = argv.index(flagg)
+    if verdi is None:
+        del argv[i:i + 2]
+    else:
+        argv[i + 1] = verdi
+    return argv
+
+
+def _register_med_dagens_ramme(miljo, funnindeks: int) -> Path:
+    """Register der RTK-0001 er byte-lik videoframen til funn nr. funnindeks (som OCR godkjenner)."""
+    tmp = miljo["tmp"]
+    gammel = lag_gammel_ko(tmp / "gammel_ko_treff", bilde_seed=lambda i: funnindeks if i == 0 else 80000 + i)
+    uk.registrer(gammel, tmp / "arkiv_treff")
+    return tmp / "arkiv_treff" / uk.REGISTERFIL
+
+
+def test_ugyldig_kandidat_blokkeres_og_porten_bestaar(miljo, capsys):
+    # Funn 2 i rapport 2 (indeks 14) er OCR-godkjent; den gamle køen har samme bilde.
+    argv = _bytt_arg(miljo["argv"], "--ugyldige-kandidater", str(_register_med_dagens_ramme(miljo, 2 * PER + 2)))
+    assert lv.main(argv) == 0, capsys.readouterr()
+    rapport = _rapport(miljo["ut"])
+    res = rapport["resultater"]
+    assert res["ocr_godkjente_kandidater"] == RAPPORTER * 3 - 1
+    assert res["alle_utelatte_per_arsak"]["hoppet_over_ugyldig_ml009_kandidat"] == 1
+    assert res["ugyldige_ml009_kandidater"]["candidate_frames_blocked"] == 1
+    assert rapport["porter"]["ingen_gjenbruk_av_ugyldige_kandidater"]["status"] == lv.BESTATT
+    assert rapport["porter"]["avstemming_ko"]["status"] == lv.BESTATT
+    assert "blokkerte 1 kandidatbilder (1 funn utelatt)" in \
+        rapport["porter"]["ingen_gjenbruk_av_ugyldige_kandidater"]["grunnlag"]
+    capsys.readouterr()
+
+
+def test_gjenbruk_i_koen_gir_ikke_bestatt(miljo, capsys):
+    """Bygges køen uten sperren, finner gjenbrukskontrollen bildet likevel."""
+    argv = _bytt_arg(miljo["argv"], "--ugyldige-kandidater", str(_register_med_dagens_ramme(miljo, 2 * PER + 2)))
+    miljo["hooks"]["ignorer_register"] = True
+    assert lv.main(argv) == 1
+    rapport = _rapport(miljo["ut"])
+    porter = rapport["porter"]
+    assert porter["ingen_gjenbruk_av_ugyldige_kandidater"]["status"] == lv.IKKE_BESTATT
+    assert porter["ugyldige_kandidater_registrert"]["status"] == lv.IKKE_BESTATT
+    assert "samme register: False" in porter["ugyldige_kandidater_registrert"]["grunnlag"]
+    m = rapport["gjenbruk"]["mapper"]
+    assert m["ko"]["treff"] == 1 and m["alle_godkjente"]["treff"] == 1
+    assert m["ko"]["treff_detaljer"][0]["ugyldig_review_id"] == "RTK-0001"
+    capsys.readouterr()
+
+
+def test_uten_register_konkluderer_ikke(miljo, capsys):
+    assert lv.main(_bytt_arg(miljo["argv"], "--ugyldige-kandidater", None)) == 1
+    rapport = _rapport(miljo["ut"])
+    for navn in ("ugyldige_kandidater_registrert", "ingen_gjenbruk_av_ugyldige_kandidater"):
+        assert rapport["porter"][navn]["status"] == lv.IKKE_KONKLUDERT, navn
+    assert "gjenbruk_ugyldige" not in [s["steg"] for s in rapport["steg"]]
+    capsys.readouterr()
+
+
+def test_endret_arkiv_stopper_forhandssjekken(miljo, capsys):
+    with next((miljo["register"].parent / "ko" / "images").iterdir()).open("ab") as h:
+        h.write(b"x")
+    assert lv.main(miljo["argv"]) == 2
+    assert miljo["kall"] == [] and not miljo["ut"].exists()
+    assert "--ugyldige-kandidater" in capsys.readouterr().out
+
+
+def test_manglende_strekk_gir_ikke_full_sporbarhet(miljo, capsys):
+    for f in miljo["funn"]:
+        if f["address"] == _adresse(3):
+            f["strekk_overskrift"] = None
+    assert lv.main(miljo["argv"]) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["full_sporbarhet"]
+    assert port["status"] == lv.IKKE_BESTATT and f"{RAPPORTER * 3 - 3} av {RAPPORTER * 3}" in port["grunnlag"]
+    assert rapport["sporbarhet"]["mangler_per_felt"] == {"report_segment": 3}
+    capsys.readouterr()
+
+
+def test_forrige_stikkprove_som_ikke_gjenfinnes_konkluderer_ikke(miljo, capsys):
+    ukjent = miljo["tmp"] / "forrige_ukjent.csv"
+    tekst = miljo["forrige"].read_text(encoding="utf-8-sig").replace("RPT-0002", "RPT-0999")
+    ukjent.write_text(tekst, encoding="utf-8-sig")
+    assert lv.main(_bytt_arg(miljo["argv"], "--forrige-stikkprove", str(ukjent))) == 1
+    rapport = _rapport(miljo["ut"])
+    port = rapport["porter"]["ny_uavhengig_stikkprove"]
+    assert port["status"] == lv.IKKE_KONKLUDERT and "1 av 2" in port["grunnlag"]
+    capsys.readouterr()
+
+
+def test_uten_forrige_stikkprove_eller_kjente_bilder_konkluderer_ikke(miljo, capsys):
+    argv = _bytt_arg(_bytt_arg(miljo["argv"], "--forrige-stikkprove", None), "--known-images", None)
+    assert lv.main(argv) == 1
+    porter = _rapport(miljo["ut"])["porter"]
+    assert porter["ny_uavhengig_stikkprove"]["status"] == lv.IKKE_KONKLUDERT
+    assert porter["kontroll_mot_treningsbilder"]["status"] == lv.IKKE_KONKLUDERT
+    capsys.readouterr()
+
+
+def _korad(**endre) -> dict:
+    rad = {"review_id": "RTK-0001", "report_class": "TK", "inspection_group": "RPT-0001", "report_group": "RPT-0001",
+           "report_finding_index": "0", "report_segment": "S1", "report_code": "TK-PG", "report_position_m": "3.00",
+           "video_id": "V-0000000000000001", "video_sha256": "ab" * 32, "video_link_status": "entydig",
+           "video_time_s": "4.0", "ocr_video_position_m": "3.20", "ocr_date_check": "sammenlignet",
+           "source_image": "b.jpg", "reference_photo": ""}
+    rad.update(endre)
+    return rad
+
+
+@pytest.mark.parametrize(("endre", "mangler", "avvik"), [
+    ({}, "", ""),
+    ({"report_code": "TK2-PG"}, "", "kode_avviker_fra_rapportfunnet"),
+    ({"report_position_m": "3.50", "ocr_video_position_m": "3.50"}, "", "posisjon_avviker_fra_rapportfunnet"),
+    ({"report_finding_index": "7"}, "", "funnindeks_finnes_ikke"),
+    ({"video_sha256": "cd" * 32}, "", "video_sha256_avviker_fra_koblingstabellen"),
+    ({"video_id": "V-0000000000000009"}, "",
+     "video_ikke_blant_funnets_kandidater;video_id_ukjent_i_koblingstabellen"),
+    ({"ocr_video_position_m": "3.60"}, "", "meterstand_utenfor_toleranse"),
+    ({"report_segment": ""}, "report_segment", "strekk_avviker_fra_rapportfunnet"),
+    ({"video_time_s": "", "source_image": "finnes_ikke.jpg"}, "video_time_s;bildefil", ""),
+])
+def test_sporbarhet_for_rad(tmp_path, endre, mangler, avvik):
+    _bilde(tmp_path / "b.jpg", 1)
+    funn = [{"kode": "TK-PG", "posisjon_m": 3.0, "strekk_overskrift": "Foto fra K1 til K2",
+             "video_id": "V-0000000000000001",
+             "video_frame_kandidater": [{"video_id": "V-0000000000000001"}]}]
+    ut = lv.sporbarhet_for_rad(_korad(**endre), funn, {"V-0000000000000001": ("ab" * 32).upper()}, tmp_path, 0.5)
+    assert (ut["mangler"], ut["avvik"]) == (mangler, avvik)
+    assert ut["sporbar"] == ("ja" if not mangler and not avvik else "nei")
+    if not mangler:
+        assert ut["source_image_sha256"] == hashlib.sha256((tmp_path / "b.jpg").read_bytes()).hexdigest().upper()

@@ -51,6 +51,10 @@ Datareglene som håndheves her:
       (samme SHA-256) slås sammen til én gruppe (det minste RPT-nummeret).
       Manifestet og appen splitter etter inspection_group, så samme video kan
       da ikke havne i både trening og validering.
+    - Ugyldige ML-009-kandidater (--ugyldige-kandidater, registeret fra
+      training/ml009_ugyldige_kandidater.py): en videoframe som er byte-lik en
+      av de 15 gamle kandidatene, brukes ikke i køen eller i manuell
+      OCR-kontroll. Nærduplikater av dem flagges i near_duplicate_of.
 
 Skriptet endrer aldri kilder. Det nekter å skrive til en ikke-tom målmappe.
 
@@ -82,6 +86,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_review_video_frames import phash, sha256  # noqa: E402
 from frame_align import imread_unicode, imwrite_unicode  # noqa: E402
 from match_videos import normalize  # noqa: E402
+from ml009_ugyldige_kandidater import NAER_PREFIKS, UgyldigeKandidaterFeil, les_register  # noqa: E402
 from video_identity import splittgrupper, videonokkel  # noqa: E402
 
 CLASS_CODE_RES = {
@@ -343,7 +348,10 @@ def _video_candidates(finding: dict) -> list[dict]:
 
 
 def _video_key(candidate: dict) -> str | None:
-    """SHA-256 når den finnes, ellers VideoID (1:1). None uten videoidentitet."""
+    """SHA-256 når den finnes, ellers VideoID. None uten videoidentitet.
+
+    VideoID er 1:1 med SHA-256 bare via koblingstabellen. splittgrupper() nekter
+    derfor at noen kandidater har SHA-256 og andre bare VideoID."""
     value = candidate.get("video_sha256") or candidate.get("video_id")
     return videonokkel(str(value)) if value else None
 
@@ -359,7 +367,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
           ocr_reader: Callable[[Path], float | None] | None = None,
           ocr_tolerance_m: float = OCR_TOLERANSE_M,
           date_reader: Callable[[Path], str | None] | None = None,
-          require_video_identity: bool = False) -> dict:
+          require_video_identity: bool = False,
+          invalid_register: Path | None = None) -> dict:
     """Bygg køen. `ocr_reader(sti) -> meterstand | None` er påkrevd: den leser
     DVR-overlegget, og uten den finnes ingen kontroll av at bildet viser
     riktig sted i røret.
@@ -370,7 +379,14 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     avgjør ingenting; da gjelder bare meterstanden.
 
     `require_video_identity=True` nekter å bygge køen når et kandidatfunn
-    med videoframe mangler video_id (match_videos.py uten --video-mapping)."""
+    med videoframe mangler video_id (match_videos.py uten --video-mapping).
+
+    `invalid_register` er registeret fra ml009_ugyldige_kandidater.py. En
+    videoframe som er byte-lik (SHA-256) en ugyldig kandidat, brukes ikke,
+    verken i køen eller i manuell OCR-kontroll. Finnes ingen annen kandidat,
+    utelates funnet med årsak hoppet_over_ugyldig_ml009_kandidat. Nærduplikater
+    av de ugyldige bildene flagges i near_duplicate_of. Arkivet må stemme med
+    registeret, ellers bygges ingen kø."""
     if ocr_reader is None:
         raise CandidateBuildError("OCR-kontroll av meterstanden er påkrevd; ocr_reader mangler")
     if not 0 < ocr_tolerance_m <= 2.0:
@@ -429,6 +445,18 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             raise CandidateBuildError(
                 f"{missing} TK/RE-funn med videoframe mangler video_id. Kjør training/match_videos.py med "
                 "--video-mapping, eller bygg uten --krev-videoidentitet.")
+
+    invalid = None
+    if invalid_register is not None:
+        try:
+            invalid = les_register(invalid_register, kontroller_arkiv=True)
+        except UgyldigeKandidaterFeil as exc:
+            raise CandidateBuildError(f"--ugyldige-kandidater: {exc}") from exc
+    invalid_shas: dict[str, str] = dict(invalid.bilde_sha) if invalid else {}
+    invalid_hashes: list[tuple[str, str]] = list(invalid.phasher) if invalid else []
+
+    def is_invalid(path: Path) -> bool:
+        return bool(invalid_shas) and sha256(path).upper() in invalid_shas
 
     mapping = load_pseudonyms(pseudonym_map)
     known_shas, known_hashes = index_known_images(known_dirs)
@@ -529,13 +557,19 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 skip(finding, "hoppet_over_rapportfoto_viser_annen_meterstand", ocr_photo=photo_ocr)
                 continue
 
-        chosen, chosen_rank, ocr_values, missing_on_disk = None, 0, [], 0
+        chosen, chosen_rank, ocr_values, missing_on_disk, invalid_seen = None, 0, [], 0, 0
         chosen_date: str | None = None
         date_rejected: list[float | None] = []
+        ocr_candidates: list[dict] = []  # samme rekkefølge og lengde som ocr_values
         for rank, candidate in enumerate(_video_candidates(finding), 1):
             candidate_path = parsed_dir / str(candidate.get("video_frame") or "")
             if not candidate.get("video_frame") or not candidate_path.is_file():
                 missing_on_disk += 1
+                continue
+            if is_invalid(candidate_path):
+                # Samme bilde som en ugyldig ML-009-kandidat: brukes aldri igjen.
+                invalid_seen += 1
+                stats["ugyldig_ml009_kandidatbilde_blokkert"] += 1
                 continue
             value = read_meter(candidate_path)
             video_date = read_date(candidate_path)
@@ -544,12 +578,15 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 date_rejected.append(value)
                 continue
             ocr_values.append(value)
+            ocr_candidates.append(candidate)
             if value is not None and abs(value - position) <= ocr_tolerance_m:
                 chosen, chosen_rank, chosen_date = candidate, rank, video_date
                 break
         if chosen is None:
             if date_rejected and not ocr_values:
                 skip(finding, "hoppet_over_annen_inspeksjonsdato", date_rejected, photo_ocr)
+            elif not ocr_values and invalid_seen:
+                skip(finding, "hoppet_over_ugyldig_ml009_kandidat", ocr_values, photo_ocr)
             elif not ocr_values and missing_on_disk:
                 skip(finding, "hoppet_over_videoframe_mangler_paa_disk", ocr_values, photo_ocr)
             elif None in ocr_values:
@@ -560,9 +597,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 review_id = f"MOCR-{len(manual_rows) + 1:04d}"
                 manual_dir.mkdir(exist_ok=True)
                 images = []
-                readable = [c for c in _video_candidates(finding)
-                            if c.get("video_frame") and (parsed_dir / str(c["video_frame"])).is_file()]
-                for rank, candidate in enumerate(readable, 1):
+                for rank, candidate in enumerate(ocr_candidates, 1):
                     src = parsed_dir / str(candidate["video_frame"])
                     name = f"{group}__{review_id}_k{rank}{src.suffix.lower() or '.jpg'}"
                     shutil.copy2(src, manual_dir / name)
@@ -575,7 +610,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                 manual_rows.append({
                     "report_group": report_group_of[id(finding)],
                     "report_finding_index": str(finding_index[id(finding)]),
-                    "candidate_video_ids": ";".join(str(c.get("video_id") or "") for c in readable),
+                    "candidate_video_ids": ";".join(str(c.get("video_id") or "") for c in ocr_candidates),
                     "video_link_status": status,
                     "video_link_notes": notes,
                     "review_id": review_id,
@@ -587,7 +622,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
                     "report_text": str(finding.get("observasjon", "")),
                     "candidate_images": ";".join(images),
                     "candidate_scores": ";".join(
-                        "" if c.get("score") is None else f"{float(c['score']):.4f}" for c in readable),
+                        "" if c.get("score") is None else f"{float(c['score']):.4f}" for c in ocr_candidates),
                     "ocr_video_positions_m": ";".join("uleselig" if v is None else f"{v:.2f}" for v in ocr_values),
                     "ocr_report_photo_position_m": _fmt_m(photo_ocr),
                     "reference_photo": reference,
@@ -636,11 +671,13 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             reference_rel = f"reference/{group}__{review_id}_rapportfoto{Path(photo_rel).suffix.lower() or '.jpg'}"
             shutil.copy2(parsed_dir / photo_rel, out_dir / reference_rel)
 
-        near = nearest(frame_hash, known_hashes + queue_hashes)
+        near = nearest(frame_hash, known_hashes + invalid_hashes + queue_hashes)
         near_name, near_value = "", ""
         if near is not None and near[0] <= near_bits:
             near_name, near_value = near[1], str(near[0])
             stats["flagget_naer_duplikat"] += 1
+            if near_name.startswith(NAER_PREFIKS):
+                stats["flagget_naer_ugyldig_ml009_kandidat"] += 1
 
         queue_shas.add(frame_sha)
         queue_hashes.append((frame_hash, f"queue/{review_id}"))
@@ -762,6 +799,17 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         },
         "max_candidates_per_group": max(per_group.values()) if per_group else 0,
         "known_images_indexed": len(known_shas),
+        "ml009_invalid_candidates": {
+            "register_given": invalid is not None,
+            "register_sha256": invalid.register_sha256 if invalid else None,
+            "items_in_register": invalid.antall if invalid else 0,
+            "archive_verified": invalid is not None,
+            "candidate_frames_blocked": stats.get("ugyldig_ml009_kandidatbilde_blokkert", 0),
+            "findings_skipped": stats.get("hoppet_over_ugyldig_ml009_kandidat", 0),
+            "near_duplicates_flagged": stats.get("flagget_naer_ugyldig_ml009_kandidat", 0),
+            "note": ("Videoframer som er byte-like en ugyldig ML-009-kandidat, er ikke brukt i køen eller i "
+                     "manuell OCR-kontroll. Nærduplikater er flagget i near_duplicate_of (ugyldig_ml009/...)."),
+        },
         "min_score": min_score,
         "ocr_gate": {
             "required": True,
@@ -866,6 +914,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--krev-videoidentitet", action="store_true",
                         help="Nekt å bygge køen hvis et TK/RE-funn med videoframe mangler video_id "
                              "(krever match_videos.py --video-mapping). Bruk dette for ML-009.2.")
+    parser.add_argument("--ugyldige-kandidater", type=Path, default=None,
+                        help="Registeret fra ml009_ugyldige_kandidater.py; de bildene brukes aldri igjen.")
     parser.add_argument("--no-contact-sheets", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.near_duplicate_bits <= 63:
@@ -880,7 +930,8 @@ def main(argv: list[str] | None = None) -> int:
                         ocr_reader=meter_reader,
                         ocr_tolerance_m=args.ocr_toleranse,
                         date_reader=None if args.uten_datokontroll else date_reader,
-                        require_video_identity=args.krev_videoidentitet)
+                        require_video_identity=args.krev_videoidentitet,
+                        invalid_register=args.ugyldige_kandidater)
     except CandidateBuildError as exc:
         print(f"FEIL: {exc}", file=sys.stderr)
         return 2
