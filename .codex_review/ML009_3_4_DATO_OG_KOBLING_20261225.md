@@ -1,7 +1,7 @@
 # ML-009.3 og ML-009.4 – datolesing og rapport–videokobling
 
 Dato: 25.12.2026. Bygger på valideringsgrenen i PR #42. Ingen trening, ingen endring av originaldata,
-splitt eller låste filer. **Ikke kjørt på ekte data:** PC-en var ikke tilgjengelig.
+splitt eller låste filer. Kjørt på ekte data på Caspers PC 25.12.2026 kl. 22:16 (commit `12e5864`).
 
 ## Feil som er rettet
 
@@ -28,16 +28,44 @@ En eksisterende test godtok at «Testveien 1» traff «Testveien 12». Den er en
 
 Bildene er enkle og viser at feilene er rettet, ikke hvor godt lesingen virker på ekte DVR-bilder.
 
+## Resultat på ekte data
+
+Samme inndata, kjørt med koden fra #42 (`5a5164a`, avbrutt før sluttrapporten) og med denne grenen. Køen har de
+samme 11 funnene (TK 7, RE 4) i begge.
+
+| | #42 | Denne grenen |
+|---|---|---|
+| Rader med dato sammenlignet | 4 av 11 | **10 av 11** |
+| Mangler dato i rapportfoto | 7 | 0 |
+| Mangler dato i videoframe | 0 (rapportfotoet manglet først) | 1 |
+| Datoavvik | 0 | 0 |
+| Rader merket med nabofunn | ikke målt | 4 |
+| Rapporter uten video | 18 | 18 |
+
+Husnummerrettelsen endret ingen koblinger i dette datasettet.
+
+### Porter: 13 bestått, 6 åpne
+
+| Port | Status | Årsak |
+|---|---|---|
+| `inventar_unike_videoer` | ikke bestått | Den pseudonymiserte filen `V-D96E8C75163EB6A3` mangler på disk. Den fantes 17.12. Originalen finnes med riktig størrelse; SHA-256 er ikke kontrollert. Videoen er ikke koblet til noe funn. |
+| `ingen_lekkasje_mellom_splitter` | ikke bestått | De samme 3 komponentene mellom Zapit og frosset splitt (6 grupper, 8 rader) |
+| `datokontroll` | ikke konkludert | `RTK-0003` mangler lesbar dato i videoframen |
+| `regresjonstester` | ikke konkludert | Ikke kjørt på PC-en; kjørt i skymiljø |
+| `stikkprove_minst_24_vurdert` | venter | Manuell vurdering |
+| `minst_95_prosent_riktig_blant_godkjente` | venter | Manuell vurdering |
+
+`RTK-0003` bør vurderes først: rapporten sier 0,10 m, videoframen viser 0,60 m og rapportfotoet 0,00 m.
+Et annet funn ligger på 0,20 m. Klokkeslettene er 14 sekunder fra hverandre.
+
+Gjenbruk av de 15 ugyldige kandidatene er 0 i køen, i manuell OCR-kontroll og blant de godkjente.
+
 ## Ikke løst
 
-- Hvor mange av de 8 radene uten sammenlignet dato som nå kan leses, er ukjent til køen bygges på nytt.
 - 18 av 33 rapporter har ingen video, og 16 av dem har ingen video med samme gatenavn. Det er manglende data.
 - Husnummer med bokstav («1» mot «1B») skilles ikke når rapportadressen mangler sted.
-- Færre rapporter kan få video etter husnummerrettelsen. De vises i `video_mangler.local.csv`.
 
-## Neste kjøring på PC-en
+## Tall
 
-Kjør `kjor` i `training/ml009_2_lokal_validering.py` fra denne grenen til en **ny** `--ut`, med registeret over de
-15 ugyldige kandidatene og Zapit-køen som kilde. Sammenlign `date_compared_in_queue` med 4 av 12.
-
-TK, RE, RB, FS, negative, ekskluderte og uavklarte: 0 endret.
+TK 7 og RE 4 i kø, 6 til manuell OCR-kontroll. RB 2 og FS 21 bare som rapportfunn. Negative 0, ekskluderte 0,
+uavklarte 17. Ingen etiketter, originaldata, splitter eller modeller er endret.

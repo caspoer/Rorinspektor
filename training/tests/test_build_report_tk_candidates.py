@@ -528,3 +528,15 @@ def test_nabofunn_innenfor_toleransen_merkes(tmp_path, nabo_pos, eget, annet, fo
     rows = _rows(tmp_path / "out")
     assert len(rows) == 1 and rows[0]["position_neighbours"] == forventet
     assert summary["ocr_gate"]["rows_with_position_neighbours"] == (1 if forventet else 0)
+
+
+def test_nabofunn_av_annen_klasse_merkes_i_ko_med_bare_tk(tmp_path):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    path = parsed / "findings_with_video.json"
+    funn = json.loads(path.read_text(encoding="utf-8"))
+    funn += [_finding(ADDRESS_A, "RE", 6.4, photo=False, idx=51),
+             _finding(ADDRESS_A, "DF", 6.4, photo=False, idx=52),    # ikke TK/RE
+             _finding(ADDRESS_B, "TK-PG", 6.4, photo=False, idx=53)]  # annen rapport
+    path.write_text(json.dumps(funn), encoding="utf-8")
+    build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6, classes=("TK",))
+    assert [r["position_neighbours"] for r in _rows(tmp_path / "out")] == ["1"]

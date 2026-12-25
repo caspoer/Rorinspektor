@@ -512,12 +512,15 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         """Andre TK/RE-funn i samme rapport og strekk som meterstanden også passer til.
 
         OCR-kontrollen kan ikke skille disse. Kjenner ett av funnene ikke strekket
-        sitt, regnes de som mulige naboer."""
+        sitt, regnes de som mulige naboer. Alle klassene i CLASS_RULES er med, også
+        når køen bare bygges for én av dem."""
         segment = finding.get("strekk_overskrift")
+        address = normalize(str(finding.get("address", "")))
         return sorted(
-            finding_index[id(other)] for other in tk_findings
+            finding_index[id(other)] for other in findings
             if other is not finding
-            and report_group_of[id(other)] == report_group_of[id(finding)]
+            and report_class(str(other.get("kode", ""))) in CLASS_RULES
+            and normalize(str(other.get("address", ""))) == address
             and (not segment or not other.get("strekk_overskrift") or other["strekk_overskrift"] == segment)
             and abs(float(other.get("posisjon_m") or 0) - meter) <= ocr_tolerance_m)
 
