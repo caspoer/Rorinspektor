@@ -21,22 +21,35 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv"}
 DECISIONS = {"", "TK", "RE", "RB", "FS", "ANNET_AVVIK", "CONFIRMED_NEGATIVE", "EXCLUDE", "UNRESOLVED"}
 BOX_CLASSES = {"TK", "RE", "RB", "FS", "ANNET_AVVIK"}
+DEFAULT_VIDEO_ROOT = Path("D:/zapit_videoer")
+UNKNOWN_GROUP_PREFIX = "G-UNKNOWN-"
+FILE_ATTRIBUTE_OFFLINE = 0x1000
 
 
 def ident(path: Path, extra: str = "") -> str:
     return hashlib.sha256((str(path.resolve()).casefold() + extra).encode()).hexdigest()[:20]
 
 
+def is_offline(stat_result) -> bool:
+    """True for Windows cloud placeholders. Other platforms have no st_file_attributes."""
+    return bool(getattr(stat_result, "st_file_attributes", 0) & FILE_ATTRIBUTE_OFFLINE)
+
+
 class Store:
-    def __init__(self, state: Path, frames: Path, inventory: Path | None = None):
+    def __init__(self, state: Path, frames: Path, inventory: Path | None = None, video_root: Path = DEFAULT_VIDEO_ROOT):
         self.state, self.frames = state, frames
+        self.video_root = video_root.resolve()
         self.lock = threading.RLock()
         self.items = json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
         self.groups = {}
         if inventory:
             with inventory.open(encoding="utf-8-sig", newline="") as source:
                 for row in csv.DictReader(source):
-                    self.groups[str((Path("D:/zapit_videoer") / row["path"]).resolve()).casefold()] = row["group_id"]
+                    self.groups[str((self.video_root / row["path"]).resolve()).casefold()] = row["group_id"]
+
+    def unknown_group_count(self) -> int:
+        return sum(1 for item in self.items.values()
+                   if not item.get("group") or str(item["group"]).startswith(UNKNOWN_GROUP_PREFIX))
 
     def flush(self):
         self.state.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +61,7 @@ class Store:
         key = ident(path)
         if key not in self.items:
             self.items[key] = {"id": key, "image": str(path.resolve()), "video": str(video.resolve()) if video else "", "seconds": seconds,
-                               "group": group or self.groups.get(str(path.resolve()).casefold()) or "G-UNKNOWN-" + key[:8],
+                               "group": group or self.groups.get(str(path.resolve()).casefold()) or UNKNOWN_GROUP_PREFIX + key[:8],
                                "decision": "", "boxes": [], "context_checked": False, "note": ""}
         return key
 
@@ -98,9 +111,9 @@ class Store:
                 self.add_image(source)
                 added += 1
             elif source.suffix.lower() in VIDEO_EXT:
-                if source.stat().st_file_attributes & 0x1000:
+                if is_offline(source.stat()):
                     continue
-                group = self.groups.get(str(source).casefold(), "G-UNKNOWN-" + ident(source)[:8])
+                group = self.groups.get(str(source).casefold(), UNKNOWN_GROUP_PREFIX + ident(source)[:8])
                 capture = cv2.VideoCapture(str(source))
                 if not capture.isOpened():
                     continue
@@ -133,7 +146,7 @@ class Store:
             raise ValueError("Ugyldig beslutning")
         clean = []
         for box in boxes:
-            if box.get("class") not in BOX_CLASSES:
+            if not isinstance(box, dict) or box.get("class") not in BOX_CLASSES:
                 raise ValueError("Ugyldig boksklasse")
             coords = [float(box[k]) for k in ("x", "y", "w", "h")]
             x, y, w, h = coords
@@ -177,7 +190,20 @@ def handler(store: Store):
         def json(self, value, code=200):
             self.respond(json.dumps(value, ensure_ascii=False).encode(), code=code)
 
+        def local_request(self) -> bool:
+            """Block DNS rebinding and cross-site requests: Host and any Origin must name this server."""
+            port = self.server.server_address[1]
+            hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if port == 80:
+                hosts |= {"127.0.0.1", "localhost"}
+            if self.headers.get("Host", "").strip().lower() not in hosts:
+                return False
+            origin = self.headers.get("Origin")
+            return origin is None or origin.strip().lower() in {"http://" + host for host in hosts}
+
         def do_GET(self):
+            if not self.local_request():
+                return self.json({"error": "Forespørselen er avvist"}, 403)
             url = urlparse(self.path)
             with store.lock:
                 if url.path == "/":
@@ -222,21 +248,28 @@ def handler(store: Store):
                     self.json({"error": "Ikke funnet"}, 404)
 
         def do_POST(self):
+            if not self.local_request():
+                return self.json({"error": "Forespørselen er avvist"}, 403)
+            if self.headers.get_content_type() != "application/json":
+                return self.json({"error": "Forespørselen må være JSON"}, 415)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if size > 2_000_000:
-                    raise ValueError("Forespørselen er for stor")
+                if not 0 <= size <= 2_000_000:
+                    raise ValueError("Ugyldig størrelse på forespørselen")
                 body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError("Forespørselen må være et JSON-objekt")
                 with store.lock:
                     if self.path == "/api/save":
                         store.update(str(body.get("id", "")), body)
                         self.json({"ok": True})
                     elif self.path == "/api/add":
+                        unknown_before = store.unknown_group_count()
                         count = store.add_path(Path(body["path"]), min(int(body.get("limit", 100)), 1000))
-                        self.json({"added": count})
+                        self.json({"added": count, "unknown_group": store.unknown_group_count() - unknown_before})
                     else:
                         self.json({"error": "Ikke funnet"}, 404)
-            except (ValueError, KeyError, OSError) as error:
+            except (ValueError, KeyError, TypeError, OSError) as error:
                 self.json({"error": str(error)}, 400)
 
     return Handler
@@ -246,13 +279,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intake", type=Path, action="append", default=[])
     parser.add_argument("--inventory", type=Path)
+    parser.add_argument("--video-root", "--videos", type=Path, default=DEFAULT_VIDEO_ROOT,
+                        help="Mappen som stiene i --inventory er relative til")
     parser.add_argument("--state", type=Path, default=ROOT / ".codex_review" / "video_review_app_state.local")
     parser.add_argument("--frames", type=Path, default=ROOT / ".codex_review" / "video_review_app_frames")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    store = Store(args.state, args.frames, args.inventory)
+    store = Store(args.state, args.frames, args.inventory, args.video_root)
     for folder in args.intake:
         store.add_intake(folder)
+    if args.inventory and not store.video_root.is_dir():
+        print(f"ADVARSEL: Videomappen {store.video_root} finnes ikke. Nye videoer får G-UNKNOWN-gruppe. Angi --video-root.", flush=True)
+    unknown = store.unknown_group_count()
+    if unknown:
+        print(f"ADVARSEL: {unknown} bilder mangler kjent inspeksjonsgruppe (tom eller G-UNKNOWN). Rett gruppen før datasplitt."
+              " Bruk filteret «Ukjent inspeksjonsgruppe».", flush=True)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(store))
     print(f"Åpne http://127.0.0.1:{args.port} — {len(store.items)} bilder", flush=True)
     server.serve_forever()
