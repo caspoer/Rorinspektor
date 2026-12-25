@@ -88,4 +88,5 @@ ds-bundle/
 .design-sync/.cache/
 .design-sync/learnings/
 .design-sync/node_modules
+# ESP32-kameraet er flyttet til eget repo. Linjen beholdes slik at lokale secrets.h aldri committes.
 esp32_camera_controller/**/secrets.h
