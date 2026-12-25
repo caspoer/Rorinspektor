@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { saveJob, getSettings, getFrameInterval, getApiKey } from '../lib/storage.js'
+import { saveJob, getSettings, getFrameInterval } from '../lib/storage.js'
 import {
   DIMENSJONER, MATERIALER, AVRENNING_TYPER, RORBUK_TYPER,
   FORARBEID_TYPER, RETNING_TYPER, KAMERA_TYPER, INSPEKSJONSMETODER,
@@ -10,6 +10,7 @@ import {
 } from '../constants/observations.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
+import { useAiSetupProblem } from '../lib/aiApi.js'
 import { searchAddresses } from '../lib/addressApi.js'
 import Icon from '../components/Icon.jsx'
 import { T } from '../theme.js'
@@ -92,7 +93,7 @@ export default function NewJob() {
   const setO = (k, v) => setOppdrag(p => ({ ...p, [k]: v }))
   const setS = (k, v) => setSeg(p => ({ ...p, [k]: v }))
 
-  const hasApiKey = !!getApiKey()
+  const aiSetupProblem = useAiSetupProblem()
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -212,9 +213,9 @@ export default function NewJob() {
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: 16, marginBottom: 20, boxShadow: T.shadow }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: T.textLabel, letterSpacing: '0.1em', marginBottom: 12 }}>LAST OPP CCTV-VIDEO</div>
 
-          {!hasApiKey && (
+          {aiSetupProblem && (
             <div style={{ background: T.warningLight, border: '1px solid #FCD34D', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
-              ⚠️ <span>API-nøkkel mangler — gå til <strong>⚙ Innstillinger</strong></span>
+              ⚠️ <span>{aiSetupProblem}</span>
             </div>
           )}
 
