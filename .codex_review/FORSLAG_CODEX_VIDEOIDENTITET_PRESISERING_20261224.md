@@ -257,10 +257,29 @@ Kjør de delte testvektorene (punkt 0) i begge testpakkene.
 
 ### 3.4 Lokal krysskildekontroll
 
-`training/kildelekkasje.py` teller VideoID-er som ikke finnes i
-koblingstabellen (`videoid_ukjent_i_koblingstabell`), men resultatet er
-likevel `ok`. Dette er Claudes fil. Den rettes etter at PR #24 er avklart,
-fordi PR #24 endrer den samme `ok`-linjen.
+`training/kildelekkasje.py` talte VideoID-er som ikke finnes i
+koblingstabellen (`videoid_ukjent_i_koblingstabell`), men resultatet var
+likevel `ok`. Dette er Claudes fil.
+
+Det er rettet i PR #34 (grenen `claude/kildelekkasje-ukjent-videoid`). PR #34
+bygger på PR #24, fordi PR #24 endrer den samme `ok`-linjen. Ingen av dem er
+merget ennå. Etter PR #34 gjelder dette:
+
+- **Med koblingstabell:** en ukjent VideoID gjør resultatet ikke ok.
+- **Uten koblingstabell:** finnes det SHA-256 i noen kilde, må hver VideoID
+  stå sammen med nøyaktig ett SHA-256 i minst én rad. Ellers er resultatet
+  ikke ok (`blandet_videonokkel`, `videoid_uten_kobling_til_sha256`).
+- **En rad med nøyaktig én VideoID og ett SHA-256** må stemme med
+  koblingstabellen, eller 1:1 med de andre radene. Ellers er det en inndatafeil
+  (exit 2), og meldingen viser ikke verdiene.
+- **Antall per kilde** står i `videoid_uten_oppslag`.
+- **Porten `ingen_lekkasje_mellom_splitter`** i
+  `training/ml009_2_lokal_validering.py` er ikke bestått i samme tilfeller.
+  Den leste ikke `ok`-feltet og ville ellers bestått.
+
+Med koblingstabell er regelen den samme som i `video_identity.py` i denne
+PR-en: en VideoID som ikke kan oversettes til SHA-256, gir ikke ok. Ingen
+låste filer er endret, og Codex trenger ikke å gjøre noe for dette punktet.
 
 ## Trinn 4 – de 15 gamle TK-kandidatene
 
