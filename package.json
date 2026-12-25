@@ -10,6 +10,7 @@
     "create-admin": "node app_server/create-admin.mjs",
     "trainer": "python -m yolo_trainer.cli serve",
     "test:trainer": "python -m unittest discover -s yolo_trainer/tests -t .",
+    "test:ai-analysis": "node --test src/lib/aiAnalysis.test.mjs",
     "test:report-snapshot": "node --test src/lib/reportSnapshot.test.mjs",
     "test:model-registry": "node --test src/lib/modelRegistry.test.mjs",
     "test:candidate-evaluation": "python -m unittest discover -s server -p test_candidate_evaluation.py",

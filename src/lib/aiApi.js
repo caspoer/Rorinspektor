@@ -1,27 +1,11 @@
 import { useEffect, useState } from 'react'
 
-import { ApiError } from './api.js'
+import { request } from './aiRequest.js'
 import { getSettings } from './storage.js'
 
 // Klienten kjenner aldri AI-nøklene. Appserveren krever innlogging, legger på
 // nøkkelen og sender kallet videre til leverandøren.
-async function request(path, options) {
-  const response = await fetch(path, { credentials: 'include', ...options })
-  const isJson = (response.headers.get('content-type') || '').includes('application/json')
-  const payload = isJson ? await response.json() : null
-  if (!response.ok) throw new ApiError(payload?.error || `AI-tjenesten svarte med feil ${response.status}.`, response.status)
-  if (!payload) throw new ApiError('Får ikke kontakt med appserveren.', response.status)
-  return payload
-}
-
-export async function generateText(provider, parts) {
-  const { text } = await request(`/api/ai/${provider}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ parts }),
-  })
-  return text
-}
+export { generateText } from './aiRequest.js'
 
 export function useAiStatus() {
   const [state, setState] = useState({ status: null, error: '' })
