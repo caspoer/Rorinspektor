@@ -1,0 +1,170 @@
+<!doctype html><html lang="no"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rørinspektor – bildegjennomgang</title>
+<style>
+:root{font:16px system-ui;color:#e8edf4;background:#111827}*{box-sizing:border-box}body{margin:0}header{padding:12px 20px;background:#1f2937;display:flex;gap:12px;align-items:center;flex-wrap:wrap}button,input,select,textarea{font:inherit}button{background:#334155;color:white;border:0;border-radius:7px;padding:9px 13px;cursor:pointer}button:hover{background:#475569}button.active{background:#0e7490}button:disabled{opacity:.5}input,select,textarea{background:#101827;color:white;border:1px solid #526176;border-radius:6px;padding:8px}input[type=text]{min-width:230px}main{display:grid;grid-template-columns:minmax(360px,1fr) 360px;gap:16px;padding:16px;max-width:1500px;margin:auto}.stage{min-width:0}.canvas-wrap{position:relative;width:100%;background:#020617}#photo{display:block;width:100%;height:auto}#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.panel{display:grid;gap:12px;align-content:start}.card{background:#1f2937;border-radius:9px;padding:14px;display:grid;gap:10px}.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.small{font-size:13px;color:#bac5d5}.decisions button{font-size:14px}label{display:grid;gap:4px}video{max-width:100%;width:100%;background:#000}#message{min-height:20px;color:#a7f3d0}#boxList{display:grid;gap:5px}.boxrow{display:flex;justify-content:space-between;align-items:center}a{color:#7dd3fc}#actions{padding:10px 16px;background:#263244;display:grid;gap:8px}#actions .row{align-items:end}#actions label{font-size:13px}#actions a{padding:9px 13px}kbd{background:#111827;border:1px solid #64748b;border-radius:4px;padding:1px 4px;font:12px system-ui}#shortcuts{display:flex;gap:10px;flex-wrap:wrap}@media(max-width:820px){main{grid-template-columns:1fr}.panel{grid-row:1}}
+</style>
+<header><strong>Rørinspektor · vurdering</strong><span id="progress"></span></header>
+<nav id="actions" aria-label="Vurderingshandlinger"><div class="row"><button id="prev">← Forrige <kbd>←</kbd></button><button id="next">Neste → <kbd>→</kbd></button>
+<label>Vis <select id="filter" aria-label="Vis bilder">
+<option value="all">Alle aktive</option><option value="pending">Uavklarte</option><option value="video-context">Sjekk videokontekst</option><option value="bdb-pending">BDB: uavklarte</option><option value="bdb-follow-up">BDB: oppfølging</option><option value="source-check">LCA: avklar kilde</option><option value="invalid-box">Bokser må justeres</option><option value="needs-action">Krever oppfølging</option><option value="boxed">Bokser uten beslutning</option><option value="unknown">Ukjent inspeksjonsgruppe</option><option value="reviewed">Besluttet</option><option value="excluded">Ekskluderte</option>
+</select></label><label>Boksklasse <select id="boxClass"><option>TK</option><option>RE</option><option>RB</option><option>FS</option><option>ANNET_AVVIK</option></select></label><button id="undo">Fjern siste boks <kbd>Backspace</kbd></button><button id="seek">Spill video <kbd>V</kbd></button><div class="row decisions" id="decisions"></div><button id="add">Legg til bilder/video <kbd>A</kbd></button><a id="export" href="/api/export">Last ned beslutninger <kbd>E</kbd></a></div><div id="shortcuts" class="small"><span><kbd>1</kbd>–<kbd>8</kbd> beslutning</span><span><kbd>B</kbd> neste boksklasse</span><span><kbd>F</kbd> neste filter</span><span><kbd>C</kbd> kildekontekst</span><span><kbd>G</kbd> gruppe</span><span><kbd>N</kbd> merknad</span><span><kbd>P</kbd> filsti</span></div></nav>
+<main><div id="stage" class="stage"><div class="canvas-wrap"><img id="photo" alt="Rørinspeksjonsbilde"><canvas id="overlay"></canvas></div><p class="small">Velg boksklasse og dra en tett boks rundt funnet. Flere bokser kan tegnes på samme bilde.</p><div id="boxList"></div></div>
+<div class="panel"><section class="card"><strong id="frameTitle">Laster…</strong><div id="summary" class="small"></div><label>Inspeksjonsgruppe <input id="group" type="text"></label><label><input id="context" type="checkbox"> Kilde-/videokontekst kontrollert</label><video id="video" controls preload="none"></video></section>
+<section class="card"><label>Merknad <textarea id="note" rows="3" placeholder="Kort begrunnelse uten adresse"></textarea></label><div id="message" role="status"></div></section>
+<section class="card"><strong>Legg til flere bilder eller videoer</strong><label>Fil eller mappe på denne PC-en <input id="path" type="text" placeholder="D:\\zapit_videoer eller C:\\bilder"></label><label>Maks nye bilder per runde <input id="limit" type="number" min="1" max="1000" value="100"></label><span class="small">Videoer leses fra mappen. Skyplassholdere hoppes over. Nye filer får ingen automatisk klasse eller negativstatus.</span></section></div></main>
+<script>
+const labels=['TK','RE','RB','FS','ANNET_AVVIK','CONFIRMED_NEGATIVE','EXCLUDE','UNRESOLVED'];
+let items=[],visible=[],position=0,current=null,drag=null,saving=null;
+const $=id=>document.getElementById(id), canvas=$('overlay'),ctx=canvas.getContext('2d');
+async function api(path,body){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw Error(data.error||'Feil');return data}
+function isPending(item){return !item.decision || item.decision === 'UNRESOLVED'}
+function needsAction(x){return isPending(x)||(['TK','RE','RB','FS','ANNET_AVVIK','CONFIRMED_NEGATIVE'].includes(x.decision)&&(!x.context_checked||!x.group||x.group.startsWith('G-UNKNOWN')))}
+function validBox(b){return b.w>0&&b.h>0&&b.w<=.90&&b.h<=.90&&b.w*b.h<=.45}
+function needsDecisionBox(item) {
+    return ['TK', 'RE'].includes(item.decision) && !item.boxes.some(box => box.class === item.decision);
+}
+function matchesFilter(item, filter) {
+    const excluded = item.decision === 'EXCLUDE';
+    if (filter === 'excluded') return excluded;
+    if (excluded) return false;
+    const isBdb = item.note.startsWith('BDB-kandidat');
+    const activeDataset = ['TK', 'RE', 'CONFIRMED_NEGATIVE'].includes(item.decision);
+    const invalidBox = ['TK', 'RE'].includes(item.decision) && item.boxes.some(box => !validBox(box));
+    switch (filter) {
+        case 'video-context': return activeDataset && Boolean(item.video) && !item.context_checked;
+        case 'bdb-pending': return isBdb && isPending(item);
+        case 'bdb-follow-up': return isBdb && activeDataset && (needsAction(item) || needsDecisionBox(item) || invalidBox);
+        case 'source-check': return item.note.includes('LCA-kandidat') && activeDataset && needsAction(item);
+        case 'invalid-box': return invalidBox;
+        case 'needs-action': return needsAction(item);
+        case 'pending': return isPending(item);
+        case 'reviewed': return !isPending(item);
+        case 'boxed': return isPending(item) && item.boxes.length > 0;
+        case 'unknown': return !item.group || item.group.startsWith('G-UNKNOWN');
+        default: return true;
+    }
+}
+function showFiltered(keep, fallback = 0) {
+    const filter = $('filter').value;
+    visible = items.filter(item => matchesFilter(item, filter));
+    const keptPosition = visible.findIndex(item => item.id === keep);
+    position = keptPosition >= 0 ? keptPosition : Math.max(0, Math.min(fallback, visible.length - 1));
+    show();
+}
+async function load(keep) {
+    const response = await fetch('/api/items');
+    items = await response.json();
+    showFiltered(keep);
+}
+function draw(){if(!current)return;canvas.width=$('photo').clientWidth;canvas.height=$('photo').clientHeight;ctx.clearRect(0,0,canvas.width,canvas.height);for(const [i,b] of current.boxes.entries()){ctx.strokeStyle=b.class==='TK'?'#22d3ee':'#fbbf24';ctx.lineWidth=3;ctx.strokeRect(b.x*canvas.width,b.y*canvas.height,b.w*canvas.width,b.h*canvas.height);ctx.fillStyle=ctx.strokeStyle;ctx.font='15px system-ui';ctx.fillText(`${i+1} ${b.class}`,b.x*canvas.width+3,Math.max(16,b.y*canvas.height-4))}if(drag){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(drag.x,drag.y,drag.w,drag.h)}}
+function progress() {
+    const excluded = items.filter(item => item.decision === 'EXCLUDE').length;
+    const pending = items.filter(isPending);
+    const boxed = pending.filter(item => item.boxes.length > 0).length;
+    $('progress').textContent = `${visible.length ? position + 1 : 0} / ${visible.length} · ${items.length - excluded} aktive · ${excluded} ekskluderte · ${pending.length} uavklarte${boxed ? ` (${boxed} med boks)` : ''}`;
+}
+function highlightDecision() {
+    document.querySelectorAll('[data-decision]').forEach(button => button.classList.toggle('active', button.dataset.decision === current?.decision));
+}
+function show() {
+    current = visible[position];
+    progress();
+    $('prev').disabled = position === 0;
+    $('next').disabled = position >= visible.length - 1;
+    $('stage').hidden = !current;
+    for (const field of ['group', 'context', 'note']) $(field).disabled = !current;
+    if (!current) {
+        $('frameTitle').textContent = 'Ingen bilder i dette utvalget';
+        $('summary').textContent = '';
+        $('video').removeAttribute('src');
+        $('video').style.display = 'none';
+        $('seek').style.display = 'none';
+        highlightDecision();
+        return;
+    }
+    $('frameTitle').textContent = current.id;
+    const reasons = [];
+    if (isPending(current)) reasons.push('mangler beslutning');
+    if (!isPending(current) && current.decision !== 'EXCLUDE') {
+        if (!current.group || current.group.startsWith('G-UNKNOWN')) reasons.push('avklar inspeksjonsgruppe');
+        if (!current.context_checked) reasons.push(current.video ? 'kontroller videokontekst' : 'kildekontekst ikke bekreftet');
+    }
+    if (needsDecisionBox(current)) reasons.push(`mangler ${current.decision}-boks`);
+    $('summary').textContent = `${current.group} · ${current.seconds ?? '–'} sekunder · ${current.boxes.length} bokser${reasons.length ? ' · ' + reasons.join(', ') : ''}`;
+    $('photo').src = '/image/' + current.id;
+    $('video').src = current.video ? '/video/' + current.id : '';
+    $('video').style.display = current.video ? 'block' : 'none';
+    $('seek').style.display = current.video ? 'block' : 'none';
+    $('group').value = current.group;
+    $('context').checked = current.context_checked;
+    $('note').value = current.note;
+    $('message').textContent = '';
+    highlightDecision();
+    renderBoxes();
+    draw();
+}
+function renderBoxes(){$('boxList').replaceChildren(...current.boxes.map((b,i)=>{const row=document.createElement('div');row.className='boxrow';const text=document.createElement('span');text.textContent=`${i+1}. ${b.class} · ${Math.round(b.x*100)}%, ${Math.round(b.y*100)}%${validBox(b)?'':' · for stor for datasettet'}`;const del=document.createElement('button');del.textContent='Fjern';del.onclick=()=>{current.boxes.splice(i,1);draw();renderBoxes();save()};row.append(text,del);return row}))}
+async function save({ decision = current?.decision } = {}) {
+    if (!current || saving) return false;
+    const item = current;
+    const fields = {decision, group: $('group').value, context_checked: $('context').checked, note: $('note').value};
+    saving = api('/api/save', {...item, ...fields});
+    try {
+        await saving;
+        Object.assign(item, fields);
+        if (current === item) $('message').textContent = 'Lagret';
+        return true;
+    } catch (error) {
+        $('message').textContent = 'Kunne ikke lagre: ' + error.message;
+        return false;
+    } finally {
+        saving = null;
+        draw();
+        progress();
+    }
+}
+for (const [index, label] of labels.entries()) {
+    const button = document.createElement('button');
+    button.innerHTML = `${label.replaceAll('_', ' ')} <kbd>${index + 1}</kbd>`;
+    button.dataset.decision = label;
+    button.onclick = async () => {
+        if (!current) return;
+        const item = current;
+        if (saving) await saving.catch(() => {});
+        if (current !== item) return;
+        const wasExcluded = item.decision === 'EXCLUDE';
+        if (!await save({decision: label})) return;
+        const isExcluded = label === 'EXCLUDE';
+        if (wasExcluded !== isExcluded) {
+            showFiltered(current?.id, position);
+            $('message').textContent = isExcluded ? 'Flyttet til Ekskluderte' : 'Flyttet til aktivt sett';
+        } else if (current === item) {
+            highlightDecision();
+        }
+    };
+    $('decisions').append(button);
+}
+$('prev').onclick=()=>{if(position>0){position--;show()}};$('next').onclick=()=>{if(position<visible.length-1){position++;show()}};$('filter').onchange=()=>load(current?.id);$('group').onchange=save;$('note').onchange=save;$('undo').onclick=()=>{if(current?.boxes.length){current.boxes.pop();renderBoxes();save()}};$('seek').onclick=()=>{const video=$('video');video.currentTime=Math.max(0,(current.seconds||0)-3);video.play()};$('photo').onload=draw;window.onresize=draw;
+$('context').onchange = async () => {
+    const item = current;
+    if (!item) return;
+    if (saving) await saving.catch(() => {});
+    if (current !== item) return;
+    if (!await save()) {
+        if (current === item) $('context').checked = item.context_checked;
+        return;
+    }
+    if ($('filter').value === 'video-context') {
+        showFiltered(current?.id, position);
+        $('message').textContent = 'Videokontekst lagret';
+    }
+};
+function point(e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.clientWidth,e.clientX-r.left)),y:Math.max(0,Math.min(canvas.clientHeight,e.clientY-r.top))}}
+canvas.onpointerdown=e=>{if(!current)return;canvas.setPointerCapture(e.pointerId);const p=point(e);drag={x:p.x,y:p.y,w:0,h:0,start:p}};canvas.onpointermove=e=>{if(!drag)return;const p=point(e);drag.x=Math.min(drag.start.x,p.x);drag.y=Math.min(drag.start.y,p.y);drag.w=Math.abs(drag.start.x-p.x);drag.h=Math.abs(drag.start.y-p.y);draw()};canvas.onpointerup=()=>{if(!drag)return;if(drag.w>5&&drag.h>5){current.boxes.push({class:$('boxClass').value,x:drag.x/canvas.width,y:drag.y/canvas.height,w:drag.w/canvas.width,h:drag.h/canvas.height});renderBoxes()}drag=null;save()};
+$('add').onclick=async()=>{const button=$('add');button.disabled=true;$('message').textContent='Leser filer…';try{const data=await api('/api/add',{path:$('path').value,limit:Number($('limit').value)});await load(current?.id);$('message').textContent=`La til ${data.added} bilder`;}catch(e){$('message').textContent=e.message}finally{button.disabled=false}};
+document.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;const key=e.key.toLowerCase();const shortcuts={arrowright:()=>{$('next').click()},arrowleft:()=>{$('prev').click()},backspace:()=>{$('undo').click()},v:()=>{$('seek').click()},a:()=>{$('add').click()},e:()=>{$('export').click()},c:()=>{$('context').click()},g:()=>{$('group').focus()},n:()=>{$('note').focus()},p:()=>{$('path').focus()},b:()=>{const s=$('boxClass');s.selectedIndex=(s.selectedIndex+1)%s.options.length},f:()=>{const s=$('filter');s.selectedIndex=(s.selectedIndex+1)%s.options.length;s.dispatchEvent(new Event('change'))}};for(let i=1;i<=8;i++)shortcuts[String(i)]=()=>document.querySelector(`[data-decision="${labels[i-1]}"]`).click();if(shortcuts[key]){e.preventDefault();shortcuts[key]()}};
+const initial = new URLSearchParams(window.location.search);
+if (Array.from($('filter').options).some(option => option.value === initial.get('filter'))) {
+    $('filter').value = initial.get('filter');
+}
+load(initial.get('image'));
+</script></html>

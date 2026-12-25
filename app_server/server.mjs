@@ -6,10 +6,12 @@ import { basename, dirname, extname, resolve } from 'node:path'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
+import { createAiProxy } from './aiProxy.mjs'
 import { clearSessionCookie, newSessionToken, normalizeEmail, parseCookies, passwordRecord, sessionCookie, tokenHash, verifyPassword } from './auth.mjs'
 import { json, nowIso, openDatabase, parseJson } from './db.mjs'
 import { approvalChecklistComplete, REPORT_REVIEW_CHECKLIST_VERSION, REPORT_SCHEMA_VERSION, validateReportSnapshot } from '../src/lib/reportSnapshot.js'
 import { buildPdfBytes, reportPdfFilename, snapshotToPdfData } from '../src/lib/exportPdf.js'
+import { validateSketch } from '../src/lib/sketch/model.js'
 
 const JSON_LIMIT = 5 * 1024 * 1024
 const DEFAULT_UPLOAD_LIMIT = 8 * 1024 * 1024 * 1024
@@ -122,6 +124,24 @@ function mapSegment(row) {
     lagringsmedium: row.storage_medium, lagringsreferanse: row.storage_reference, generellKommentar: row.general_comment,
     sortOrder: row.sort_order, createdAt: row.created_at, updatedAt: row.updated_at,
   }
+}
+
+function writeObservation(db, { jobId, segmentId, userId, observation, timestamp }) {
+  const bbox = observation.bbox || null
+  const observationStatus = ['pending', 'confirmed', 'rejected'].includes(observation.status) ? observation.status : 'pending'
+  db.prepare(`INSERT INTO observations (id, job_id, segment_id, created_by_user_id, observation_type, code, name, severity, clock_position, note, distance_m, frame_time_s, confidence, status, bbox_cx, bbox_cy, bbox_w, bbox_h, source_file_id, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET segment_id=excluded.segment_id, observation_type=excluded.observation_type, code=excluded.code,
+                name=excluded.name, severity=excluded.severity, clock_position=excluded.clock_position, note=excluded.note,
+                distance_m=excluded.distance_m, frame_time_s=excluded.frame_time_s, confidence=excluded.confidence, status=excluded.status,
+                bbox_cx=excluded.bbox_cx, bbox_cy=excluded.bbox_cy, bbox_w=excluded.bbox_w, bbox_h=excluded.bbox_h,
+                source_file_id=excluded.source_file_id, updated_at=excluded.updated_at`)
+    .run(observation.id, jobId, segmentId, userId, requireText(observation.type || observation.observation_type, 'Observasjonstype', 160),
+      optionalText(observation.kode, 40), optionalText(observation.navn, 300), numberOrNull(observation.grad), optionalText(observation.klokke, 40),
+      optionalText(observation.merknad, 4000), numberOrNull(observation.avstand), numberOrNull(observation.frameTime), numberOrNull(observation.confidence),
+      observationStatus, bbox ? numberOrNull(bbox.cx) : null, bbox ? numberOrNull(bbox.cy) : null, bbox ? numberOrNull(bbox.w) : null,
+      bbox ? numberOrNull(bbox.h) : null, optionalText(observation.sourceFileId, 160) || null,
+      optionalText(observation.createdAt, 40) || timestamp, timestamp)
 }
 
 function mapObservation(row) {
@@ -676,7 +696,9 @@ export function createAppServer({
   secureCookies = false,
   sessionTtlMs = 12 * 60 * 60 * 1000,
   maxUploadBytes = DEFAULT_UPLOAD_LIMIT,
+  ai = {},
 } = {}) {
+  const aiProxy = createAiProxy(ai)
   const db = openDatabase(dbPath)
   const uploads = resolve(storageDir)
   const tempUploads = resolve(uploads, '.tmp')
@@ -742,6 +764,10 @@ export function createAppServer({
 
   function requireRole(user, roles) {
     if (!roles.includes(user.role)) throw new HttpError(403, 'Du har ikke tilgang til denne handlingen.')
+  }
+
+  function mapSketch(row) {
+    return { jobId: row.job_id, revision: row.revision, sha256: row.sha256, updatedAt: row.updated_at, updatedByUserId: row.updated_by_user_id, data: parseJson(row.sketch_json, null) }
   }
 
   function jobRowFor(user, jobId) {
@@ -967,6 +993,12 @@ export function createAppServer({
         return sendJson(res, 200, { user: publicUser(authenticate(req)) }, headers)
       }
 
+      if (pathname.startsWith('/api/ai/')) {
+        if (req.method !== 'GET') assertMutationOrigin(req)
+        authenticate(req)
+        return await aiProxy.handle(req, res, { pathname, headers })
+      }
+
       if (req.method === 'POST' && pathname === '/api/users') {
         assertMutationOrigin(req)
         const currentUser = authenticate(req)
@@ -1077,21 +1109,7 @@ export function createAppServer({
                 Number.isInteger(segment.sortOrder) ? segment.sortOrder : sortOrder, optionalText(segment.createdAt, 40) || timestamp, timestamp)
 
             for (const observation of Array.isArray(segment.obs) ? segment.obs : []) {
-              const bbox = observation.bbox || null
-              const observationStatus = ['pending', 'confirmed', 'rejected'].includes(observation.status) ? observation.status : 'pending'
-              db.prepare(`INSERT INTO observations (id, job_id, segment_id, created_by_user_id, observation_type, code, name, severity, clock_position, note, distance_m, frame_time_s, confidence, status, bbox_cx, bbox_cy, bbox_w, bbox_h, source_file_id, created_at, updated_at)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                          ON CONFLICT(id) DO UPDATE SET segment_id=excluded.segment_id, observation_type=excluded.observation_type, code=excluded.code,
-                            name=excluded.name, severity=excluded.severity, clock_position=excluded.clock_position, note=excluded.note,
-                            distance_m=excluded.distance_m, frame_time_s=excluded.frame_time_s, confidence=excluded.confidence, status=excluded.status,
-                            bbox_cx=excluded.bbox_cx, bbox_cy=excluded.bbox_cy, bbox_w=excluded.bbox_w, bbox_h=excluded.bbox_h,
-                            source_file_id=excluded.source_file_id, updated_at=excluded.updated_at`)
-                .run(observation.id, params.jobId, segment.id, user.id, requireText(observation.type || observation.observation_type, 'Observasjonstype', 160),
-                  optionalText(observation.kode, 40), optionalText(observation.navn, 300), numberOrNull(observation.grad), optionalText(observation.klokke, 40),
-                  optionalText(observation.merknad, 4000), numberOrNull(observation.avstand), numberOrNull(observation.frameTime), numberOrNull(observation.confidence),
-                  observationStatus, bbox ? numberOrNull(bbox.cx) : null, bbox ? numberOrNull(bbox.cy) : null, bbox ? numberOrNull(bbox.w) : null,
-                  bbox ? numberOrNull(bbox.h) : null, optionalText(observation.sourceFileId, 160) || null,
-                  optionalText(observation.createdAt, 40) || timestamp, timestamp)
+              writeObservation(db, { jobId: params.jobId, segmentId: segment.id, userId: user.id, observation, timestamp })
               observationCount += 1
             }
           }
@@ -1124,6 +1142,47 @@ export function createAppServer({
           db.exec('ROLLBACK')
           throw error
         }
+      }
+
+      params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/segments\/(?<segmentId>[^/]+)\/review-observations$/)
+      if (params && req.method === 'POST') {
+        assertMutationOrigin(req)
+        const user = authenticate(req)
+        jobRowFor(user, params.jobId)
+        const body = await readJson(req)
+        const { jobId, segmentId } = params
+        if (!Array.isArray(body?.observations) || !body.observations.length) {
+          throw new HttpError(400, 'Minst én bekreftet observasjon kreves.')
+        }
+        const timestamp = nowIso()
+        const observations = db.prepare('SELECT * FROM observations WHERE job_id=? AND segment_id=? ORDER BY rowid')
+        db.exec('BEGIN IMMEDIATE')
+        let saved
+        try {
+          if (!db.prepare('SELECT id FROM segments WHERE job_id=? AND id=?').get(jobId, segmentId)) {
+            throw new HttpError(404, 'Fant ikke rørstrekket i oppdraget.')
+          }
+          const findExisting = db.prepare('SELECT job_id, segment_id, source_file_id FROM observations WHERE id=?')
+          for (const observation of body.observations) {
+            const id = requireText(observation?.id, 'Observasjons-ID', 160)
+            if (!id.startsWith('OBS-REVIEW-') || observation.status !== 'confirmed') {
+              throw new HttpError(400, 'Bare bekreftede AI-funn kan lagres her.')
+            }
+            const existing = findExisting.get(id)
+            if (existing && (existing.job_id !== jobId || existing.segment_id !== segmentId)) {
+              throw new HttpError(409, 'Observasjonen er knyttet til et annet rørstrekk.')
+            }
+            writeObservation(db, { jobId, segmentId, userId: user.id, timestamp,
+              observation: { ...observation, id, sourceFileId: existing?.source_file_id } })
+          }
+          db.prepare('UPDATE jobs SET updated_at=? WHERE id=?').run(timestamp, jobId)
+          saved = observations.all(jobId, segmentId).map(mapObservation)
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        return sendJson(res, 200, { observations: saved }, headers)
       }
 
       params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)$/)
@@ -1160,6 +1219,38 @@ export function createAppServer({
         if (user.role !== 'admin' && row.owner_user_id !== user.id) throw new HttpError(403, 'Bare eier eller administrator kan slette oppdraget.')
         db.prepare('DELETE FROM jobs WHERE id = ?').run(row.id)
         return sendJson(res, 200, { ok: true }, headers)
+      }
+
+      params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/sketch$/)
+      if (params && req.method === 'GET') {
+        const user = authenticate(req)
+        const row = jobRowFor(user, params.jobId)
+        const sketchRow = db.prepare('SELECT * FROM job_sketches WHERE job_id = ?').get(row.id)
+        return sendJson(res, 200, { sketch: sketchRow ? mapSketch(sketchRow) : null }, headers)
+      }
+
+      if (params && req.method === 'PUT') {
+        assertMutationOrigin(req)
+        const user = authenticate(req)
+        const row = jobRowFor(user, params.jobId)
+        const body = await readJson(req)
+        const sketch = body.sketch
+        const validation = validateSketch(sketch)
+        if (!validation.ok) throw new HttpError(400, 'Skissen er ugyldig.', validation.errors.slice(0, 20))
+        if (String(sketch.jobId || '') !== row.id) throw new HttpError(400, 'Oppdrags-ID i skissen samsvarer ikke med oppdraget.')
+        const current = db.prepare('SELECT revision FROM job_sketches WHERE job_id = ?').get(row.id)
+        if (Number.isInteger(body.baseRevision) && current && body.baseRevision !== current.revision) {
+          throw new HttpError(409, 'Skissen er endret på en annen enhet siden du hentet den.', { revision: current.revision })
+        }
+        const sketchJson = JSON.stringify(sketch)
+        const sha256 = createHash('sha256').update(sketchJson).digest('hex').toUpperCase()
+        const timestamp = nowIso()
+        db.prepare(`INSERT INTO job_sketches (job_id, sketch_json, sha256, revision, updated_by_user_id, updated_at)
+                    VALUES (?, ?, ?, 1, ?, ?)
+                    ON CONFLICT(job_id) DO UPDATE SET sketch_json = excluded.sketch_json, sha256 = excluded.sha256,
+                      revision = job_sketches.revision + 1, updated_by_user_id = excluded.updated_by_user_id, updated_at = excluded.updated_at`)
+          .run(row.id, sketchJson, sha256, user.id, timestamp)
+        return sendJson(res, 200, { sketch: mapSketch(db.prepare('SELECT * FROM job_sketches WHERE job_id = ?').get(row.id)) }, headers)
       }
 
       params = route(pathname, /^\/api\/jobs\/(?<jobId>[^/]+)\/segments$/)
@@ -1260,7 +1351,7 @@ export function createAppServer({
         const pdfMeta = {
           status: 'approved', version: report.version, generatedAt: timestamp, approvedAt: timestamp,
           approvedBy: approvedSnapshot.review.approvedBy, sourceSnapshotSha256,
-          gradingBasis: approvedSnapshot.gradingBasis,
+          gradingBasis: approvedSnapshot.gradingBasis, sketch: pdfData.sketch,
         }
         const pdfBytes = buildPdfBytes(pdfData.job, pdfData.observations, pdfData.reportText, pdfMeta)
         const finalFile = storeGeneratedPdf({
@@ -2124,6 +2215,12 @@ export function startFromEnvironment() {
     allowedOrigins,
     secureCookies: process.env.APP_SECURE_COOKIES === 'true',
     maxUploadBytes: Number(process.env.APP_MAX_UPLOAD_BYTES || DEFAULT_UPLOAD_LIMIT),
+    ai: {
+      anthropicApiKey: process.env.APP_ANTHROPIC_API_KEY,
+      geminiApiKey: process.env.APP_GEMINI_API_KEY,
+      anthropicModel: process.env.APP_ANTHROPIC_MODEL,
+      geminiModel: process.env.APP_GEMINI_MODEL,
+    },
   })
   app.server.listen(port, host, () => console.log(`[app-api] http://${host}:${port}`))
   return app

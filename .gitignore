@@ -20,6 +20,9 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+
+# Claude Code local settings (machine-specific paths and permissions)
+.claude/settings.local.json
 *.suo
 *.ntvs*
 *.njsproj
@@ -55,6 +58,12 @@ zapit_bilder/
 # Keep the local source data out of Git; publish only explicitly anonymized exports.
 /data/rorrapport_video/dataset_manifest.csv
 /data/rorrapport_video/rorrapport_video_sft.json
+/data/rorrapport_video/rorrapport_video_sft.orig.json
+/data/rorrapport_video/pilot_40_rapporttekst.csv
+/data/rorrapport_video/vurderingsliste_rorrapport_video.csv
+
+# Generated from rorrapport_video_sft.json; contains absolute OneDrive paths.
+/training/pin_rorrapport_video_list.txt
 
 # Generic pretrained base model — auto-downloaded by ultralytics if missing
 /yolov8n.pt
@@ -77,6 +86,15 @@ nuclear_cleanup.ps1
 # Lokalt arbeidsdatasett-skratsj (regenererbart)
 /tmp/
 
+# Lokale vurderingsbilder, beslutninger og videoreferanser
+/.codex_review/video_review_app_*
+/.codex_review/video_review_batch_*/
+/.codex_review/video_review_pilot_*/
+/.codex_review/lca_priority_*/
+/.codex_review/re_priority_*/
+/.codex_review/freeze_candidate_*/
+/server/training_runs/
+
 # Ad-hoc TK/RE-probe: omgår frysegaten og bruker invertert klasserekkefølge
 # (0:RE, 1:TK) mot taksonomiens 0:stikkledning, 1:retningsendring.
 # Ikke en sanksjonert treningsvei — holdes utenfor repoet.
@@ -89,3 +107,11 @@ ds-bundle/
 .design-sync/learnings/
 .design-sync/node_modules
 esp32_camera_controller/**/secrets.h
+
+# Inspeksjonsbilder holdes utenfor git (samlingsplan fase 2)
+/data/cleaned_pool_v1_20260819/images/
+/.codex_review/tk_full_review_20260903/renders/
+/.codex_review/re_full_review_20260904/renders/
+
+# Lokal Codex CLI-miljøkonfig (autogenerert, ikke repo-innhold)
+/.codex/

@@ -223,13 +223,13 @@ export function saveSettings(settings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
 }
 
-export function getApiKey() {
-  const key = getSettings().apiKey || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
-  return key.trim()
-}
-
-export function getGeminiKey() {
-  return (getSettings().geminiApiKey || '').trim()
+// AI-nøkler ligger på appserveren. Eldre versjoner lagret dem på enheten.
+export function removeStoredAiKeys() {
+  const settings = getSettings()
+  if (!('apiKey' in settings) && !('geminiApiKey' in settings)) return
+  delete settings.apiKey
+  delete settings.geminiApiKey
+  saveSettings(settings)
 }
 
 export function getFrameInterval() {
@@ -300,7 +300,7 @@ export function getJob(id) {
   return getJobs().find(j => j.id === id) || null
 }
 
-export function saveJob(job) {
+function writeLocalJob(job) {
   const raw = (() => {
     try { return JSON.parse(localStorage.getItem(jobsKey) || '[]') } catch { return [] }
   })()
@@ -313,7 +313,62 @@ export function saveJob(job) {
   }
   localStorage.setItem(jobsKey, JSON.stringify(raw))
   notifyJobsChanged({ jobId: job.id })
+  return toSave
+}
+
+export function saveJob(job) {
+  const toSave = writeLocalJob(job)
   queueServerWork(() => appApi.syncJob(migrateJob(toSave)))
+}
+
+export async function saveReviewJob(job, { segmentId, confirmed }) {
+  if (!serverSyncEnabled) {
+    writeLocalJob(job)
+    return
+  }
+  if (!segmentId) throw new Error('Fant ikke riktig rørstrekk. Ingen observasjoner ble endret.')
+  const activeKey = jobsKey
+  const assertActiveUser = () => {
+    if (!serverSyncEnabled || jobsKey !== activeKey) throw new Error('Økten for oppdraget er avsluttet.')
+  }
+  const work = syncTail.then(async () => {
+    assertActiveUser()
+    const before = getJob(job.id)?.segmenter?.find(segment => segment.id === segmentId)
+    if (!before) throw new Error('Fant ikke riktig rørstrekk. Ingen observasjoner ble endret.')
+    // Do not send a job snapshot: another device may have saved new rows since this review opened.
+    const rows = confirmed.map(finding => {
+      const row = { ...finding }
+      delete row.frameBase64
+      return row
+    })
+    const { observations } = await appApi.saveReviewObservations(job.id, segmentId, rows)
+    assertActiveUser()
+    const latestJob = getJob(job.id)
+    const current = latestJob?.segmenter?.find(segment => segment.id === segmentId)
+    if (!current) return
+    const changedWhileSaving = JSON.stringify(before.obs || []) !== JSON.stringify(current.obs || [])
+    const pendingImages = new Map(confirmed.map(row => [row.id, row.frameBase64]))
+    const remote = new Map(observations.map(row => [row.id, row]))
+    const cache = []
+    for (const row of current.obs || []) {
+      const saved = remote.get(row.id)
+      if (saved) {
+        cache.push(changedWhileSaving && !pendingImages.has(row.id) ? row
+          : { ...saved, frameBase64: pendingImages.get(row.id) || row.frameBase64 })
+        remote.delete(row.id)
+      } else if (changedWhileSaving || row.segmentId === null) {
+        cache.push(row)
+      }
+    }
+    for (const row of remote.values()) cache.push({ ...row, frameBase64: pendingImages.get(row.id) })
+    writeLocalJob({
+      ...latestJob,
+      segmenter: latestJob.segmenter.map(segment => segment.id === segmentId ? { ...segment, obs: cache } : segment),
+    })
+  })
+  // Keep the queue usable after a failed request, but let Review show that failure and keep its draft.
+  syncTail = work.catch(() => {})
+  await work
 }
 
 function notifyDatasetChanged(detail = {}) {

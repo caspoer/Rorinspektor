@@ -49,6 +49,21 @@ Codex arbeider med Node.js-app, database, rapportflyt, PDF, operatørgodkjenning
 
 Hvis en nødvendig endring berører en låst fil, dokumenter forslaget i en ny fil under `.codex_review/` i stedet for å endre den låste filen.
 
+### Unntak: skissemodulen (godkjent av Casper 2026-12-18)
+
+Casper har opphevet låsen for disse filene, bare for integrasjon av ledningsskissen
+(`src/lib/sketch/`): `src/pages/JobDetail.jsx` (knapp «Skisse»), `src/pages/Report.jsx`
+(skisse i rapportutkast og PDF), `src/lib/exportPdf.js` (skisseside), `src/lib/reportSnapshot.js`
+(valgfritt `sketch`-felt), `src/lib/api.js` (`getSketch`/`saveSketch`), `app_server/schema.sql`
+(`job_sketches`) og `app_server/server.mjs` (`GET/PUT /api/jobs/:id/sketch`, skisse i godkjent PDF).
+
+### Unntak: AI-nøkler ut av klienten (godkjent av Casper 2026-12-25)
+
+Casper har opphevet låsen for disse filene, bare for å flytte AI-kallene til appserveren:
+`app_server/server.mjs` (ruten `/api/ai/` og miljøvariablene), `src/lib/storage.js` (fjernet
+nøkkellesing, sletting av lagrede nøkler) og `src/pages/NewJob.jsx` (varsel om AI-oppsett).
+Alle andre endringer i disse filene følger fortsatt låsen over.
+
 ## Leveranseformat fra Claude
 
 Oppgi alltid:

@@ -1,5 +1,5 @@
 import { OBSERVATIONS } from '../constants/observations.js'
-import { getSettings } from './storage.js'
+import { generateText } from './aiApi.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
@@ -55,48 +55,21 @@ function parseObsResults(parsed, batch) {
   return results
 }
 
-function getGeminiKey() {
-  return (getSettings().geminiApiKey || '').trim()
-}
-
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-async function geminiRequest(key, body, retries = 4) {
+async function geminiRequest(parts, retries = 4) {
   let delay = 15000 // start with 15s wait on first 429
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }
-    )
-
-    if (res.ok) return res.json()
-
-    if (res.status === 429 && attempt < retries) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await generateText('gemini', parts)
+    } catch (error) {
+      if (error.status !== 429 || attempt >= retries) throw error
       // Rate limited — wait and retry
       await sleep(delay)
       delay = Math.min(delay * 2, 120000) // max 2 min
-      continue
     }
-
-    const errText = await res.text().catch(() => '')
-    if (res.status === 429) {
-      throw new Error(
-        'Gemini daglig kvote brukt opp (429). ' +
-        'Alternativer: (1) Bytt til Claude i Innstillinger, ' +
-        '(2) Vent til kvoten nullstilles (midnatt Pacific), ' +
-        '(3) Oppgrader til betalt Gemini-plan på aistudio.google.com.'
-      )
-    }
-    if (res.status === 400) throw new Error('Gemini API feil (400). Sjekk at API-nøkkelen er gyldig og at Gemini API er aktivert.')
-    if (res.status === 401 || res.status === 403) throw new Error('Gemini API-nøkkel ugyldig. Sjekk nøkkelen i Innstillinger.')
-    const detail = errText.trim().slice(0, 300)
-    throw new Error(`Gemini API feil: ${res.status}${detail ? ` – ${detail}` : ''}`)
   }
 }
 
@@ -104,9 +77,6 @@ async function geminiRequest(key, body, retries = 4) {
 const INTER_BATCH_DELAY = 4500 // ~13 req/min with 5-frame batches
 
 export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = []) {
-  const key = getGeminiKey()
-  if (!key) throw new Error('Gemini API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Google Gemini API-nøkkel')
-
   const BATCH_SIZE = 5
   const results = []
   const batches = []
@@ -120,20 +90,19 @@ export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = 
 
     const parts = []
     if (normalFrames.length > 0) {
-      parts.push({ text: `REFERANSEBILDER — normalt rør uten avvik (${normalFrames.length} stk). Bruk disse til å forstå hva normalt ser ut i dette rørsystemet:` })
+      parts.push({ type: 'text', text: `REFERANSEBILDER — normalt rør uten avvik (${normalFrames.length} stk). Bruk disse til å forstå hva normalt ser ut i dette rørsystemet:` })
       for (const b64 of normalFrames) {
-        parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } })
+        parts.push({ type: 'image', data: b64 })
       }
-      parts.push({ text: '--- FRAMES TIL ANALYSE:' })
+      parts.push({ type: 'text', text: '--- FRAMES TIL ANALYSE:' })
     }
     for (const frame of batch) {
-      parts.push({ inlineData: { mimeType: 'image/jpeg', data: frame.base64Jpeg } })
-      parts.push({ text: `Frame ved ${frame.timeSeconds.toFixed(1)}s / ${frame.distanceMeters}m fra start` })
+      parts.push({ type: 'image', data: frame.base64Jpeg })
+      parts.push({ type: 'text', text: `Frame ved ${frame.timeSeconds.toFixed(1)}s / ${frame.distanceMeters}m fra start` })
     }
-    parts.push({ text: PROMPT_ANALYSE(batch.length, jobInfo.rortype || jobInfo.material, jobInfo.dim) })
+    parts.push({ type: 'text', text: PROMPT_ANALYSE(batch.length, jobInfo.rortype || jobInfo.material, jobInfo.dim) })
 
-    const data = await geminiRequest(key, { contents: [{ parts }] })
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]'
+    const text = await geminiRequest(parts)
     const clean = text.replace(/```json|```/g, '').trim()
 
     try {
@@ -150,9 +119,6 @@ export async function analyzeFrames(frames, jobInfo, onProgress, normalFrames = 
 }
 
 export async function generateReport(job, confirmedObs) {
-  const key = getGeminiKey()
-  if (!key) throw new Error('Gemini API-nøkkel mangler – gå til Innstillinger (⚙) og legg inn Google Gemini API-nøkkel')
-
   const obsText = confirmedObs
     .map(o => `- ${o.kode} (${o.navn}): grad ${o.grad}/5, kl. ${o.klokke}, ved ${o.avstand}m. ${o.merknad}`)
     .join('\n')
@@ -178,6 +144,5 @@ Skriv:
 
 Faglig og kortfattet. Ingen intro som "Her er rapporten".`
 
-  const data = await geminiRequest(key, { contents: [{ parts: [{ text: prompt }] }] })
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Rapport ikke tilgjengelig.'
+  return geminiRequest([{ type: 'text', text: prompt }])
 }

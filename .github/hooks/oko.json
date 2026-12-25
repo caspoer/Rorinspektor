@@ -5,6 +5,12 @@
 				"type": "command",
 				"command": ""
 			}
+		],
+		"SessionStart": [
+			{
+				"type": "command",
+				"command": ""
+			}
 		]
 	}
 }

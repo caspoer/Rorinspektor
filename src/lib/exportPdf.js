@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { drawSketchOnPdf } from './sketch/pdf.js'
 
 const REPORT_BASIS = 'RIN-tilpasset operatørkontrollert arbeidsrapport'
 const FORMAL_CONFORMANCE_NOTICE = 'Formell Norsk Vann 234/2018-konformitet hevdes ikke før kode- og graderingsgrunnlaget er migrert og operatørvalidert.'
@@ -226,6 +227,30 @@ export function createPdfDocument(job, observations, reportText, meta = {}) {
     }
   }
 
+  // Ledningsskisse (valgfri). Tegnes som vektor, slik at serveren kan lage samme side uten canvas.
+  const sketchElements = Array.isArray(meta.sketch?.elements) ? meta.sketch.elements : []
+  if (sketchElements.length) {
+    doc.addPage()
+    doc.setFont('courier', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(30, 42, 58)
+    doc.text('LEDNINGSSKISSE', 14, 16)
+    doc.setFont('courier', 'normal')
+    doc.setFontSize(8)
+    doc.text('Skjematisk skisse, ikke i målestokk. Avstander er målt langs ledningen.', 14, 22)
+    doc.setDrawColor(216, 218, 225)
+    doc.setLineWidth(0.2)
+    doc.rect(14, 26, W - 28, 236)
+    drawSketchOnPdf(doc, meta.sketch, { x: 16, y: 28, width: W - 32, height: 232 })
+    const drafts = sketchElements.filter(element => element.auto === true).length
+    doc.setFont('courier', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(drafts ? 138 : 30, drafts ? 90 : 42, drafts ? 15 : 58)
+    doc.text(drafts
+      ? `${drafts} element${drafts === 1 ? '' : 'er'} er ubekreftet autoutkast (vist stiplet) og må kontrolleres.`
+      : 'Alle elementer er kontrollert av operatør.', 14, 268)
+  }
+
   const photos = observations.filter(observation => observation.frameBase64)
   if (photos.length) {
     for (const [index, observation] of photos.entries()) {
@@ -301,7 +326,7 @@ export function snapshotToPdfData(snapshot, photoBase64ByFileId = {}) {
     sourceFileId: observation.photoFileId,
     frameBase64: observation.photoFileId ? photoBase64ByFileId[observation.photoFileId] : undefined,
   }))
-  return { job, observations, reportText: snapshot?.summary || '' }
+  return { job, observations, reportText: snapshot?.summary || '', sketch: snapshot?.sketch?.data || null }
 }
 
 export function reportPdfFilename(job, meta = {}) {

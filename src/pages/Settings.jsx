@@ -2,13 +2,9 @@ import { useState } from 'react'
 import Header from '../components/Header.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { useAuth } from '../lib/auth-context.js'
+import { useAiStatus } from '../lib/aiApi.js'
 import { getSettings, saveSettings } from '../lib/storage.js'
 import { T } from '../theme.js'
-
-function maskApiKey(key) {
-  if (!key || key.length < 12) return key
-  return `...${key.slice(-4)}`
-}
 
 const inputStyle = {
   width: '100%', padding: '12px 14px', boxSizing: 'border-box',
@@ -23,6 +19,7 @@ export default function Settings() {
   const { user, logout } = useAuth()
   const [settings, setSettings] = useState(() => getSettings())
   const [saved, setSaved] = useState({})
+  const { status: aiStatus, error: aiStatusError } = useAiStatus()
 
   const update = (key, value) => setSettings(prev => ({ ...prev, [key]: value }))
 
@@ -80,8 +77,8 @@ export default function Settings() {
             onChange={e => update('aiProvider', e.target.value)}
             style={selectStyle}
           >
-            <option value="claude">Claude (Anthropic) — claude-sonnet-4-5</option>
-            <option value="gemini">Gemini (Google) — gemini-2.0-flash</option>
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="gemini">Gemini (Google)</option>
             <option value="yolo">YOLOv8 (egen server)</option>
             <option value="vlm">Lokal VLM (finjustert Qwen2.5-VL)</option>
           </select>
@@ -90,7 +87,7 @@ export default function Settings() {
               ? 'Bruker din egen YOLOv8-server for rask lokal analyse.'
               : settings.aiProvider === 'vlm'
               ? 'Bruker din egen finjusterte modell — kjenner igjen avvik og skriver rapporttekst, alt lokalt.'
-              : 'Begge cloud-modeller støtter bildeanalyse. Gemini 2.0 Flash er rask og gratis å starte med.'}
+              : 'Bildene sendes via appserveren til valgt leverandør.'}
           </div>
           {settings.aiProvider === 'yolo' && (
             <>
@@ -125,32 +122,20 @@ export default function Settings() {
           {saveBtn('aiProvider', () => saveSection(['aiProvider', 'yoloServerUrl', 'vlmServerUrl']))}
         </div>
 
-        {/* API Keys */}
+        {/* AI-nøkler ligger på appserveren; her vises bare om de er satt */}
         <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '18px', marginBottom: 16, boxShadow: T.shadow }}>
-          {sectionHead('API-NØKLER')}
-          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>ANTHROPIC API-NØKKEL (CLAUDE)</label>
-          <input
-            type="password"
-            value={settings.apiKey || ''}
-            onChange={e => update('apiKey', e.target.value)}
-            placeholder={settings.apiKey ? maskApiKey(settings.apiKey) : 'sk-ant-...'}
-            style={inputStyle}
-          />
-          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            console.anthropic.com
+          {sectionHead('AI-NØKLER PÅ SERVEREN')}
+          {[['Claude (Anthropic)', aiStatus?.claude], ['Gemini (Google)', aiStatus?.gemini]].map(([label, configured]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 13 }}>
+              <span style={{ color: T.textMuted }}>{label}</span>
+              <span style={{ fontWeight: 700, color: configured ? T.success : T.textMuted }}>
+                {aiStatus ? (configured ? 'Satt opp' : 'Ikke satt opp') : aiStatusError ? 'Ukjent' : 'Sjekker …'}
+              </span>
+            </div>
+          ))}
+          <div style={{ fontSize: 12, color: T.textMuted, marginTop: 8 }}>
+            Nøklene settes av den som drifter appserveren, og lagres aldri på enheten.
           </div>
-          <label style={{ fontSize: 11, color: T.textLabel, letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>GOOGLE GEMINI API-NØKKEL</label>
-          <input
-            type="password"
-            value={settings.geminiApiKey || ''}
-            onChange={e => update('geminiApiKey', e.target.value)}
-            placeholder={settings.geminiApiKey ? maskApiKey(settings.geminiApiKey) : 'AIza...'}
-            style={inputStyle}
-          />
-          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
-            aistudio.google.com — gratis API-nøkkel, ingen betalingskort nødvendig
-          </div>
-          {saveBtn('apiKey', () => saveSection(['apiKey', 'geminiApiKey']))}
         </div>
 
         {/* Firm info + logo */}
