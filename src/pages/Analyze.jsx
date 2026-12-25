@@ -5,8 +5,9 @@ import BottomNav from '../components/BottomNav.jsx'
 import { getJob } from '../lib/storage.js'
 import { extractFrames } from '../lib/frameExtractor.js'
 import { analyzeFrames } from '../lib/ai.js'
+import { useAiSetupProblem } from '../lib/aiApi.js'
 import { identifyReviewFindings } from '../lib/reviewObservations.js'
-import { getFrameInterval, getApiKey, getSettings } from '../lib/storage.js'
+import { getFrameInterval, getSettings } from '../lib/storage.js'
 import { T } from '../theme.js'
 
 export default function Analyze() {
@@ -32,17 +33,11 @@ export default function Analyze() {
   const [frameProgress, setFrameProgress] = useState({ cur: 0, total: 0 })
   const [batchProgress, setBatchProgress] = useState({ cur: 0, total: 0 })
   const [error, setError] = useState(null)
+  const aiSetupProblem = useAiSetupProblem()
 
   if (!job) return <div style={{ padding: 40, color: T.danger }}>Jobb ikke funnet</div>
 
   const settings = getSettings()
-  const hasApiKey = settings.aiProvider === 'gemini'
-    ? !!settings.geminiApiKey
-    : settings.aiProvider === 'yolo'
-    ? !!settings.yoloServerUrl
-    : settings.aiProvider === 'vlm'
-    ? !!settings.vlmServerUrl
-    : !!getApiKey()
 
   const handleFile = (file) => {
     if (!file) return
@@ -132,10 +127,10 @@ export default function Analyze() {
           </div>
         </div>
 
-        {!hasApiKey && (
+        {aiSetupProblem && (
           <div style={{ background: T.warningLight, border: `1px solid #FCD34D`, borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 13, color: T.warning, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ fontSize: 18 }}>⚠️</span>
-            <span>{settings.aiProvider === 'yolo' ? 'YOLO server-URL mangler.' : settings.aiProvider === 'vlm' ? 'VLM server-URL mangler.' : 'API-nøkkel mangler.'} Trykk <strong>⚙ Innstillinger</strong> i menyen.</span>
+            <span>{aiSetupProblem}</span>
           </div>
         )}
 

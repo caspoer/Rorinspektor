@@ -56,6 +56,12 @@ Casper har opphevet låsen for disse filene, bare for integrasjon av ledningsski
 (skisse i rapportutkast og PDF), `src/lib/exportPdf.js` (skisseside), `src/lib/reportSnapshot.js`
 (valgfritt `sketch`-felt), `src/lib/api.js` (`getSketch`/`saveSketch`), `app_server/schema.sql`
 (`job_sketches`) og `app_server/server.mjs` (`GET/PUT /api/jobs/:id/sketch`, skisse i godkjent PDF).
+
+### Unntak: AI-nøkler ut av klienten (godkjent av Casper 2026-12-25)
+
+Casper har opphevet låsen for disse filene, bare for å flytte AI-kallene til appserveren:
+`app_server/server.mjs` (ruten `/api/ai/` og miljøvariablene), `src/lib/storage.js` (fjernet
+nøkkellesing, sletting av lagrede nøkler) og `src/pages/NewJob.jsx` (varsel om AI-oppsett).
 Alle andre endringer i disse filene følger fortsatt låsen over.
 
 ## Leveranseformat fra Claude
