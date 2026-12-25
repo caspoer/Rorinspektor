@@ -17,8 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training"))
 
 from video_identity import (  # noqa: E402
-    INVENTAR_KOLONNER, MAPPING_KOLONNER, VideoIdentitetFeil, finn_splittlekkasje, les_koblingstabell,
-    main, normaliser_navn, splittgrupper, verifiser,
+    INVENTAR_KOLONNER, MAPPING_KOLONNER, VideoIdentitetFeil, aliaser_fra_rader, finn_splittlekkasje,
+    kanoniske_videonokler, les_koblingstabell, main, normaliser_navn, splittgrupper, splittgrupper_fra_rader,
+    verifiser, videoaliaser, videonokkel,
 )
 
 
@@ -208,8 +209,9 @@ def test_disk_og_rehash(tmp_path):
 
 
 def test_splittgrupper_slaar_sammen_grupper_som_deler_video():
-    par = [("RPT-0003", "a"), ("RPT-0001", "b"), ("RPT-0002", "a"), ("RPT-0002", "c"),
-           ("RPT-0004", "c"), ("RPT-0005", None), ("RPT-0006", "d")]
+    a, b, c, d = sha(1), sha(2), sha(3), sha(4)
+    par = [("RPT-0003", a), ("RPT-0001", b), ("RPT-0002", a), ("RPT-0002", c),
+           ("RPT-0004", c), ("RPT-0005", None), ("RPT-0006", d)]
     g = splittgrupper(par)
     # 3-2 deler a, 2-4 deler c: samme komponent, minste navn er roten.
     assert g["RPT-0002"] == g["RPT-0003"] == g["RPT-0004"] == "RPT-0002"
@@ -218,8 +220,8 @@ def test_splittgrupper_slaar_sammen_grupper_som_deler_video():
     assert splittgrupper(reversed(par)) == g
     # SHA-256 sammenliknes uten hensyn til store/små bokstaver.
     assert splittgrupper([("A", sha(1)), ("B", sha(1).lower())])["B"] == "A"
-    with pytest.raises(VideoIdentitetFeil):
-        splittgrupper([("", "a")])
+    with pytest.raises(VideoIdentitetFeil, match="mangler gruppe"):
+        splittgrupper([("", sha(1))])
 
 
 def test_splittlekkasje_oppdages():
@@ -254,4 +256,136 @@ def test_cli_verifiser(tmp_path, capsys):
     assert ut["inventar"]["unike_videoer"] == 768 and ut["ok"]
     assert main(["verifiser", "--koblingstabell", str(mapping), "--forvent-unike", "767"]) == 1
     assert main(["verifiser", "--koblingstabell", str(tmp_path / "finnes_ikke.local.csv")]) == 2
+    capsys.readouterr()
+
+
+# --- Nøkkelblanding: VideoID og SHA-256 sammenliknes via koblingstabellen ----------------------
+
+VEKTORER = json.loads((Path(__file__).parent / "fixtures" / "videoidentitet_vektorer.json")
+                      .read_text(encoding="utf-8"))
+FEILTEKST = {
+    "format": "verken SHA-256",
+    "ikke_1_1": "ikke 1:1",
+    "blandet": "blander SHA-256 og VideoID",
+    "ukjent": "finnes ikke i koblingstabellen",
+    "mangler_gruppe": "mangler gruppe",
+}
+
+
+def _kjor_vektor(tilfelle, rader):
+    tabell = {vid_: sha_ for vid_, sha_ in tilfelle.get("koblingstabell", [])} if "koblingstabell" in tilfelle \
+        else None
+    return splittgrupper_fra_rader(rader, gruppe_felt="gruppe", aliaser=tabell)
+
+
+@pytest.mark.parametrize("tilfelle", VEKTORER["tilfeller"], ids=lambda t: t["navn"])
+def test_delte_vektorer(tilfelle):
+    assert set(VEKTORER["feilkategorier"]) == set(FEILTEKST)
+    if "feil" in tilfelle:
+        with pytest.raises(VideoIdentitetFeil, match=FEILTEKST[tilfelle["feil"]]):
+            _kjor_vektor(tilfelle, tilfelle["rader"])
+        with pytest.raises(VideoIdentitetFeil, match=FEILTEKST[tilfelle["feil"]]):
+            _kjor_vektor(tilfelle, list(reversed(tilfelle["rader"])))
+        return
+    assert _kjor_vektor(tilfelle, tilfelle["rader"]) == tilfelle["forventet"]
+    # Rekkefølgen på radene skal ikke endre resultatet.
+    assert _kjor_vektor(tilfelle, list(reversed(tilfelle["rader"]))) == tilfelle["forventet"]
+
+
+def test_videonokkel_normaliserer_og_nekter_ugyldig_format():
+    assert videonokkel(f"  {sha(1)} ") == sha(1).lower()
+    assert videonokkel(vid(1).lower()) == vid(1)
+    for ugyldig in ("", "abc", sha(1)[:63], sha(1) + "0", "V-123", "V-" + "G" * 16, "#AM0001_Testveien 1.mp4"):
+        with pytest.raises(VideoIdentitetFeil, match="verken SHA-256") as feil:
+            videonokkel(ugyldig)
+        # Verdien kan være et originalnavn med adresse og skal ikke stå i meldingen.
+        assert "Testveien" not in str(feil.value)
+
+
+def test_kanoniske_videonokler_oversetter_og_teller_ukjente():
+    aliaser = {vid(1): sha(1).lower()}
+    nokler, ukjente = kanoniske_videonokler([vid(1), None, "", sha(1)], aliaser)
+    assert nokler == [sha(1).lower(), None, None, sha(1).lower()] and ukjente == 0
+    nokler, ukjente = kanoniske_videonokler([vid(2), vid(3)], aliaser)
+    assert nokler == [vid(2), vid(3)] and ukjente == 2
+    with pytest.raises(VideoIdentitetFeil, match="blander"):
+        kanoniske_videonokler([vid(1), vid(2)], aliaser)  # vid(1) blir SHA-256, vid(2) forblir VideoID
+    with pytest.raises(VideoIdentitetFeil, match="blander"):
+        kanoniske_videonokler([vid(1), sha(1)])
+    with pytest.raises(VideoIdentitetFeil, match="ikke et SHA-256"):
+        kanoniske_videonokler([vid(1)], {vid(1): vid(2)})
+
+
+def test_splittgrupper_nekter_blandet_nokkeltype_uten_koblingstabell():
+    # Før rettelsen ble dette to ulike videoer, og A og B kunne havne i hver sin split.
+    with pytest.raises(VideoIdentitetFeil, match="blander"):
+        splittgrupper([("A", sha(1)), ("B", vid(1))])
+
+
+def test_splittgrupper_kobler_sha_og_videoid_transitivt_med_koblingstabell():
+    aliaser = {vid(1): sha(1).lower(), vid(2): sha(2).lower()}
+    par = [("C", vid(2)), ("A", sha(1)), ("B", vid(1)), ("B", sha(2)), ("D", sha(3))]
+    g = splittgrupper(par, aliaser)
+    assert g == {"A": "A", "B": "A", "C": "A", "D": "D"}
+    assert splittgrupper(list(reversed(par)), aliaser) == g
+    with pytest.raises(VideoIdentitetFeil, match="finnes ikke i koblingstabellen"):
+        splittgrupper([("A", vid(9))], aliaser)
+
+
+def test_aliaser_fra_rader_krever_1_1():
+    tabell = {vid(1): sha(1).lower()}
+    rader = [{"video_id": vid(2), "video_sha256": sha(2)}, {"video_id": vid(3)}, {"video_sha256": sha(4)}]
+    assert aliaser_fra_rader(rader, aliaser=tabell) == {vid(1): sha(1).lower(), vid(2): sha(2).lower()}
+    with pytest.raises(VideoIdentitetFeil, match="ikke 1:1"):
+        aliaser_fra_rader([{"video_id": vid(1), "video_sha256": sha(2)}], aliaser=tabell)
+    with pytest.raises(VideoIdentitetFeil, match="ikke 1:1"):
+        aliaser_fra_rader([{"video_id": vid(2), "video_sha256": sha(1)}], aliaser=tabell)
+    with pytest.raises(VideoIdentitetFeil, match="må være VideoID"):
+        aliaser_fra_rader([{"video_id": sha(1), "video_sha256": sha(1)}])
+
+
+def test_videoaliaser_fra_koblingstabell_har_ingen_originalnavn(tmp_path):
+    mapping = ps_csv(tmp_path / "video_mapping.local.csv", MAPPING_KOLONNER,
+                     [rad(1, "#AM0001_Testveien 1, Prøveby.mp4"), rad(2, "#AM0002_Testveien 2, Prøveby.mp4")])
+    aliaser = videoaliaser(les_koblingstabell(mapping))
+    assert aliaser == {vid(1): sha(1).lower(), vid(2): sha(2).lower()}
+    assert "Testveien" not in json.dumps(aliaser)
+
+
+def test_splittlekkasje_paa_tvers_av_nokkeltyper():
+    rader = [{"split": "train", "video": sha(1)}, {"split": "val", "video": vid(1)},
+             {"split": "test", "video": vid(2)}]
+    with pytest.raises(VideoIdentitetFeil, match="blander"):
+        finn_splittlekkasje(rader, video_felt="video")
+    aliaser = {vid(1): sha(1).lower(), vid(2): sha(2).lower()}
+    r = finn_splittlekkasje(rader, video_felt="video", aliaser=aliaser)
+    assert not r["ok"] and r["lekkasjer"] == [{"video": sha(1).lower(), "splitter": ["train", "val"]}]
+    assert r["nokkeltype"] == "sha256" and r["koblingstabell_brukt"] and r["unike_videoer"] == 2
+
+
+def test_splittlekkasje_ukjent_videoid_med_koblingstabell_er_ikke_ok():
+    r = finn_splittlekkasje([{"split": "train", "video": vid(7)}], video_felt="video",
+                            aliaser={vid(1): sha(1).lower()})
+    assert r["videoid_ukjent_i_koblingstabell"] == 1 and not r["lekkasjer"] and not r["ok"]
+    r = finn_splittlekkasje([{"split": "train", "video": vid(7)}], video_felt="video")
+    assert r["ok"] and r["nokkeltype"] == "videoid" and not r["koblingstabell_brukt"]
+
+
+def test_cli_kontroller_splitt_med_koblingstabell(tmp_path, capsys):
+    mapping = ps_csv(tmp_path / "video_mapping.local.csv", MAPPING_KOLONNER,
+                     [rad(1, "#AM0001_Testveien 1, Prøveby.mp4"), rad(2, "#AM0002_Testveien 2, Prøveby.mp4")])
+    felter = ["split", "video"]
+    med_sha = ps_csv(tmp_path / "rapportko.csv", felter, [{"split": "train", "video": sha(1)}])
+    med_id = ps_csv(tmp_path / "videobatch.csv", felter, [{"split": "val", "video": vid(1)},
+                                                         {"split": "test", "video": vid(2)}])
+    args = ["kontroller-splitt", "--video-kolonne", "video", "--csv", str(med_sha), "--csv", str(med_id)]
+    assert main(args) == 2, "blandet nøkkeltype uten koblingstabell skal nektes"
+    assert "blander" in capsys.readouterr().err
+    assert main(args + ["--koblingstabell", str(mapping)]) == 1, "samme video i train og val"
+    ut = json.loads(capsys.readouterr().out)
+    assert ut["lekkasjer"] == [{"video": sha(1).lower(), "splitter": ["train", "val"]}]
+    assert "Testveien" not in json.dumps(ut)
+    trygg = ps_csv(tmp_path / "trygg.csv", felter, [{"split": "val", "video": vid(2)}])
+    assert main(["kontroller-splitt", "--video-kolonne", "video", "--csv", str(med_sha), "--csv", str(trygg),
+                 "--koblingstabell", str(mapping)]) == 0
     capsys.readouterr()
