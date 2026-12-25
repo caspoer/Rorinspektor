@@ -78,7 +78,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from frame_align import align_findings_in_video, imread_unicode, imwrite_unicode, signature  # noqa: E402
 from video_identity import (  # noqa: E402
-    Koblingstabell, Video, VideoIdentitetFeil, inspeksjonskode, les_koblingstabell,
+    Koblingstabell, Video, VideoIdentitetFeil, adresse_i_navn, inspeksjonskode, les_koblingstabell,
 )
 from video_identity import normaliser_navn as normalize  # noqa: E402  (flyttet dit, uendret)
 
@@ -157,7 +157,7 @@ def find_videos_for_address(address, videos_dirs):
             stem_norm = normalize(f.stem)
             if stem_norm == target:
                 exact.append(f)
-            elif len(target) >= 6 and target in stem_norm:
+            elif adresse_i_navn(address, f.stem):
                 substring.append(f)
     return exact or substring
 

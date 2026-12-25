@@ -27,7 +27,9 @@ Krever tesseract:
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import cv2
@@ -41,7 +43,7 @@ _RE_METER = re.compile(r"[+-]?\s*(\d{1,3})\s*[.,]\s*(\d{1,2})\s*m\b", re.I)
 # så vi godtar at det mangler helt.
 _RE_ROT = re.compile(r"(-?\d{1,3})\s*°?\s*r\b", re.I)
 _RE_FALL = re.compile(r"(-?\d{1,3})\s*°?\s*n\b", re.I)
-_RE_DATO = re.compile(r"(\d{2,4})[-.](\d{2})[-.](\d{2,4})")
+_RE_DATO = re.compile(r"(?<!\d)(\d{4}|\d{2})([-./])(\d{2})\2(\d{4}|\d{2}(?!\d))")
 _RE_TID = re.compile(r"(\d{1,2}):(\d{2}):(\d{2})")
 
 
@@ -114,6 +116,44 @@ def sjekk_tesseract() -> str:
         )
 
 
+def finn_dato(tekst: str) -> tuple[str, date] | None:
+    """(datoteksten, datoen) når teksten har nøyaktig én gyldig dato, ellers None.
+
+    Tosifret år regnes som 20xx i rekkefølgen dag.måned.år, som i
+    build_report_tk_candidates.normaliser_dato.
+    """
+    funnet: dict[date, str] = {}
+    for m in _RE_DATO.finditer(tekst):
+        a, _, b, c = m.groups()
+        if len(a) == 4 and len(c) != 2:
+            continue
+        aar, dag = (a, c) if len(a) == 4 else (c, a)
+        try:
+            verdi = date(int(aar) + (2000 if len(aar) == 2 else 0), int(b), int(dag))
+        except ValueError:
+            continue
+        if 2000 <= verdi.year <= 2100:
+            funnet.setdefault(verdi, m.group(0))
+    if len(funnet) != 1:
+        return None
+    verdi, raatekst = next(iter(funnet.items()))
+    return raatekst, verdi
+
+
+def _les_dato(tekster: Iterable[str]) -> str | None:
+    """Dato fra OCR av toppbåndet, med gråtonebildet først.
+
+    Gråtonebildet avgjør når det har en lesbar dato. Ellers må alle de andre
+    forbehandlingene som gir en dato, gi samme dato. Uenighet betyr uleselig:
+    en feillest dato kan avvise riktig video.
+    """
+    it = iter(tekster)
+    if treff := finn_dato(next(it, "")):
+        return treff[0]
+    andre = [treff for tekst in it if (treff := finn_dato(tekst))]
+    return andre[0][0] if len({verdi for _raa, verdi in andre}) == 1 else None
+
+
 def _ocr(bilde: np.ndarray, config: str) -> str:
     """Kjør tesseract. Uleselig frame -> tom streng; manglende installasjon
     -> hard feil, fanget av sjekk_tesseract() før kjøringen starter."""
@@ -181,12 +221,16 @@ def les_overlegg(sti_eller_bilde, båndhøyde: float = 0.14) -> Overlegg:
     resultat = Overlegg()
     biter = []
 
-    for kandidat in list(_kandidatbilder(topp)) + list(_kandidatbilder(bunn)):
+    toppbilder = list(_kandidatbilder(topp))
+    topptekster: list[str] = []
+    for nr, kandidat in enumerate(toppbilder + list(_kandidatbilder(bunn))):
         # Ingen tegn-hviteliste: tesseract 5 (LSTM) avviser konfigurasjonen
         # naar grad-tegnet er med, og feiler med TesseractError(-8). Regexene
         # under filtrerer uansett bort alt som ikke er tall og enhet.
         tekst = _ocr(_skaler(kandidat), "--psm 7")
         biter.append(tekst)
+        if nr < len(toppbilder):
+            topptekster.append(tekst)
         if resultat.posisjon_m is None:
             m = _RE_METER.search(tekst)
             if m:
@@ -202,13 +246,19 @@ def les_overlegg(sti_eller_bilde, båndhøyde: float = 0.14) -> Overlegg:
         if resultat.posisjon_m is not None and resultat.rotasjon_grader is not None:
             break
 
-    # Dato og tid leses uten tegn-hviteliste — kolon og bindestrek forsvinner ellers.
-    full = _ocr(_skaler(cv2.cvtColor(topp, cv2.COLOR_BGR2GRAY)), "--psm 7")
-    biter.append(full)
-    m = _RE_DATO.search(full)
-    if m:
-        resultat.dato = m.group(0)
-    m = _RE_TID.search(full)
+    # Dato og tid står i toppbåndet. Første tekst er gråtonebildet. MÅLT på
+    # syntetiske overlegg 25.12.2026: gul tekst på lys bakgrunn ga meterstand i
+    # 8 av 8 bilder, men dato i 0 av 8, fordi datoen bare ble lest i gråtoner.
+    # Resten av toppbildene leses bare når gråtonebildet ikke har noen dato.
+    def tekster():
+        yield from topptekster
+        for bilde in toppbilder[len(topptekster):]:
+            tekst = _ocr(_skaler(bilde), "--psm 7")
+            biter.append(tekst)
+            yield tekst
+
+    resultat.dato = _les_dato(tekster())
+    m = _RE_TID.search(topptekster[0])
     if m:
         resultat.tid = m.group(0)
 

@@ -508,3 +508,23 @@ def test_koen_viser_om_datoen_faktisk_ble_sammenlignet(tmp_path, datoer, forvent
     assert set(tellinger) == set(DATE_CHECK_STATUSES)
     assert tellinger[forventet] == 1 and sum(tellinger.values()) == 1
     assert summary["counts"][f"i_koen_dato_{forventet}"] == 1
+
+
+@pytest.mark.parametrize(("nabo_pos", "eget", "annet", "forventet"), [
+    (6.4, "A", "A", "1"),     # samme strekk, 0,10 m unna: OCR kan ikke skille dem
+    (6.4, "A", "B", ""),      # annet strekk har egen meterstand
+    (6.4, "A", None, "1"),    # ukjent strekk utelukker ikke nabo
+    (9.0, "A", "A", ""),      # utenfor toleransen
+])
+def test_nabofunn_innenfor_toleransen_merkes(tmp_path, nabo_pos, eget, annet, forventet):
+    parsed = _ocr_case(tmp_path, candidates=[("k1.jpg", 0.9, 6.3)], photo_ocr=6.3)
+    path = parsed / "findings_with_video.json"
+    funn = json.loads(path.read_text(encoding="utf-8"))
+    funn[0]["strekk_overskrift"] = eget
+    nabo = _finding(ADDRESS_A, "TK-PG", nabo_pos, photo=False, idx=51)
+    nabo["strekk_overskrift"] = annet
+    path.write_text(json.dumps(funn + [nabo]), encoding="utf-8")
+    summary = build(parsed, tmp_path / "out", tmp_path / "map.local.json", [], None, 6)
+    rows = _rows(tmp_path / "out")
+    assert len(rows) == 1 and rows[0]["position_neighbours"] == forventet
+    assert summary["ocr_gate"]["rows_with_position_neighbours"] == (1 if forventet else 0)

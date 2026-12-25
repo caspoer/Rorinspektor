@@ -124,8 +124,9 @@ def test_koblingstabell_slaar_sammen_kopier_og_finner_adresse(tmp_path):
     assert [v.video_id for v in treff] == [vid(1), vid(2)], "samme innhold skal telle én gang"
     v1 = treff[0]
     assert v1.sha256 == sha(1).lower() and v1.inspeksjoner == ("AM0001",) and v1.filnavn == f"{vid(1)}.mp4"
-    # "Testveien 1" er delstreng av "Testveien 12": eksakt navn har forrang, ellers delstreng.
-    assert {v.video_id for v in tabell.finn_for_adresse("Testveien 1")} == {vid(1), vid(2), vid(3)}
+    # Delstreng uten sted, men husnummer 1 er ikke husnummer 12.
+    assert {v.video_id for v in tabell.finn_for_adresse("Testveien 1")} == {vid(1), vid(2)}
+    assert [v.video_id for v in tabell.finn_for_adresse("Testveien 12")] == [vid(3)]
     assert tabell.finn_for_adresse("Vei") == [], "korte adresser matches bare eksakt"
     assert tabell.finn_for_adresse("") == []
 
@@ -389,3 +390,21 @@ def test_cli_kontroller_splitt_med_koblingstabell(tmp_path, capsys):
     assert main(["kontroller-splitt", "--video-kolonne", "video", "--csv", str(med_sha), "--csv", str(trygg),
                  "--koblingstabell", str(mapping)]) == 0
     capsys.readouterr()
+
+
+@pytest.mark.parametrize(("adresse", "navn", "treff"), [
+    ("Testveien 1", "#AM0001_Testveien 1, Prøveby_Strekk", True),
+    ("Testveien 1", "#AM0001_Testveien 1, 1234 Prøveby_Strekk", True),
+    ("Testveien 1", "#AM0001_Testveien 1 (2)", True),
+    ("Testveien 1", "#AM0001_Testveien 12, Prøveby", False),
+    ("Testveien 1", "#AM0001_Testveien 12 mot Testveien 1", True),
+    ("Testveien 12-14", "#AM0001_Testveien 12 14, Prøveby", True),
+    ("Testveien 1, Prøveby", "#AM0001_Testveien 1, Prøveby_Strekk A", True),
+    ("Vei 1", "#AM0001_Vei 1, Prøveby", False),  # for kort til delstrengtreff
+])
+def test_husnummer_maa_slutte_der_adressen_slutter(tmp_path, adresse, navn, treff):
+    from match_videos import find_videos_for_address
+    from video_identity import adresse_i_navn
+    assert adresse_i_navn(adresse, navn) is treff
+    (tmp_path / f"{navn}.mp4").write_bytes(b"x")
+    assert bool(find_videos_for_address(adresse, [tmp_path])) is treff

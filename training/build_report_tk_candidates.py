@@ -158,7 +158,7 @@ QUEUE_FIELDS = [
     "report_class", "report_segment", "report_code", "report_position_m", "report_text", "report_clock",
     "report_finding_index", "video_id", "video_sha256", "video_link_status", "video_link_notes",
     "video_time_s", "video_est_time_s", "match_score", "video_candidate_rank",
-    "ocr_video_position_m", "ocr_report_photo_position_m", "ocr_date_check", "reference_photo",
+    "ocr_video_position_m", "ocr_report_photo_position_m", "ocr_date_check", "position_neighbours", "reference_photo",
     "near_duplicate_of", "near_duplicate_bits",
     "source_boxes", "review_task", "allowed_final_decisions", "box_rule",
     "final_decision", "final_boxes_yolo", "box_action", "review_confidence", "reviewer_note",
@@ -300,6 +300,8 @@ def render_contact_sheets(rows: list[dict[str, str]], out_dir: Path, per_sheet: 
                 text += "  NÆR-DUPLIKAT?"
             if row.get("video_link_status") == "tvetydig":
                 text += "  VIDEO?"
+            if row.get("position_neighbours"):
+                text += "  NABO?"
             cv2.putText(label, text.encode("ascii", "replace").decode(), (6, 20),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
             tiles.append(np.vstack([label, np.hstack(pair)]))
@@ -506,6 +508,19 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
     def group_of(finding: dict) -> str:
         return split_group_of[report_group_of[id(finding)]]
 
+    def neighbours(finding: dict, meter: float) -> list[int]:
+        """Andre TK/RE-funn i samme rapport og strekk som meterstanden også passer til.
+
+        OCR-kontrollen kan ikke skille disse. Kjenner ett av funnene ikke strekket
+        sitt, regnes de som mulige naboer."""
+        segment = finding.get("strekk_overskrift")
+        return sorted(
+            finding_index[id(other)] for other in tk_findings
+            if other is not finding
+            and report_group_of[id(other)] == report_group_of[id(finding)]
+            and (not segment or not other.get("strekk_overskrift") or other["strekk_overskrift"] == segment)
+            and abs(float(other.get("posisjon_m") or 0) - meter) <= ocr_tolerance_m)
+
     skipped: list[dict[str, str]] = []
 
     def skip(finding: dict, reason: str, ocr_video: list[float | None] | None = None,
@@ -686,6 +701,9 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             stats["i_koen_med_tvetydig_videokobling"] += 1
         date_check = _date_check_status(date_reader is not None, photo_date, chosen_date)
         stats[f"i_koen_dato_{date_check}"] += 1
+        near_findings = neighbours(finding, float(ocr_values[-1]))
+        if near_findings:
+            stats["i_koen_med_nabofunn_innenfor_toleransen"] += 1
         rpt = report_group_of[id(finding)]
         segment = segment_label(rpt, finding)
         rows.append({
@@ -717,6 +735,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
             "ocr_video_position_m": _fmt_m(ocr_values[-1]),
             "ocr_report_photo_position_m": _fmt_m(photo_ocr),
             "ocr_date_check": date_check,
+            "position_neighbours": ";".join(str(i) for i in near_findings),
             "reference_photo": reference_rel,
             "near_duplicate_of": near_name,
             "near_duplicate_bits": near_value,
@@ -814,6 +833,7 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "ocr_gate": {
             "required": True,
             "tolerance_m": ocr_tolerance_m,
+            "rows_with_position_neighbours": stats.get("i_koen_med_nabofunn_innenfor_toleransen", 0),
             "date_check": date_reader is not None,
             # Datoen sammenlignes bare når den kan leses i både rapportfotoet og
             # videoframen. Tellingen viser hvor mange rader i køen det gjelder.
@@ -845,6 +865,8 @@ def build(parsed_dir: Path, out_dir: Path, pseudonym_map: Path, known_dirs: list
         "- To reelle sidegrener: TKx2.\n"
         "- Hovedløpet endrer retning (to åpninger av samme løp): REx1.\n"
         "- Tilkoblingen synes ikke, eller bildet er uklart: EXCLUDE. Aldri NEGATIVE fra denne køen.\n"
+        "- Rader med position_neighbours (NABO? på kontaktarket): meterstanden passer også til et annet TK/RE-funn "
+        "i rapporten. Tallene er report_finding_index. Kontroller hvilken tilkobling bildet viser.\n"
         "- Rader med near_duplicate_of må sjekkes mot det nevnte bildet før de brukes.\n\n"
         "Kontaktarkene viser rapportfoto til venstre og videoframe til høyre.\n\n"
         "video_id og video_sha256 identifiserer videoen uten adresse. video_link_status = tvetydig betyr at "
