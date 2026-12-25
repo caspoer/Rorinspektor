@@ -1,5 +1,6 @@
 import { OBSERVATIONS } from '../constants/observations.js'
-import { generateText } from './aiApi.js'
+import { generateText } from './aiRequest.js'
+import { parseAnalysisBatch } from './aiAnalysis.js'
 
 const OBS_LISTE = OBSERVATIONS.map(o => `${o.kode} (${o.navn})`).join(', ')
 
@@ -66,31 +67,10 @@ Regler:
     })
 
     const text = await generateText('claude', content)
-    const clean = text.replace(/```json|```/g, '').trim()
+    results.push(...parseAnalysisBatch(text, batch, {
+      provider: 'Claude', batchNumber: b + 1, totalBatches: batches.length,
+    }))
 
-    try {
-      const parsed = JSON.parse(clean)
-      for (const obs of parsed) {
-        const frameIdx = obs.frameIndex ?? 0
-        const frame = batch[frameIdx] || batch[0]
-        results.push({
-          id: `OBS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          kode: obs.kode,
-          type: obs.type,
-          navn: obs.navn,
-          grad: obs.grad || 3,
-          klokke: obs.klokke || '12',
-          merknad: obs.merknad || '',
-          avstand: frame.distanceMeters,
-          frameTime: frame.timeSeconds,
-          frameBase64: frame.base64Jpeg,
-          confidence: obs.confidence || 70,
-          status: 'pending',
-        })
-      }
-    } catch {
-      // Skip unparseable batch
-    }
   }
 
   return results
