@@ -10,6 +10,7 @@ import {
 } from '../lib/reportSnapshot.js'
 import { generateReport } from '../lib/ai.js'
 import { appApi } from '../lib/api.js'
+import { fetchServerSketch, loadSketch, newestSketch } from '../lib/sketch/sketchStore.js'
 import { useAuth } from '../lib/auth-context.js'
 import { T } from '../theme.js'
 
@@ -311,6 +312,16 @@ export default function Report() {
     .filter(observation => observation.status === 'confirmed')
     .map(observation => ({ ...observation, segmentId: segment.id, segmentName: segment.navn || `${segment.fraKum || ''}–${segment.tilKum || ''}` })))
 
+  // Nyeste skisse for oppdraget (lokal eller server). Skisse er valgfri; feil stopper ikke rapporten.
+  const currentSketch = async () => {
+    const local = loadSketch(job.id).sketch
+    try {
+      return newestSketch(local, await fetchServerSketch(job.id, appApi))
+    } catch {
+      return local
+    }
+  }
+
   const handlePdf = async () => {
     if (activeReport?.pdfFileId) {
       window.open(`/api/files/${activeReport.pdfFileId}`, '_blank', 'noopener,noreferrer')
@@ -321,6 +332,7 @@ export default function Report() {
       await downloadPdf(job, allObs, reportText, {
         status: 'draft', generatedAt: new Date().toISOString(),
         gradingBasis: 'Intern skala 1–5; operatørkontroll kreves.',
+        sketch: await currentSketch(),
       })
     }
     catch (e) { alert('PDF-feil: ' + e.message) }
@@ -373,7 +385,8 @@ export default function Report() {
     try {
       const reportJob = await ensureObservationPhotos(job)
       await appApi.syncJob(reportJob)
-      const snapshot = buildReportSnapshot(reportJob, reportText)
+      const sketch = await currentSketch()
+      const snapshot = buildReportSnapshot(reportJob, reportText, undefined, { sketch })
       const validation = validateReportSnapshot(snapshot)
       setReportValidationErrors(validation.errors)
       const created = await appApi.createReport(job.id, {
@@ -387,7 +400,7 @@ export default function Report() {
         .map(observation => ({ ...observation, segmentId: segment.id, segmentName: segment.navn || `${segment.fraKum || ''}–${segment.tilKum || ''}` })))
       const pdfMeta = {
         status: 'draft', version: created.report.version, generatedAt: snapshot.generatedAt,
-        gradingBasis: snapshot.gradingBasis,
+        gradingBasis: snapshot.gradingBasis, sketch: snapshot.sketch?.data || null,
       }
       const blob = buildPdfBlob(reportJob, reportObservations, reportText, pdfMeta)
       const uploaded = await appApi.uploadFile({

@@ -134,6 +134,16 @@ CREATE TABLE IF NOT EXISTS reports (
   UNIQUE(job_id, version)
 );
 
+-- Ledningsskisse per oppdrag (sketch_v1-JSON). Én rad per oppdrag; revision øker ved hver lagring.
+CREATE TABLE IF NOT EXISTS job_sketches (
+  job_id TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+  sketch_json TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  updated_by_user_id TEXT NOT NULL REFERENCES users(id),
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS dataset_versions (
   id TEXT PRIMARY KEY,
   created_by_user_id TEXT NOT NULL REFERENCES users(id),

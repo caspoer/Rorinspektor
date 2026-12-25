@@ -144,6 +144,7 @@ export default function JobDetail() {
   const goAnalyze = (seg) => navigate(`/analyze/${id}/${seg.id}`)
   const goManual = (seg) => navigate(`/manual/${id}/${seg.id}`)
   const goReport = () => navigate(`/report/${id}`)
+  const goSketch = () => navigate(`/sketch/${id}`)
 
   return (
     <div style={{ minHeight: '100vh', background: T.bg, fontFamily: T.fontSans }}>
@@ -158,10 +159,16 @@ export default function JobDetail() {
               <div style={{ fontSize: 13, color: T.textMuted }}>{job.kunde} · {job.dato}</div>
               {job.vaarRef && <div style={{ fontSize: 12, color: T.accent, fontFamily: T.font, marginTop: 4 }}>#{job.vaarRef}</div>}
             </div>
-            <button onClick={goReport}
-              style={{ padding: '10px 18px', background: 'linear-gradient(135deg,#1D4ED8,#2563EB)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans, flexShrink: 0 }}>
-              📄 Rapport
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
+              <button onClick={goReport}
+                style={{ padding: '10px 18px', background: 'linear-gradient(135deg,#1D4ED8,#2563EB)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.fontSans, flexShrink: 0 }}>
+                📄 Rapport
+              </button>
+              <button onClick={goSketch}
+                style={{ minHeight: 44, padding: '10px 18px', background: T.card, color: T.accentDark, border: `1px solid ${T.accentBorder}`, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                ✎ Skisse
+              </button>
+            </div>
           </div>
         </div>
 
