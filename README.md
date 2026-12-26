@@ -55,6 +55,16 @@ eller under Innstillinger i appen.
 For Android-bygg, se [ANDROID_BYGG.md](ANDROID_BYGG.md).
 For YOLO-serveren, se [server/README.md](server/README.md).
 
+Verifisering av aktiv server før pilotanalyse:
+
+```bash
+node scripts/verify_active_yolo_server.mjs --server-url http://localhost:8000 --provider yolo
+```
+
+Skriptet sjekker `GET /health`, tester syntetisk `POST /analyze` med `dim` som
+tekst og tall, og skriver en pseudonymisert tabell uten rå base64 eller lokale
+modellstier.
+
 ## Delt Node.js-appserver
 
 Den delte arbeidsflyten for brukere, rapporthistorikk, Zapit-review og
