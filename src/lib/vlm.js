@@ -20,6 +20,10 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
   for (let i = 0; i < frames.length; i++) {
     if (onProgress) onProgress(i + 1, frames.length)
 
+    const dim = typeof jobInfo.dim === 'number' && Number.isFinite(jobInfo.dim)
+      ? String(jobInfo.dim)
+      : jobInfo.dim
+
     const res = await fetch(`${url}/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -29,7 +33,7 @@ export async function analyzeFrames(frames, jobInfo, onProgress) {
           timeSeconds: frames[i].timeSeconds,
           distanceMeters: frames[i].distanceMeters,
         }],
-        dim: jobInfo.dim,
+        dim,
         material: jobInfo.material || jobInfo.rortype || 'Plast',
       }),
     })
