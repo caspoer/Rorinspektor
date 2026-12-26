@@ -16,11 +16,13 @@ Bakgrunn: `MODELLKVALITET_PILOTPORT_20261225.md` (issue #39). Filene under er l�
    som «presisjon ukjent» og kan ikke aktiveres.
 2. Legg minstekrav per klasse i taksonomien: antall fasitbokser, antall inspeksjonsgrupper, recall og
    presisjon. Aktivering avvises når kravene mangler eller ikke er oppfylt.
-3. Casper fastsetter verdiene før neste test. Ikke sett standardverdier i koden.
+3. Casper fastsatte 26.12.2026 **recall ≥ 0,90 og presisjon ≥ 0,80, for TK og RE hver for seg**. Verdiene legges
+   i taksonomien, ikke som standardverdier i koden. Minste antall fasitbokser og grupper er ikke fastsatt.
 
 ## Akseptansekrav
 
 - En kandidat med TK 2/11 og RE 1/2 avvises, også når alle fire operatørgodkjenningene er gitt.
+- En kandidat som oppfyller kravet samlet for FP, men ikke for både TK og RE, avvises.
 - En taksonomi uten fastsatte krav gir avvisning, ikke aktivering.
 - En rapport uten falske positive gir avvisning med en forståelig melding.
 - `npm run test:model-registry`, `npm run test:app-server` og `npm run test:candidate-evaluation` består.

@@ -16,13 +16,35 @@ godkjent et uavhengig datagrunnlag. Ingen av delene er dokumentert.
 |---|---|---|
 | ML-009.2 | blokkert | 12 av 14 porter bestått i siste kjøring (17.12.2026). `datokontroll` er ikke konkludert (4 av 12 rader sammenlignet). `stikkprove_minst_24_vurdert` er ikke bestått i verktøyet. |
 | Uavhengig datagrunnlag godkjent av Casper | blokkert | Ingen skriftlig godkjenning funnet. Databasen sier `frozen`, men dokumentet fra 04.12 sier `candidate_only` og ber om godkjenning. |
-| Akseptansekrav vedtatt før test | blokkert | PLAN_RESTEN (PR #25), fase 5, sier at Casper skal skrive dem ned. Ikke funnet. |
-| Nok TK i test | blokkert | Største testsett har 11 TK-bokser i 5 grupper. Planen for `fp-tk-v1` krever minst 30 TK fra 10 adressegrupper. |
+| Akseptansekrav vedtatt før test | bestått | Fastsatt av Casper 26.12.2026, se under. |
+| Nok TK i test | blokkert | Største testsett har 11 TK-bokser i 5 grupper, 7 etter Caspers avgjørelse. Planen for `fp-tk-v1` krever minst 30 TK fra 10 adressegrupper. |
 | Presisjon per klasse | ukjent | Falske positive per klasse er ikke lagret for noen modell. |
 
 Casper har svart på alle 24 stikkprøveparene (23 ja, 1 nei), men svarene ligger i en egen logg og er
 ikke ført inn i `stikkprove.csv`. Lekkasjekontrollen 17.12 brukte rapportkøen og den eldre
 gruppesplitten på 8 grupper. Den dekker ikke datasett 1.1.0, som novembermodellene er målt på.
+
+## Avgjørelser fra Casper 26.12.2026
+
+1. **Testbildet fra 31.03.2025 (3,50 m) viser én sidegren.** Det skal telle som én TK.
+2. **Krav før neste modelltest: minst 90 % recall og minst 80 % presisjon, for TK og RE hver for seg.**
+   Et godt samlet FP-tall er ikke nok.
+
+Følger:
+
+- Testsettet i 1.1.0 har 7 TK og ikke 11, når bildet er det med fem TK-bokser i fasiten. Koblingen bygger på
+  spørsmålet i PR #43; bildet er ikke åpnet på nytt. Etikettene er **ikke** endret. De rettes i en ny
+  datasettversjon.
+- Ingen av de to modellene på 1.1.0 traff noen av de fem boksene. Med rettet fasit har modellen fra 27.11 derfor
+  2 av 7 TK, eller høyst 3 av 7 (43 %) hvis den nye boksen treffes. Modellen fra 29.11 har høyst 1 av 7.
+  Endelige tall krever ny evaluering.
+- Ingen modell oppfyller kravet til TK-recall. Presisjonskravet kan ikke kontrolleres, fordi falske positive
+  per klasse ikke er lagret. **Modellporten er fortsatt blokkert.**
+- Med 7 TK krever 90 % recall 7 av 7. Med 30 TK kreves 27 av 30.
+- Fire andre bilder i 1.1.0 har 3 eller flere TK-bokser og bør kontrolleres: tre i trening (5, 3 og 3) og ett i
+  validering (3). Valideringsbildet kan påvirke terskelen.
+
+Tabellene under viser de lagrede resultatene mot den gamle fasiten.
 
 ## Rettelse: TK 0/6 gjelder en annen modell
 
@@ -83,8 +105,8 @@ materiale, lys og dimensjon er **ukjent**: feltene finnes ikke i datasettmanifes
 
 1. **For få TK.** Datasett 1.1.0 har 34 TK-bokser i trening, 7 i validering og 11 i test.
 2. **Usikker fasit i test.** 5 av de 11 TK-boksene ligger i ett bilde, stablet som striper. For meg ser de ut
-   til å dekke én og samme åpning. Regelen er én TK per sidegren. Casper må avgjøre dette. Er det én
-   sidegren, har testsettet 7 TK og ikke 11, og alle modeller på 1.1.0 må evalueres på nytt.
+   til å dekke én og samme åpning. Regelen er én TK per sidegren. Casper har bekreftet at det er én
+   sidegren. Testsettet har dermed 7 TK og ikke 11, og modellene på 1.1.0 må evalueres på nytt.
    Treningsdelen har også ett bilde med 5 og to bilder med 3 TK-bokser som bør kontrolleres.
 3. **Hovedløpet forveksles med TK.** Den lagrede gjennomgangen av v3 fant dette i 2 av 3 TK-bommer.
 
@@ -104,7 +126,7 @@ godkjenninger. Modellen fra 27.11 (TK 2/11, RE 1/2) oppfyller dette tallkravet. 
    krever egen godkjenning (issue #7).
 2. **Neste forbedring:** rett TK-fasiten der flere bokser kan være samme sidegren, og skaff deretter flere
    TK fra nye adresser gjennom pakkene i PR #30. Ikke tren på nytt før det er gjort.
-3. **Casper:** avgjør bildet med fem TK-bokser, og skriv ned kravene til recall og presisjon før neste test.
+3. **Casper:** kontroller de fire andre bildene med tre eller flere TK-bokser.
 4. **Deretter:** fullfør ML-009.2, kjør lekkasjekontrollen på det datasettet som skal brukes, og mål
    eksisterende vekter på samme frosne testsett med falske positive per klasse.
 
