@@ -90,3 +90,12 @@ TK, RE, RB, FS, negative, ekskluderte og uavklarte: 0 endret.
 3. Skal VLM være slått av i piloten? Anbefales til den har en egen godkjenning.
 
 Forslag til Codex: `FORSLAG_TIL_CODEX_VLM_DIM_20261225.md`.
+
+## Tillegg: kontroll i skymiljø på `claude/claude-p0-verifiser-aktiv-yolo-server` (commit `53797df`)
+
+- Ingen YOLO-server nås fra skymiljøet (port 8000 uten svar). Server-URL fra appinnstillinger er ikke tilgjengelig her.
+  `/health`, `inference.operationalReady`, kontrakt og `POST /analyze` er derfor **ikke verifisert** i dette miljøet.
+- `src/lib/yolo.test.mjs` finnes ikke på denne grenen (rettelsen fra PR #38 er ikke integrert). `src/lib/yolo.js:85` sender fortsatt `dim: jobInfo.dim` uten tekstkonvertering.
+- Python-tester (`unittest discover` i `server/`): 11 kjørt, 4 feil fordi `PIL` og `pytest` ikke er installert. Ikke en kodefeil.
+- Konklusjonen over står uendret: #40 er blokkert, ingen omgåelse av modellporten.
+- Ingen låste filer endret. TK, RE, RB, FS, negative, ekskluderte og uavklarte: 0 endret.
