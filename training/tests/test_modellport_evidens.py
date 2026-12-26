@@ -123,3 +123,76 @@ def test_wilson():
     lav, hoy = mp.wilson(0, 11)
     assert lav == 0 and hoy == pytest.approx(0.2588, abs=1e-3)
     assert mp.wilson(0, 0) is None
+
+
+def _legg_til_rader(run: Path, *rader) -> None:
+    with (run / "split_manifest.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(rader)
+
+
+def _som_appserver(run: Path) -> None:
+    """Samme felter som server/main.py::_run_training skriver (schema_version 2)."""
+    _skriv(run / "training_metadata.json", {
+        "schema_version": 2, "status": "candidate_ready", "activation_status": "candidate_only",
+        "dataset": {"version_id": "d1", "fingerprint": "SHA256:AB"},
+        "candidate_weights_sha256": mp.sha256(run / "run/weights/best.pt").upper()})
+
+
+def test_metadata_fra_appserveren_gir_samme_evidens(runs):
+    run = _run(runs)
+    flat = mp.les_kjoring(run)
+    _som_appserver(run)
+    assert mp.les_kjoring(run) == flat
+    assert flat["datasett_id"] == "d1" and flat["datasett_fingeravtrykk"] == "ab"
+
+
+def test_endrede_vekter_avvises_ogsaa_for_appserveren(runs):
+    _som_appserver(_run(runs))
+    (_run(runs) / "run/weights/best.pt").write_bytes(b"andre")
+    with pytest.raises(mp.EvidensFeil, match="annen SHA-256"):
+        mp.les_kjoring(_run(runs))
+
+
+@pytest.mark.parametrize("endring,melding", [
+    ({"candidate_weights_sha256": "cd" * 32}, "motstridende"),
+    ({"dataset": {"version_id": "d2"}}, "motstridende"),
+    ({"best_weights_sha256": None}, "mangler SHA-256"),
+])
+def test_motstridende_eller_manglende_metadata_avvises(runs, endring, melding):
+    path = _run(runs) / "training_metadata.json"
+    _skriv(path, {**json.loads(path.read_text()), **endring})
+    with pytest.raises(mp.EvidensFeil, match=melding):
+        mp.les_kjoring(_run(runs))
+
+
+def test_samme_bilde_under_ulike_grupper_i_train_og_test_er_lekkasje(runs):
+    # Ulik skrivemåte av samme SHA-256 skal også gjenkjennes.
+    _legg_til_rader(_run(runs), ["images/train/a.jpg", ORIGINAL_SHA.upper(), "G-ANNEN", "train"])
+    data = mp.les_kjoring(_run(runs))
+    assert data["splittkontroll"] == {
+        "rader": 2, "grupper_per_split": {"train": 1, "val": 0, "test": 1}, "dupliserte_bilder": 1,
+        "overflodige_rader": 1, "bilder_i_flere_grupper": 1, "grupper_i_flere_splitter": 0,
+        "bilder_i_flere_splitter": 1}
+    assert mp.vurder(data, True, True, True)["krav"]["ingen_lekkasje_mellom_splitter"] == "blokkert"
+
+
+def test_gruppe_i_flere_splitter_er_lekkasje(runs):
+    _legg_til_rader(_run(runs), ["images/val/b.jpg", "cd" * 32, GRUPPE, "val"])
+    data = mp.les_kjoring(_run(runs))
+    assert data["splittkontroll"]["grupper_i_flere_splitter"] == 1
+    assert data["splittkontroll"]["bilder_i_flere_splitter"] == 0
+    assert mp.vurder(data, True, True, True)["krav"]["ingen_lekkasje_mellom_splitter"] == "blokkert"
+
+
+def test_duplikat_i_samme_splitt_telles_uten_aa_vaere_lekkasje(runs):
+    rad = ["cd" * 32, "G-ANNEN", "train"]
+    _legg_til_rader(_run(runs), ["images/train/a.jpg", *rad], ["images/train/b.jpg", *rad])
+    data = mp.les_kjoring(_run(runs))
+    assert data["splittkontroll"]["dupliserte_bilder"] == 1
+    assert mp.vurder(data, True, True, True)["krav"]["ingen_lekkasje_mellom_splitter"] == "bestatt"
+
+
+def test_rad_uten_sha_avvises(runs):
+    _legg_til_rader(_run(runs), ["images/train/a.jpg", "", "G-ANNEN", "train"])
+    with pytest.raises(mp.EvidensFeil, match="uten SHA-256"):
+        mp.les_kjoring(_run(runs))

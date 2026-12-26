@@ -29,6 +29,7 @@ KLASSER = {0: "TK", 1: "RE"}
 # Krav til testgrunnlaget for den første TK-modellen (PLAN_RESTEN, PR #25).
 MIN_TK_I_TEST = 30
 MIN_TK_GRUPPER = 10
+SPLITTER = ("train", "val", "test")
 
 
 class EvidensFeil(ValueError):
@@ -64,9 +65,69 @@ def wilson(treff: int, antall: int, z: float = 1.959964) -> tuple[float, float] 
     return max(0.0, midt - bredde), min(1.0, midt + bredde)
 
 
+def _felles(navn: str, *verdier: object) -> str:
+    """Én verdi fra feltene som kan ha den. Feltene kan ikke motsi hverandre."""
+    funnet = {str(v) for v in verdier if v}
+    if len(funnet) > 1:
+        raise EvidensFeil(f"training_metadata.json har motstridende verdier for {navn}")
+    if not funnet:
+        raise EvidensFeil(f"training_metadata.json mangler {navn}")
+    return funnet.pop()
+
+
+def normaliser_metadata(meta: dict) -> dict:
+    """Samme felter for begge formatene som finnes i server/training_runs.
+
+    training/run_frozen_yolo_single_worker.py skriver flate felter. server/main.py
+    (schema_version 2) skriver candidate_weights_sha256 og legger datasettet i «dataset».
+    """
+    datasett = meta.get("dataset") or {}
+    return {
+        "vekter_sha256": _felles("SHA-256 for vektene", _norm(meta.get("best_weights_sha256")),
+                                 _norm(meta.get("candidate_weights_sha256"))),
+        "datasett_id": _felles("datasett-ID", meta.get("dataset_version_id"), datasett.get("version_id")),
+        "datasett_fingeravtrykk": _felles("datasettets fingeravtrykk", _norm(meta.get("dataset_fingerprint")),
+                                          _norm(datasett.get("fingerprint"))),
+        # Appserveren lagrer ikke SHA-256 for startvektene.
+        "startvekter_sha256": _norm(meta.get("base_sha256")) or None,
+        "status": meta.get("activation_status"),
+    }
+
+
+def kontroller_splitt(rader: list[dict]) -> dict:
+    """Duplikater, grupper per splitt og kryssing av splittgrenser, fra alle radene i manifestet.
+
+    Samme originalbilde kan stå under ulike gruppenavn. Da er gruppene hver for seg
+    lekkasjefrie, men testen er likevel ikke uavhengig.
+    """
+    grupper: dict[str, set[str]] = {}
+    hasher: dict[str, set[str]] = {}
+    hash_grupper: dict[str, set[str]] = {}
+    antall: Counter = Counter()
+    per_split: dict[str, set[str]] = {split: set() for split in SPLITTER}
+    for rad in rader:
+        verdi, gruppe, split = _norm(rad["sha256"]).strip(), rad["group"].strip(), rad["split"]
+        if not verdi or not gruppe or split not in SPLITTER:
+            raise EvidensFeil("splittmanifestet har en rad uten SHA-256, gruppe eller gyldig splitt")
+        antall[verdi] += 1
+        grupper.setdefault(gruppe, set()).add(split)
+        hasher.setdefault(verdi, set()).add(split)
+        hash_grupper.setdefault(verdi, set()).add(gruppe)
+        per_split[split].add(gruppe)
+    return {
+        "rader": len(rader),
+        "grupper_per_split": {split: len(navn) for split, navn in per_split.items()},
+        "dupliserte_bilder": sum(1 for n in antall.values() if n > 1),
+        "overflodige_rader": sum(n - 1 for n in antall.values()),
+        "bilder_i_flere_grupper": sum(1 for g in hash_grupper.values() if len(g) > 1),
+        "grupper_i_flere_splitter": sum(1 for s in grupper.values() if len(s) > 1),
+        "bilder_i_flere_splitter": sum(1 for s in hasher.values() if len(s) > 1),
+    }
+
+
 def les_kjoring(run: Path) -> dict:
     """Les én kjøring og kontroller at tallene henger sammen med filene."""
-    meta = _json(run / "training_metadata.json")
+    meta = normaliser_metadata(_json(run / "training_metadata.json"))
     subtype = _json(run / "subtype_report.json")
     terskel = _json(run / "threshold_selection.json")
     misser = _json(run / "visual_miss_report.json")["cases"]
@@ -74,14 +135,14 @@ def les_kjoring(run: Path) -> dict:
     if not vekter.is_file():
         raise EvidensFeil("best.pt mangler")
     vekt_sha = sha256(vekter)
-    if vekt_sha != _norm(meta.get("best_weights_sha256")):
+    if vekt_sha != meta["vekter_sha256"]:
         raise EvidensFeil("best.pt har en annen SHA-256 enn den registrerte")
     if subtype["officialThreshold"] != terskel["validationThreshold"]:
         raise EvidensFeil("testterskelen er ikke den terskelen som ble frosset på validering")
 
     with (run / "split_manifest.csv").open(newline="", encoding="utf-8") as handle:
         rader = list(csv.DictReader(handle))
-    grupper_per_split = {s: {r["group"] for r in rader if r["split"] == s} for s in ("train", "val", "test")}
+    splittkontroll = kontroller_splitt(rader)
     test = [r for r in rader if r["split"] == "test"]
     fasit: Counter = Counter()
     per_bilde: Counter = Counter()
@@ -128,22 +189,18 @@ def les_kjoring(run: Path) -> dict:
     return {
         "kjoring": run.name[:16],
         "modell_sha256": vekt_sha,
-        "startvekter_sha256": _norm(meta.get("base_sha256")) or None,
-        "datasett_id": meta["dataset_version_id"],
-        "datasett_fingeravtrykk": _norm(meta["dataset_fingerprint"]),
+        "startvekter_sha256": meta["startvekter_sha256"],
+        "datasett_id": meta["datasett_id"],
+        "datasett_fingeravtrykk": meta["datasett_fingeravtrykk"],
         "klassekart": {str(k): v for k, v in KLASSER.items()},
         "terskel": terskel["validationThreshold"],
         "terskel_valgt_paa": terskel["split"],
         "validering_makro_f1": terskel["macroF1"],
-        "status": meta.get("activation_status"),
+        "status": meta["status"],
         # Like verdier betyr at to kjøringer er målt på nøyaktig samme bilder og fasit.
         "testsett_sha256": hashlib.sha256("\n".join(sorted(innhold)).encode()).hexdigest(),
         "testbilder": len(test),
-        "testgrupper": len(grupper_per_split["test"]),
-        "grupper_i_flere_splitter": len(
-            (grupper_per_split["train"] & grupper_per_split["val"])
-            | (grupper_per_split["train"] & grupper_per_split["test"])
-            | (grupper_per_split["val"] & grupper_per_split["test"])),
+        "splittkontroll": splittkontroll,
         "test": klasser,
     }
 
@@ -151,6 +208,7 @@ def les_kjoring(run: Path) -> dict:
 def vurder(kjoring: dict, datagate_bestatt: bool, datagrunnlag_godkjent: bool, krav_vedtatt: bool) -> dict:
     """bestatt / blokkert / ukjent per krav. Samlet er bare bestatt når alt er det."""
     tk, re_ = kjoring["test"]["TK"], kjoring["test"]["RE"]
+    splitt = kjoring["splittkontroll"]
 
     def svar(ok: bool) -> str:
         return "bestatt" if ok else "blokkert"
@@ -160,6 +218,8 @@ def vurder(kjoring: dict, datagate_bestatt: bool, datagrunnlag_godkjent: bool, k
         "datagrunnlag_godkjent_av_eier": svar(datagrunnlag_godkjent),
         "akseptansekrav_vedtatt_for_test": svar(krav_vedtatt),
         "tk_testgrunnlag": svar(tk["nevner"] >= MIN_TK_I_TEST and tk["grupper"] >= MIN_TK_GRUPPER),
+        "ingen_lekkasje_mellom_splitter": svar(
+            splitt["grupper_i_flere_splitter"] == 0 and splitt["bilder_i_flere_splitter"] == 0),
         "treff_i_hver_klasse": svar(tk["tp"] > 0 and re_["tp"] > 0),
         "presisjon_kjent": "ukjent" if tk["presisjon"] is None or re_["presisjon"] is None else "bestatt",
     }
@@ -263,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     except (EvidensFeil, OSError, KeyError) as feil:
         print(f"FEIL: {feil}", file=sys.stderr)
         return 2
-    rapport = {"schemaVersion": 1, "ufullstendige_kjoringer": ufullstendige, "kjoringer": [d for _, d in kjoringer]}
+    rapport = {"schemaVersion": 2, "ufullstendige_kjoringer": ufullstendige, "kjoringer": [d for _, d in kjoringer]}
     tekst = json.dumps(rapport, indent=2, ensure_ascii=False) + "\n"
     if args.json:
         args.json.write_text(tekst, encoding="utf-8")
